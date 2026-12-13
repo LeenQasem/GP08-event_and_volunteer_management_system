@@ -21,29 +21,29 @@ FR-01 registration uses a salted one-way password hash and assigns `VOLUNTEER` s
 
 ## Non-Functional Requirements (NFR-01–NFR-25)
 
-| Requirement ID | Increment 1 design mapping | Planned verification | Status |
+| Requirement ID | Increment 1 implementation mapping | Verified tests / evidence | Status |
 |---|---|---|---|
 | NFR-01 | UC01 login flow; `AuthController` | Login latency measurement against requirement target | Verify with implementation |
 | NFR-02 | MySQL persistence and backup operations | Backup/retention configuration check | Operational; verify at deployment |
 | NFR-03 | Persistence recovery documentation | Restore/recovery exercise | Operational; verify at deployment |
 | NFR-04 | Later event/application concurrency | Concurrency tests in later increments | Deferred with affected workflows |
-| NFR-05 | UC01/UC02 safe errors | Auth/admin error-response tests | Planned |
+| NFR-05 | UC01/UC02 safe errors | `src/backend/test_api_routes.py`, `src/backend/test_registration_service.py`, `src/backend/test_login_service.py`, `src/backend/test_user_management_service.py` | Implemented & Tested (v0.1.0) |
 | NFR-6* | Platform capacity; source label is malformed | Load test when deployed | Verify; confirm source identifier |
 | NFR-7 | System growth | Scale/data-volume tests | Planned for integration |
 | NFR-8 | Layerable deployment design | Horizontal scaling test | Planned for deployment |
 | NFR-9 | Later event capacity | Event capacity tests | Deferred to Increment 2 |
-| NFR-10 | `User.passwordHash`; `AuthController.register()` | Verify salted one-way hashing and no plaintext persistence | Planned: `tests/auth/test_register.py` |
+| NFR-10 | `User.password_hash`; `AuthController.register()` | `src/backend/test_models.py`, `src/backend/test_registration_service.py`, `src/backend/test_login_service.py` | Implemented & Tested (v0.1.0) |
 | NFR-11 | HTTPS and protected database deployment | Transport/storage security review | Planned for deployment |
-| NFR-12 | UC01/UC02 role checks; `User.hasRole()` | Reject unauthenticated/non-admin protected requests | Planned: `tests/auth/test_rbac.py` |
-| NFR-13 | Registration and account-update inputs | Invalid/malicious input tests | Planned: auth/admin test suites |
+| NFR-12 | UC01/UC02 role checks; `User.hasRole()` | `src/backend/test_rbac.py`, `src/backend/test_controllers.py`, `src/backend/test_api_routes.py`, `src/backend/test_user_management_service.py` | Implemented & Tested (v0.1.0) |
+| NFR-13 | Registration and account-management inputs | `src/backend/test_models.py`, `src/backend/test_registration_service.py`, `src/backend/test_user_management_service.py`, `src/backend/test_api_routes.py` | Implemented & Tested (v0.1.0) |
 | NFR-14 | Account/login security events | Audit-event coverage tests | Planned |
 | NFR-15 | Minimal `User` attributes and authorized account management | Data-minimization/access review | Planned |
 | NFR-16 | React UI | Responsive viewport checks | Planned for frontend |
 | NFR-17 | Shared role terminology and feedback | UI consistency review | Planned for frontend |
-| NFR-18 | Registration/admin forms | Field-level validation tests | Planned: auth/admin test suites |
+| NFR-18 | Registration form required, email-type, and length validation; API validation responses | `src/backend/test_api_routes.py`, `src/backend/test_registration_service.py`, `src/backend/test_user_management_service.py` | Implemented & Tested (v0.1.0) |
 | NFR-19 | Controller-to-entity design separation | UML/code responsibility review | Designed; verify against implementation |
 | NFR-20 | Secret-safe logging policy | Log inspection tests | Planned |
-| NFR-21 | Critical workflow automation | Auth/RBAC automated test suite | Planned: `tests/auth/`, `tests/admin/` |
+| NFR-21 | Automated authentication, user-management, model, and API tests | `src/backend/test_api_routes.py`, `src/backend/test_controllers.py`, `src/backend/test_login_service.py`, `src/backend/test_models.py`, `src/backend/test_rbac.py`, `src/backend/test_registration_service.py`, `src/backend/test_user_management_service.py` | Implemented & Tested (v0.1.0) |
 | NFR-22 | This plan, architecture and UML artifacts | Documentation link/completeness review | Design documentation |
 | NFR-23 | Supported browser requirement | Browser compatibility checks | Planned for frontend |
 | NFR-24 | MySQL and data-access portability | Migration/restore portability exercise | Planned for deployment |
@@ -65,3 +65,4 @@ If implementation changes class responsibilities, interfaces, or workflows, the 
 - [SD04 — Low-Level UC02 User Management](../uml/sequence-diagrams/SD04_Low_Level_UC02_UserManagement.puml)
 - [Combined UC01/UC02 Activity Diagram](../uml/activity-diagrams/AD_Increment1_Combined.puml)
 - [Increment 1 ERD](../uml/erd_increment1.puml)
+
