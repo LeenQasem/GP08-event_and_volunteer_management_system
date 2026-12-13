@@ -1,0 +1,41 @@
+﻿@startuml component
+!define C4P https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master
+!includeurl C4P/C4_Component.puml
+
+title C4 Level 3 — Backend Components (Increment 2: v0.2.0-design)
+
+Container_Boundary(api, "Application Backend (Python)") {
+  Component(routes, "API Routes", "Python", "Exposes HTTP endpoints and dispatches requests to Increment 1 and Increment 2 controllers")
+  Component(auth, "AuthController", "Controller", "Handles registration, login, and logout")
+  Component(adminUsers, "AdminUserController", "Controller", "Handles administrator-only user management")
+  Component(rbac, "RBAC / Authorization Guard", "Authorization", "Validates sessions and role checks for organizers, volunteers, and administrators")
+  Component(userDomain, "User Domain Model", "User, UserRole, UserSession", "Encapsulates user, role, session, and hasRole() behavior")
+  Component(eventController, "EventController", "Controller", "Handles event create, edit, cancel, browse, search, and details")
+  Component(eventService, "EventService / ExplorationService", "Service", "Validates event input and ownership; filters cancelled or fully staffed events")
+  Component(applicationController, "ApplicationController", "Controller", "Handles volunteer event application requests")
+  Component(applicationService, "ApplicationService", "Service", "Checks volunteer eligibility, duplicate applications, event status, and capacity")
+  Component(eventDomain, "Event Domain Model", "Event, EventStatus", "Encapsulates event details, status, and volunteer capacity")
+  Component(applicationDomain, "Application Domain Model", "Application, ApplicationStatus", "Encapsulates event applications and PENDING submission status")
+}
+
+ContainerDb(db, "MySQL Database", "MySQL", "User, event, and application records")
+
+Rel(routes, auth, "Dispatches authentication requests to")
+Rel(routes, adminUsers, "Dispatches administrator requests to")
+Rel(routes, eventController, "Dispatches event requests to")
+Rel(routes, applicationController, "Dispatches application requests to")
+Rel(auth, userDomain, "Uses")
+Rel(adminUsers, rbac, "Checks administrator access with")
+Rel(adminUsers, userDomain, "Manages")
+Rel(eventController, rbac, "Checks organizer and volunteer access with")
+Rel(eventController, eventService, "Delegates event operations to")
+Rel(eventService, eventDomain, "Creates, validates, and queries")
+Rel(applicationController, rbac, "Checks volunteer access with")
+Rel(applicationController, applicationService, "Delegates applications to")
+Rel(applicationService, eventDomain, "Checks event status and capacity")
+Rel(applicationService, applicationDomain, "Creates pending application")
+Rel(eventService, db, "Reads and writes events [SQL]")
+Rel(applicationService, db, "Reads and writes applications and events [SQL]")
+Rel(auth, db, "Reads and writes users and sessions [SQL]")
+Rel(adminUsers, db, "Reads and writes users [SQL]")
+@enduml
