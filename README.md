@@ -1,4 +1,4 @@
-# SE-project-group8
+# GP-08-event_management_system
 
 # Event & Volunteer Management System
 ## 10.1 Group Information
