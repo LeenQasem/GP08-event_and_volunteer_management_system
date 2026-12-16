@@ -1,4 +1,4 @@
-# GP-08-event_management_system
+# GP-08-event_and_volunteer_management_system
 
 # Event & Volunteer Management System
 ## 10.1 Group Information
