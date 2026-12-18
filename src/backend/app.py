@@ -1,4 +1,4 @@
-"""Increment 1 WSGI JSON API. Use run_server.py for local MySQL serving."""
+"""WSGI JSON API. Use run_server.py for local MySQL serving."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 try:
+    from .event_service import EventConflict, EventNotFound, EventService
     from .login_service import InvalidCredentials, InvalidLoginData, LoginDatabaseError, LoginError
     from .registration_service import (DefaultRoleMissing, EmailAlreadyRegistered,
         InvalidRegistrationData, RegistrationDatabaseError, RegistrationError)
@@ -16,6 +17,7 @@ try:
     from .user_management_service import (InvalidUserManagementData, UnauthorizedUserManagement,
         UserManagementDatabaseError, UserManagementError, UserNotFound)
 except ImportError:  # pragma: no cover
+    from event_service import EventConflict, EventNotFound, EventService
     from login_service import InvalidCredentials, InvalidLoginData, LoginDatabaseError, LoginError
     from registration_service import (DefaultRoleMissing, EmailAlreadyRegistered,
         InvalidRegistrationData, RegistrationDatabaseError, RegistrationError)
@@ -30,7 +32,7 @@ def _json_default(value):
     raise TypeError(f"unsupported JSON value: {type(value).__name__}")
 
 
-def create_app(auth_controller, admin_controller, frontend_path=None):
+def create_app(auth_controller, admin_controller, frontend_path=None, event_controller=None):
     """Return a WSGI callable suitable for tests and ``wsgiref`` serving."""
     page = Path(frontend_path) if frontend_path else Path(__file__).resolve().parents[1] / "frontend" / "index.html"
 
@@ -61,6 +63,14 @@ def create_app(auth_controller, admin_controller, frontend_path=None):
             if method == "POST" and path == "/api/admin/users/role":
                 result = admin_controller.assign_role(token, payload.get("user_id"), payload.get("role"))
                 return _respond(start_response, HTTPStatus.OK, result)
+            if event_controller is not None:
+                if method == "POST" and path == "/api/events":
+                    result = event_controller.create_event(token, payload)
+                    return _respond(start_response, HTTPStatus.CREATED, result)
+                match = re.fullmatch(r"/api/events/([0-9]{1,20})(/cancel)?", path)
+                if method == "PATCH" and match:
+                    action = event_controller.cancel_event if match[2] else event_controller.edit_event
+                    return _respond(start_response, HTTPStatus.OK, action(token, int(match[1]), payload))
             return _respond(start_response, HTTPStatus.NOT_FOUND, {"error": "Route not found"})
         except (ValueError, TypeError, InvalidLoginData, InvalidRegistrationData, InvalidUserManagementData) as error:
             return _respond(start_response, HTTPStatus.BAD_REQUEST, {"error": str(error)})
@@ -68,9 +78,9 @@ def create_app(auth_controller, admin_controller, frontend_path=None):
             unauthorized = isinstance(error, InvalidCredentials) or "authentication is required" in str(error).lower()
             return _respond(start_response, HTTPStatus.UNAUTHORIZED if unauthorized else HTTPStatus.FORBIDDEN,
                             {"error": str(error)})
-        except UserNotFound as error:
+        except (UserNotFound, EventNotFound) as error:
             return _respond(start_response, HTTPStatus.NOT_FOUND, {"error": str(error)})
-        except (EmailAlreadyRegistered,) as error:
+        except (EmailAlreadyRegistered, EventConflict) as error:
             return _respond(start_response, HTTPStatus.CONFLICT, {"error": str(error)})
         except (RegistrationError, LoginError, UserManagementError, RuntimeError) as error:
             return _respond(start_response, HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(error)})
@@ -83,19 +93,19 @@ def create_app(auth_controller, admin_controller, frontend_path=None):
 def create_app_from_connection(connection, frontend_path=None):
     """Wire the existing services/controllers around an injected DB connection."""
     try:
-        from .controllers import AdminUserController, AuthController
+        from .controllers import AdminUserController, AuthController, EventController
         from .login_service import LoginService
         from .registration_service import RegistrationService
         from .user_management_service import UserManagementService
     except ImportError:  # pragma: no cover
-        from controllers import AdminUserController, AuthController
+        from controllers import AdminUserController, AuthController, EventController
         from login_service import LoginService
         from registration_service import RegistrationService
         from user_management_service import UserManagementService
     registration, login = RegistrationService(connection), LoginService(connection)
     auth = AuthController(registration, login, connection)
     admin = AdminUserController(login, UserManagementService(connection))
-    return create_app(auth, admin, frontend_path)
+    return create_app(auth, admin, frontend_path, EventController(login, EventService(connection)))
 
 
 def serve(connection, host="127.0.0.1", port=8000):

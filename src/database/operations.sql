@@ -71,38 +71,44 @@ WHERE expires_at <= CURRENT_TIMESTAMP
 
 -- Increment 2. Bind actor IDs from authenticated sessions after backend
 -- role checks (Event Organizer for FR-05/06, Volunteer for FR-10).
--- FR-07/08/10 require the same backend policy parameter: 1 if Pending
--- consumes capacity, 0 if it does not. No default until policy is approved.
--- Pending is the only possible application status in this increment.
+-- Each Pending application reserves one place.
 
 -- FR-05: create an Open event.
 INSERT INTO events (title, description, event_date, location, required_capacity, organizer_user_id)
 VALUES (?, ?, ?, ?, ?, ?);
 
--- FR-06: edit or cancel only the organizer's own event.
+-- FR-06: lock first in the same transaction. Check owner and Open status.
+SELECT event_id, title, description, event_date, location, required_capacity,
+       status, organizer_user_id FROM events WHERE event_id = ? FOR UPDATE;
+
+-- On reduction reject capacity below this current count. Roll back on failure.
+SELECT COUNT(*) AS pending_count FROM event_applications
+WHERE event_id = ? AND status = 'Pending' FOR UPDATE;
+
+-- Execute only the requested action, then commit.
 UPDATE events
 SET title = ?, description = ?, event_date = ?, location = ?, required_capacity = ?
-WHERE event_id = ? AND organizer_user_id = ?;
+WHERE event_id = ? AND organizer_user_id = ? AND status = 'Open';
 
 UPDATE events SET status = 'Cancelled'
-WHERE event_id = ? AND organizer_user_id = ?;
+WHERE event_id = ? AND organizer_user_id = ? AND status = 'Open';
 
--- FR-07: browse. Bind the capacity policy.
+-- FR-07: browse.
 SELECT e.event_id, e.title, e.description, e.event_date, e.location, e.required_capacity, e.status
 FROM events AS e
 WHERE e.status = 'Open'
-  AND e.required_capacity > ? * (
-      SELECT COUNT(*) FROM event_applications AS a WHERE a.event_id = e.event_id
+  AND e.required_capacity > (
+      SELECT COUNT(*) FROM event_applications AS a WHERE a.event_id = e.event_id AND a.status = 'Pending'
   )
 ORDER BY e.event_date, e.event_id;
 
--- FR-08: bind policy, search text twice, optional date twice and optional
+-- FR-08: bind search text twice, optional date twice and optional
 -- location twice. Use NULL for omitted filters and empty text for no keyword.
 SELECT e.event_id, e.title, e.description, e.event_date, e.location, e.required_capacity, e.status
 FROM events AS e
 WHERE e.status = 'Open'
-  AND e.required_capacity > ? * (
-      SELECT COUNT(*) FROM event_applications AS a WHERE a.event_id = e.event_id
+  AND e.required_capacity > (
+      SELECT COUNT(*) FROM event_applications AS a WHERE a.event_id = e.event_id AND a.status = 'Pending'
   )
   AND (LOCATE(?, e.title) > 0 OR LOCATE(?, e.description) > 0)
   AND (? IS NULL OR e.event_date = ?)
@@ -120,11 +126,11 @@ WHERE event_id = ? AND status = 'Open' FOR UPDATE;
 
 -- Stop if no event was returned. Use a locking read for a current count
 -- even if a prior session lookup established a repeatable-read snapshot.
--- Bind policy, volunteer ID, event ID. Reject a duplicate or a consumed
+-- Bind volunteer ID, event ID. Reject a duplicate or a consumed
 -- capacity >= the locked event's required_capacity before inserting.
-SELECT COUNT(*) * ? AS consumed_capacity,
+SELECT COUNT(*) AS consumed_capacity,
        COUNT(CASE WHEN volunteer_user_id = ? THEN 1 END) AS already_applied
-FROM event_applications WHERE event_id = ? FOR UPDATE;
+FROM event_applications WHERE event_id = ? AND status = 'Pending' FOR UPDATE;
 
 -- Bind authenticated volunteer and the same locked event. Require one
 -- inserted row before committing. The unique key also rejects duplicates.
