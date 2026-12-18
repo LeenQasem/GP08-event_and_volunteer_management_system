@@ -205,7 +205,7 @@ class EventRouteTests(unittest.TestCase):
             self.assertEqual(self.request("PATCH", "/7", body)[0], 400)
         self.assertEqual(self.request("PATCH", "/7/cancel", {"event_id": 2})[0], 400)
         self.assertEqual(self.request("PATCH", "/7", DETAILS, event=None)[0], 404)
-        self.assertEqual(self.request("GET", "/7")[0], 404)
+        self.assertEqual(self.request("GET", "/7/cancel")[0], 404)
 
     def test_ownership_and_state_conflicts(self):
         self.assertEqual(self.request("PATCH", "/7/cancel", event=(*ROW[:-1], 4))[0], 403)

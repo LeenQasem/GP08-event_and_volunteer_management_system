@@ -7,8 +7,10 @@ import re
 from datetime import date, datetime
 from http import HTTPStatus
 from pathlib import Path
+from urllib.parse import parse_qsl
 
 try:
+    from .event_exploration_service import EventExplorationService
     from .event_service import EventConflict, EventNotFound, EventService
     from .login_service import InvalidCredentials, InvalidLoginData, LoginDatabaseError, LoginError
     from .registration_service import (DefaultRoleMissing, EmailAlreadyRegistered,
@@ -17,6 +19,7 @@ try:
     from .user_management_service import (InvalidUserManagementData, UnauthorizedUserManagement,
         UserManagementDatabaseError, UserManagementError, UserNotFound)
 except ImportError:  # pragma: no cover
+    from event_exploration_service import EventExplorationService
     from event_service import EventConflict, EventNotFound, EventService
     from login_service import InvalidCredentials, InvalidLoginData, LoginDatabaseError, LoginError
     from registration_service import (DefaultRoleMissing, EmailAlreadyRegistered,
@@ -32,7 +35,23 @@ def _json_default(value):
     raise TypeError(f"unsupported JSON value: {type(value).__name__}")
 
 
-def create_app(auth_controller, admin_controller, frontend_path=None, event_controller=None):
+def _event_params(environ, allowed):
+    raw = environ.get("QUERY_STRING", "")
+    if re.search(r"%(?![0-9a-fA-F]{2})", raw):
+        raise ValueError("invalid query encoding")
+    try:
+        pairs = parse_qsl(raw, keep_blank_values=True, strict_parsing=True,
+                          errors="strict", max_num_fields=3)
+    except ValueError:
+        raise ValueError("invalid event query") from None
+    params = dict(pairs)
+    if len(params) != len(pairs) or params.keys() - allowed:
+        raise ValueError("unknown or repeated event parameter")
+    return params
+
+
+def create_app(auth_controller, admin_controller, frontend_path=None, event_controller=None,
+               exploration_controller=None):
     """Return a WSGI callable suitable for tests and ``wsgiref`` serving."""
     page = Path(frontend_path) if frontend_path else Path(__file__).resolve().parents[1] / "frontend" / "index.html"
 
@@ -63,6 +82,20 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
             if method == "POST" and path == "/api/admin/users/role":
                 result = admin_controller.assign_role(token, payload.get("user_id"), payload.get("role"))
                 return _respond(start_response, HTTPStatus.OK, result)
+            if method == "GET" and exploration_controller is not None:
+                if path == "/api/events":
+                    params = _event_params(environ, {"date", "location"})
+                    return _respond(start_response, HTTPStatus.OK, exploration_controller.browse_events(**params))
+                if path == "/api/events/search":
+                    params = _event_params(environ, {"q", "date", "location"})
+                    return _respond(start_response, HTTPStatus.OK, exploration_controller.search_events(**params))
+                detail = re.fullmatch(r"/api/events/([^/]+)", path)
+                if detail:
+                    _event_params(environ, set())
+                    if not re.fullmatch(r"[0-9]{1,20}", detail[1]):
+                        raise ValueError("invalid event_id")
+                    result = exploration_controller.view_event_details(int(detail[1]))
+                    return _respond(start_response, HTTPStatus.OK, result)
             if event_controller is not None:
                 if method == "POST" and path == "/api/events":
                     result = event_controller.create_event(token, payload)
@@ -93,19 +126,20 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
 def create_app_from_connection(connection, frontend_path=None):
     """Wire the existing services/controllers around an injected DB connection."""
     try:
-        from .controllers import AdminUserController, AuthController, EventController
+        from .controllers import AdminUserController, AuthController, EventController, EventExplorationController
         from .login_service import LoginService
         from .registration_service import RegistrationService
         from .user_management_service import UserManagementService
     except ImportError:  # pragma: no cover
-        from controllers import AdminUserController, AuthController, EventController
+        from controllers import AdminUserController, AuthController, EventController, EventExplorationController
         from login_service import LoginService
         from registration_service import RegistrationService
         from user_management_service import UserManagementService
     registration, login = RegistrationService(connection), LoginService(connection)
     auth = AuthController(registration, login, connection)
     admin = AdminUserController(login, UserManagementService(connection))
-    return create_app(auth, admin, frontend_path, EventController(login, EventService(connection)))
+    exploration = EventExplorationController(EventExplorationService(connection))
+    return create_app(auth, admin, frontend_path, EventController(login, EventService(connection)), exploration)
 
 
 def serve(connection, host="127.0.0.1", port=8000):

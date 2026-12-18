@@ -1,4 +1,4 @@
-"""Controllers for authentication, user management and organizer events."""
+"""Controllers for authentication, user management and events."""
 
 from __future__ import annotations
 
@@ -109,4 +109,20 @@ class EventController:
         return self.event_service.cancel_event(actor, event_id)
 
 
-__all__ = ["AdminUserController", "AuthController", "EventController"]
+class EventExplorationController:
+    """Public reads require no session or organizer privileges."""
+
+    def __init__(self, service):
+        self.service = service
+
+    def browse_events(self, date=None, location=None):
+        return {"events": self.service.browse_events(date, location)}
+
+    def search_events(self, q=None, date=None, location=None):
+        return {"events": self.service.search_events(q, date, location)}
+
+    def view_event_details(self, event_id):
+        return self.service.view_event_details(event_id)
+
+
+__all__ = ["AdminUserController", "AuthController", "EventController", "EventExplorationController"]

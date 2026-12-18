@@ -93,31 +93,30 @@ WHERE event_id = ? AND organizer_user_id = ? AND status = 'Open';
 UPDATE events SET status = 'Cancelled'
 WHERE event_id = ? AND organizer_user_id = ? AND status = 'Open';
 
--- FR-07: browse.
-SELECT e.event_id, e.title, e.description, e.event_date, e.location, e.required_capacity, e.status
-FROM events AS e
-WHERE e.status = 'Open'
-  AND e.required_capacity > (
-      SELECT COUNT(*) FROM event_applications AS a WHERE a.event_id = e.event_id AND a.status = 'Pending'
-  )
-ORDER BY e.event_date, e.event_id;
+-- FR-07/08: bind date twice, location twice, then keyword twice.
+-- Use NULL for absent filters and an empty keyword for browsing.
+-- Available places = required_capacity - pending_count.
+SELECT * FROM (
+    SELECT e.event_id, e.title, e.description, e.event_date, e.location,
+           e.required_capacity, e.status, e.organizer_user_id,
+           (SELECT COUNT(*) FROM event_applications AS a
+            WHERE a.event_id = e.event_id AND a.status = 'Pending') AS pending_count
+    FROM events AS e
+    WHERE e.status = 'Open'
+      AND (? IS NULL OR e.event_date = ?)
+      AND (? IS NULL OR LOCATE(?, e.location) > 0)
+      AND (LOCATE(?, e.title) > 0 OR LOCATE(?, e.description) > 0)
+) AS candidates
+WHERE pending_count < required_capacity
+ORDER BY event_date, event_id;
 
--- FR-08: bind search text twice, optional date twice and optional
--- location twice. Use NULL for omitted filters and empty text for no keyword.
-SELECT e.event_id, e.title, e.description, e.event_date, e.location, e.required_capacity, e.status
+-- FR-09: retain full and cancelled events. Cancelled events offer zero places.
+SELECT e.event_id, e.title, e.description, e.event_date, e.location,
+       e.required_capacity, e.status, e.organizer_user_id,
+       (SELECT COUNT(*) FROM event_applications AS a
+        WHERE a.event_id = e.event_id AND a.status = 'Pending') AS pending_count
 FROM events AS e
-WHERE e.status = 'Open'
-  AND e.required_capacity > (
-      SELECT COUNT(*) FROM event_applications AS a WHERE a.event_id = e.event_id AND a.status = 'Pending'
-  )
-  AND (LOCATE(?, e.title) > 0 OR LOCATE(?, e.description) > 0)
-  AND (? IS NULL OR e.event_date = ?)
-  AND (? IS NULL OR LOCATE(?, e.location) > 0)
-ORDER BY e.event_date, e.event_id;
-
--- FR-09: an existing ID returns details including cancellation status.
-SELECT event_id, title, description, event_date, location, required_capacity, status
-FROM events WHERE event_id = ?;
+WHERE e.event_id = ?;
 
 -- FR-10: run in one transaction. Lock the event first to serialize submissions
 -- with other submissions, edits and cancellation. Roll back on any failure.
