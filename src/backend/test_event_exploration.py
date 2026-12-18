@@ -100,7 +100,8 @@ class ExplorationServiceTests(ExplorationFixture):
 class ExplorationControllerTests(unittest.TestCase):
     def test_lists_and_detail_delegate_without_login(self):
         service = Mock()
-        controller = EventExplorationController(service)
+        login, applications = Mock(), Mock()
+        controller = EventExplorationController(service, login, applications)
         service.browse_events.return_value = []
         service.search_events.return_value = [{"event_id": 1}]
         service.view_event_details.return_value = {"event_id": 1}
@@ -110,6 +111,8 @@ class ExplorationControllerTests(unittest.TestCase):
         service.search_events.assert_called_once_with("park", "2030-06-02", "Amman")
         self.assertEqual(controller.view_event_details(1), {"event_id": 1})
         service.view_event_details.assert_called_once_with(1)
+        self.assertEqual(login.mock_calls, [])
+        self.assertEqual(applications.mock_calls, [])
 
 
 class ExplorationRouteTests(ExplorationFixture):

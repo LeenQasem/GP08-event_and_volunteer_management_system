@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 from app import create_app_from_connection
 from application_service import ApplicationService
-from controllers import ApplicationController
+from controllers import EventExplorationController
 from event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData
 from models import Role, User
 from rbac import AuthorizationError
@@ -177,10 +177,10 @@ class ApplicationServiceTests(unittest.TestCase):
         self.assertEqual(len(committed), 1)
 
 
-class ApplicationControllerTests(unittest.TestCase):
+class ExplorationSubmissionTests(unittest.TestCase):
     def setUp(self):
         self.login, self.service = Mock(), Mock()
-        self.controller = ApplicationController(self.login, self.service)
+        self.controller = EventExplorationController(Mock(), self.login, self.service)
 
     def test_actor_comes_from_session(self):
         actor = user()

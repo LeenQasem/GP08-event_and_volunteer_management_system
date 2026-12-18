@@ -85,7 +85,7 @@ Check HTTP status before rendering results. Failures use a JSON object such as `
 
 ## Increment 2 design differences
 
-The [class diagram](../uml/class%20diagrams/CD%20Increment%202.puml) groups applications with exploration. The implementation separates public `EventExplorationController` reads from authenticated `ApplicationController` submissions. `EventController` handles organizer writes.
+As shown in the [class diagram](../uml/class%20diagrams/CD%20Increment%202.puml), `EventExplorationController` handles browsing, searching, details and applications. Only `apply_for_event()` authenticates the Volunteer and delegates the transaction to `ApplicationService`. `EventController` handles organizer writes.
 
 The approved Pending reservation rule resolves an open question in the [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml). `Event.has_available_capacity(consumed_capacity)` accepts an explicit occupied-place count. The services and SQL implement the same comparison using current counts. The [event-first lock order](../src/database/README.md#reservation-integrity) and transactional readback add detail beyond the sequence diagrams.
 

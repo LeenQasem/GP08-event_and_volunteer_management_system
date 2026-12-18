@@ -92,7 +92,7 @@ The repository contains rendered C1 System Context, C2 Container, and C3 Compone
 ### Architectural decisions and open issues
 
 - Accounts reference role records. Persisted sessions use SHA-256 token digests, expiry and revocation.
-- The [design comparison](architecture.md#increment-2-design-differences) explains controller separation, occupied-place counts, the approved Pending policy and transaction locking.
+- The [design comparison](architecture.md#increment-2-design-differences) explains how the exploration controller handles public reads and authenticated submissions, along with the approved Pending policy and transaction locking.
 - Session retention, production hosting and external providers require operational decisions.
 
 ## 4. System Design and UML
@@ -195,7 +195,7 @@ Test-to-requirement links are maintained in [traceability_matrix.md](traceabilit
 
 The development process is a collaborative team effort. Responsibilities and tasks may overlap, and team members contribute across different areas.
 
-The user approved the Pending reservation policy and requested a separate submission controller. Student review of AI-assisted changes remains distinct from automated verification.
+The user approved the Pending reservation policy and later requested alignment with the original class diagram. Application submission now belongs to `EventExplorationController`. Student review of AI-assisted changes remains distinct from automated verification.
 
 ## 10. Requirements-to-Implementation Traceability
 
@@ -210,7 +210,7 @@ Review status is recorded per task in the AI development log.
 - Integrate the event frontend and verify the complete organizer and volunteer journeys in a browser.
 - Complete Increment 3 application, task, attendance, and hours design, schema, services, and authorization/capacity tests.
 - Complete Increment 4 analytics design, scoped metrics, implementation, and tests; integrate all increments and demonstrate primary role journeys for `v1.0.0`.
-- Align diagrams with the approved capacity rule, controller responsibilities and locking protocol.
+- Preserve the original diagrams and document the approved capacity rule and locking protocol alongside them.
 - Correct stale paths and requirement IDs in architecture/deployment/database/traceability/use-case documentation. Use NFR-02 (backup), NFR-03 (recovery), NFR-08 (horizontal scaling), NFR-11 (TLS), NFR-16 (responsiveness), NFR-23 (browser compatibility), and NFR-24 (portability) according to the requirements source.
 - Configure and verify production connectivity, hosting, TLS, logging, email and backup/restore procedures.
 - Verify UI framework/technology against the React target; test responsive behavior, browser support, accessibility/usability, and field-level feedback.

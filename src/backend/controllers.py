@@ -110,10 +110,12 @@ class EventController:
 
 
 class EventExplorationController:
-    """Public reads require no session or organizer privileges."""
+    """Public event reads and authenticated Volunteer submissions."""
 
-    def __init__(self, service):
+    def __init__(self, service, login_service, application_service):
         self.service = service
+        self.login_service = login_service
+        self.application_service = application_service
 
     def browse_events(self, date=None, location=None):
         return {"events": self.service.browse_events(date, location)}
@@ -124,12 +126,6 @@ class EventExplorationController:
     def view_event_details(self, event_id):
         return self.service.view_event_details(event_id)
 
-
-class ApplicationController:
-    def __init__(self, login_service, application_service):
-        self.login_service = login_service
-        self.application_service = application_service
-
     def apply_for_event(self, token, event_id, payload):
         volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)
         if payload != {}:
@@ -137,5 +133,4 @@ class ApplicationController:
         return self.application_service.apply_for_event(volunteer, event_id)
 
 
-__all__ = ["AdminUserController", "AuthController", "EventController",
-           "EventExplorationController", "ApplicationController"]
+__all__ = ["AdminUserController", "AuthController", "EventController", "EventExplorationController"]
