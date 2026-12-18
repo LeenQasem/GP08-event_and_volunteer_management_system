@@ -14,7 +14,10 @@ from models import Role, User
 
 
 class FakeConnection:
+    roles = {1: "Administrator", 2: "Event Organizer", 3: "Volunteer"}
+
     def __init__(self, fail=False):
+        self.role_id = 3
         self.fail = fail
         self.commits = 0
         self.rollbacks = 0
@@ -37,7 +40,8 @@ class FakeCursor:
         self.connection = connection
         self.row = {
             "user_id": 7, "full_name": "Alex Example", "email": "alex@example.com",
-            "password_hash": "scrypt$secret", "role_id": 3, "role_name": "Volunteer",
+            "password_hash": "scrypt$secret", "role_id": connection.role_id,
+            "role_name": connection.roles[connection.role_id],
             "created_at": None, "updated_at": None,
         }
         self.executed = []
@@ -47,7 +51,14 @@ class FakeCursor:
         self.connection.executed.append((sql, params))
         if self.connection.fail:
             raise OSError("private database detail")
-        if "WHERE u.user_id = ?" in sql:
+        if sql.startswith("SELECT role_id, role_name FROM roles"):
+            self.row = next(((key, name) for key, name in self.connection.roles.items()
+                             if name == params[0]), None)
+        elif sql.startswith("UPDATE users SET role_id"):
+            if params[1] == 7:
+                self.connection.role_id = params[0]
+            self.row = None
+        elif "WHERE u.user_id = ?" in sql:
             self.row = dict(self.row, user_id=params[0]) if params[0] == 7 else None
         elif "ORDER BY u.user_id LIMIT" in sql:
             pass
@@ -138,11 +149,21 @@ class UserManagementServiceTests(unittest.TestCase):
             with self.subTest(actor=actor), self.assertRaises(UnauthorizedUserManagement):
                 service.view_users(actor)
         admin = User(1, "Admin", "a@example.com", "hash", Role(1, "Administrator"))
-        for value in ("ADMINISTRATOR", "EVENT_ORGANIZER", "VOLUNTEER"):
+        for value, name in (("ADMINISTRATOR", "Administrator"), ("EVENT_ORGANIZER", "Event Organizer"),
+                            ("VOLUNTEER", "Volunteer")):
             with self.subTest(role=value):
                 result = service.assign_role(admin, 7, value)
+                self.assertEqual(result["role"]["role_name"], name)
                 self.assertNotIn("password_hash", result)
         self.assertEqual(connection.commits, 3)
+
+    def test_two_column_role_tuple_updates_target_and_survives_reread(self):
+        service, connection = self.service()
+        admin = User(1, "Admin", "a@example.com", "hash", Role(1, "Administrator"))
+        result = service.assign_role(admin, 7, "EVENT_ORGANIZER")
+        self.assertEqual(result["role"], {"role_id": 2, "role_name": "Event Organizer"})
+        self.assertEqual(service.get_my_profile(actor_id=7), result)
+        self.assertEqual(connection.commits, 1)
 
     def test_role_assignment_rejects_invalid_role_and_missing_target(self):
         service, _ = self.service()

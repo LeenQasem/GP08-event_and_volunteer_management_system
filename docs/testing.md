@@ -6,12 +6,14 @@ The recorded runs used Python `unittest` and isolated MySQL 8.0.46 instances. Co
 
 | Suite | Passed | Evidence |
 |---|---:|---|
-| Offline | 126 | 54 original tests, 5 connector tests, 14 event model, 18 organizer, 15 exploration and 20 submission tests |
+| Offline | 127 | 54 original tests, 1 [role tuple regression](../src/backend/test_user_management_service.py), 5 connector tests, 14 event model, 18 organizer, 15 exploration and 20 submission tests |
 | Existing live check | 1 | [Prepared read and seeded Volunteer role](../src/backend/test_database.py) |
-| Increment 2 live | 9 | [MySQL integration suite](../src/backend/test_increment2_mysql.py), passed twice in fresh schemas |
-| **Total** | **136** | Repeated executions counted once |
+| Increment 2 live | 11 | [MySQL integration suite](../src/backend/test_increment2_mysql.py), including promotion through both administrator endpoints and unauthorized attempts |
+| **Total** | **139** | Repeated executions counted once |
 
-The offline suite includes in-memory SQLite exploration fixtures and a simulated contention test. The nine live tests call the WSGI application and actual services using MySQL. They cover schema and role checks, registration, login, logout, ownership, all seven event routes, generated IDs and timestamps, persistence, duplicate protection, cancellation and rollback. A duplicate submission also verifies rollback of an uncommitted change before connection cleanup.
+The offline suite includes in-memory SQLite exploration fixtures and a simulated contention test. The 11 integration tests call the WSGI application and actual services using MySQL. They cover schema and role checks, registration, login, logout, ownership, all seven event routes, generated IDs and timestamps, persistence, duplicate protection, cancellation and rollback. A duplicate submission also verifies rollback of an uncommitted change before connection cleanup.
+
+The isolated suite creates its first administrator with the bootstrap helper. Organizer fixtures start as registered Volunteers. Both `PATCH /api/admin/users/{user_id}/role` and `POST /api/admin/users/role` returned 200 with the requested role. A separate connection confirmed persistence. Each promoted user signed in and created an event (201) with the correct owner. Missing or invalid sessions returned 401 and non-administrators received 403 on both routes. The target remained a Volunteer after denied attempts.
 
 Three races use separate InnoDB connections and a barrier to align requests. MySQL enforces locking. Two applicants for one place produce one 201 and one 409. A reduction competing with submission must leave the count within capacity. Cancellation must leave the event cancelled and retain any submission that committed first. The tests check final database state with bounded connection, lock and worker waits.
 
@@ -28,7 +30,7 @@ $env:RUN_INCREMENT2_MYSQL = "0"
 python -B -m unittest discover -v
 ```
 
-Offline discovery includes 136 tests and skips the ten opt-in checks. To run the single read-only check, configure the five [DB settings](../README.md#running-the-backend-locally) for a seeded local database in this shell.
+Offline discovery includes 139 tests and skips the 12 opt-in checks. To run the single read-only check, configure the five [DB settings](../README.md#running-the-backend-locally) for a seeded local database in this shell.
 
 ```powershell
 $env:RUN_MYSQL_CHECK = "1"
@@ -39,7 +41,7 @@ try {
 }
 ```
 
-For the nine integration tests, use a dedicated local MySQL account allowed to create a database, tables, indexes and foreign keys and read/write fixture rows. The suite connects to `127.0.0.1` with separate test settings. Each run creates and retains a new `gp08_i2_test_<random ID>` schema. It skips the project database selection statements, seeds roles and creates fresh accounts. No running WSGI server or existing project schema is required.
+For the 11 integration tests, use a dedicated local MySQL account allowed to create a database, tables, indexes and foreign keys and read/write fixture rows. The suite connects to `127.0.0.1` with separate test settings. Each run creates and retains a new `gp08_i2_test_<random ID>` schema. It skips the project database selection statements, seeds roles and creates fresh accounts. No running WSGI server or existing project schema is required.
 
 ```powershell
 $env:RUN_INCREMENT2_MYSQL = "1"

@@ -20,9 +20,11 @@ import mysql.connector
 
 if __package__:
     from .app import create_app_from_connection
+    from .bootstrap_admin import create_initial_admin
     from .database import Connection
 else:
     from app import create_app_from_connection
+    from bootstrap_admin import create_initial_admin
     from database import Connection
 
 
@@ -75,6 +77,9 @@ class Increment2MySQL(unittest.TestCase):
                 cur.execute(statement)
             raw.commit()
         cls.options["database"] = name
+        cls.admin = dict(email=uuid4().hex + "@example.invalid", password=secrets.token_urlsafe(24))
+        with closing(Connection(mysql.connector.connect(**cls.options))) as db:
+            create_initial_admin(db, "Test Administrator", **cls.admin)
 
     @contextmanager
     def connection(self):
@@ -94,26 +99,31 @@ class Increment2MySQL(unittest.TestCase):
             cur.execute(sql, params)
             return cur.fetchall()
 
-    def account(self, organizer=False):
+    def account(self, organizer=False, method="PATCH"):
         email = uuid4().hex + "@example.invalid"
         credentials = dict(email=email, password=secrets.token_urlsafe(24))
         registered = self.api("POST", "auth/register", 201, data=dict(credentials, name="Test User"))
         self.assertEqual(registered["role"]["role_name"], "Volunteer")
         uid = registered["user_id"]
         if organizer:
-            # Promote only this newly registered fixture in the fresh schema.
-            with self.connection() as db, closing(db.cursor()) as cur:
-                cur.execute("UPDATE users SET role_id=(SELECT role_id FROM roles WHERE role_name=?) "
-                            "WHERE user_id=? AND email=?", ("Event Organizer", uid, email))
-                self.assertEqual(cur.rowcount, 1)
-                db.commit()
+            admin = self.api("POST", "auth/login", 200, data=self.admin)
+            path = f"admin/users/{uid}/role" if method == "PATCH" else "admin/users/role"
+            body = {"role": "EVENT_ORGANIZER"}
+            if method == "POST":
+                body["user_id"] = uid
+            updated = self.api(method, path, 200, admin["access_token"], body)
+            self.assertEqual(updated["user_id"], uid)
+            self.assertEqual(updated["role"]["role_name"], "Event Organizer")
+            self.assertEqual(self.rows("SELECT r.role_name FROM users u JOIN roles r ON u.role_id=r.role_id "
+                                       "WHERE u.user_id=?", (uid,)), [("Event Organizer",)])
         login = self.api("POST", "auth/login", 200, data=credentials)
         self.assertEqual(login["user"]["user_id"], uid)
+        self.assertEqual(login["user"]["role"]["role_name"], "Event Organizer" if organizer else "Volunteer")
         self.assertNotIn("password_hash", login["user"])
         return uid, login["access_token"]
 
-    def event(self, capacity=2):
-        self.owner, self.organizer = self.account(organizer=True)
+    def event(self, capacity=2, method="PATCH"):
+        self.owner, self.organizer = self.account(organizer=True, method=method)
         self.title = "Park " + uuid4().hex
         self.fields = dict(title=self.title, description="Collect litter", event_date="2032-05-12",
                            location="Amman", required_capacity=capacity)
@@ -144,6 +154,28 @@ class Increment2MySQL(unittest.TestCase):
                                    "WHERE table_schema=DATABASE() AND table_name='event_applications' "
                                    "AND index_name='uq_applications_volunteer_event' AND non_unique=0 "
                                    "ORDER BY seq_in_index"), [("volunteer_user_id",), ("event_id",)])
+
+    def test_admin_promotion_and_event_creation(self):
+        for method in ("PATCH", "POST"):
+            with self.subTest(method=method):
+                self.event(method=method)
+                self.assertEqual(self.rows("SELECT organizer_user_id FROM events WHERE event_id=?",
+                                           (self.eid,)), [(self.owner,)])
+
+    def test_role_assignment_requires_administrator(self):
+        uid, volunteer = self.account()
+        _, organizer = self.account(organizer=True)
+        for method, path in (("PATCH", f"admin/users/{uid}/role"), ("POST", "admin/users/role")):
+            body = {"role": "EVENT_ORGANIZER"}
+            if method == "POST":
+                body["user_id"] = uid
+            with self.subTest(method=method):
+                self.api(method, path, 401, data=body)
+                self.api(method, path, 401, "invalid", body)
+                self.api(method, path, 403, volunteer, body)
+                self.api(method, path, 403, organizer, body)
+                self.assertEqual(self.rows("SELECT r.role_name FROM users u JOIN roles r ON u.role_id=r.role_id "
+                                           "WHERE u.user_id=?", (uid,)), [("Volunteer",)])
 
     def test_access_and_ownership(self):
         self.event()
