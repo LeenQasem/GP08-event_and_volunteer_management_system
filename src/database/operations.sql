@@ -120,10 +120,9 @@ WHERE e.event_id = ?;
 
 -- FR-10: run in one transaction. Lock the event first to serialize submissions
 -- with other submissions, edits and cancellation. Roll back on any failure.
-SELECT event_id, required_capacity FROM events
-WHERE event_id = ? AND status = 'Open' FOR UPDATE;
+SELECT status, required_capacity FROM events WHERE event_id = ? FOR UPDATE;
 
--- Stop if no event was returned. Use a locking read for a current count
+-- Stop if missing (404) or not Open (409). Use a locking read for a current count
 -- even if a prior session lookup established a repeatable-read snapshot.
 -- Bind volunteer ID, event ID. Reject a duplicate or a consumed
 -- capacity >= the locked event's required_capacity before inserting.
@@ -133,5 +132,9 @@ FROM event_applications WHERE event_id = ? AND status = 'Pending' FOR UPDATE;
 
 -- Bind authenticated volunteer and the same locked event. Require one
 -- inserted row before committing. The unique key also rejects duplicates.
-INSERT INTO event_applications (volunteer_user_id, event_id)
-SELECT ?, event_id FROM events WHERE event_id = ? AND status = 'Open';
+INSERT INTO event_applications (volunteer_user_id, event_id) VALUES (?, ?);
+
+-- Bind the insert cursor's lastrowid. Validate Pending and the generated
+-- timestamp in the same transaction, then commit.
+SELECT application_id, volunteer_user_id, event_id, status, submitted_at
+FROM event_applications WHERE application_id = ?;

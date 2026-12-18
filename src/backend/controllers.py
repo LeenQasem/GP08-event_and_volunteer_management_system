@@ -125,4 +125,17 @@ class EventExplorationController:
         return self.service.view_event_details(event_id)
 
 
-__all__ = ["AdminUserController", "AuthController", "EventController", "EventExplorationController"]
+class ApplicationController:
+    def __init__(self, login_service, application_service):
+        self.login_service = login_service
+        self.application_service = application_service
+
+    def apply_for_event(self, token, event_id, payload):
+        volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)
+        if payload != {}:
+            raise ValueError("application submission takes no fields")
+        return self.application_service.apply_for_event(volunteer, event_id)
+
+
+__all__ = ["AdminUserController", "AuthController", "EventController",
+           "EventExplorationController", "ApplicationController"]
