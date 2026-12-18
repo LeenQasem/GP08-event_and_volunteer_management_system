@@ -1,0 +1,310 @@
+"""Opt-in MySQL 8 integration tests. Each run creates a new local schema.
+
+Set RUN_INCREMENT2_MYSQL=1, MYSQL_TEST_USER and MYSQL_TEST_PASSWORD.
+MYSQL_TEST_PORT defaults to 3306. No existing schema is selected or removed.
+"""
+
+import io
+import json
+import os
+import secrets
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, contextmanager
+from datetime import datetime
+from pathlib import Path
+from threading import Barrier
+from uuid import uuid4
+
+import mysql.connector
+
+if __package__:
+    from .app import create_app_from_connection
+    from .bootstrap_admin import create_initial_admin
+    from .database import Connection
+else:
+    from app import create_app_from_connection
+    from bootstrap_admin import create_initial_admin
+    from database import Connection
+
+
+SQL_DIR = Path(__file__).resolve().parents[1] / "database"
+
+
+def statements(filename):
+    # The two project scripts contain simple DDL/DML and full-line comments.
+    lines = (SQL_DIR / filename).read_text(encoding="utf-8").splitlines()
+    sql = "\n".join(line for line in lines if not line.lstrip().startswith("--"))
+    return [part.strip() for part in sql.split(";") if part.strip()]
+
+
+def request(db, method, path, token=None, data=None):
+    route, _, query = path.partition("?")
+    raw = json.dumps(data).encode() if data is not None else b""
+    env = {"REQUEST_METHOD": method, "PATH_INFO": "/api/" + route, "QUERY_STRING": query,
+           "wsgi.input": io.BytesIO(raw), "CONTENT_LENGTH": str(len(raw)),
+           "CONTENT_TYPE": "application/json"}
+    if token:
+        env["HTTP_AUTHORIZATION"] = "Bearer " + token
+    status = []
+    body = create_app_from_connection(db)(env, lambda code, headers: status.append(int(code[:3])))
+    return status[0], json.loads(b"".join(body))
+
+
+@unittest.skipUnless(os.getenv("RUN_INCREMENT2_MYSQL") == "1", "opt-in Increment 2 MySQL suite")
+class Increment2MySQL(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not os.getenv("MYSQL_TEST_USER") or not os.getenv("MYSQL_TEST_PASSWORD"):
+            raise RuntimeError("Set MYSQL_TEST_USER and MYSQL_TEST_PASSWORD for local testing")
+        cls.options = dict(host="127.0.0.1", port=int(os.getenv("MYSQL_TEST_PORT", "3306")),
+                           user=os.environ["MYSQL_TEST_USER"], password=os.environ["MYSQL_TEST_PASSWORD"],
+                           connection_timeout=5, read_timeout=12, write_timeout=12,
+                           charset="utf8mb4", time_zone="+00:00", autocommit=False)
+        name = "gp08_i2_test_" + uuid4().hex
+        # Never execute the project's CREATE DATABASE or USE statements.
+        create, use, *tables = statements("schema.sql")
+        seed_use, *seed = statements("seed.sql")
+        if (not create.startswith("CREATE DATABASE ") or use != seed_use
+                or not use.startswith("USE ") or not all(s.startswith("CREATE TABLE ") for s in tables)
+                or len(seed) != 1 or not seed[0].startswith("INSERT INTO roles ")):
+            raise RuntimeError("Review schema and seed scripts before running integration tests")
+        with mysql.connector.connect(**cls.options) as raw, raw.cursor() as cur:
+            cur.execute(f"CREATE DATABASE `{name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci")
+            print(f"Created isolated schema {name} on MySQL {raw.server_info}", flush=True)
+            raw.database = name
+            for statement in tables + seed:
+                cur.execute(statement)
+            raw.commit()
+        cls.options["database"] = name
+        cls.admin = dict(email=uuid4().hex + "@example.invalid", password=secrets.token_urlsafe(24))
+        with closing(Connection(mysql.connector.connect(**cls.options))) as db:
+            create_initial_admin(db, "Test Administrator", **cls.admin)
+
+    @contextmanager
+    def connection(self):
+        with closing(Connection(mysql.connector.connect(**self.options))) as db:
+            with closing(db.cursor()) as cur:
+                cur.execute("SET SESSION innodb_lock_wait_timeout = 5")
+            yield db
+
+    def api(self, method, path, expected, token=None, data=None):
+        with self.connection() as db:
+            code, result = request(db, method, path, token, data)
+        self.assertEqual(code, expected, f"{method} {path} returned {code}")
+        return result
+
+    def rows(self, sql, params=()):
+        with self.connection() as db, closing(db.cursor()) as cur:
+            cur.execute(sql, params)
+            return cur.fetchall()
+
+    def account(self, organizer=False, method="PATCH"):
+        email = uuid4().hex + "@example.invalid"
+        credentials = dict(email=email, password=secrets.token_urlsafe(24))
+        registered = self.api("POST", "auth/register", 201, data=dict(credentials, name="Test User"))
+        self.assertEqual(registered["role"]["role_name"], "Volunteer")
+        uid = registered["user_id"]
+        if organizer:
+            admin = self.api("POST", "auth/login", 200, data=self.admin)
+            path = f"admin/users/{uid}/role" if method == "PATCH" else "admin/users/role"
+            body = {"role": "EVENT_ORGANIZER"}
+            if method == "POST":
+                body["user_id"] = uid
+            updated = self.api(method, path, 200, admin["access_token"], body)
+            self.assertEqual(updated["user_id"], uid)
+            self.assertEqual(updated["role"]["role_name"], "Event Organizer")
+            self.assertEqual(self.rows("SELECT r.role_name FROM users u JOIN roles r ON u.role_id=r.role_id "
+                                       "WHERE u.user_id=?", (uid,)), [("Event Organizer",)])
+        login = self.api("POST", "auth/login", 200, data=credentials)
+        self.assertEqual(login["user"]["user_id"], uid)
+        self.assertEqual(login["user"]["role"]["role_name"], "Event Organizer" if organizer else "Volunteer")
+        self.assertNotIn("password_hash", login["user"])
+        return uid, login["access_token"]
+
+    def event(self, capacity=2, method="PATCH"):
+        self.owner, self.organizer = self.account(organizer=True, method=method)
+        self.title = "Park " + uuid4().hex
+        self.fields = dict(title=self.title, description="Collect litter", event_date="2032-05-12",
+                           location="Amman", required_capacity=capacity)
+        created = self.api("POST", "events", 201, self.organizer, self.fields)
+        self.assertGreater(created["event_id"], 0)
+        self.assertEqual(created["organizer_user_id"], self.owner)
+        self.assertEqual(created["status"], "Open")
+        self.eid = created["event_id"]
+        self.path = f"events/{self.eid}"
+        self.apply = self.path + "/applications"
+
+    def visible(self, expected):
+        for path in ("events", "events/search?q=" + self.title.split()[1]):
+            events = self.api("GET", path, 200)["events"]
+            self.assertEqual(self.eid in [e["event_id"] for e in events], expected)
+
+    def state(self):
+        return self.rows("SELECT status, required_capacity, (SELECT COUNT(*) FROM event_applications "
+                         "WHERE event_id=? AND status='Pending') FROM events WHERE event_id=?",
+                         (self.eid, self.eid))[0]
+
+    def test_schema(self):
+        tables = self.rows("SELECT table_name, engine FROM information_schema.tables "
+                           "WHERE table_schema=DATABASE()")
+        self.assertEqual(dict(tables), {name: "InnoDB" for name in
+                         ("roles", "users", "user_sessions", "events", "event_applications")})
+        self.assertEqual(self.rows("SELECT column_name FROM information_schema.statistics "
+                                   "WHERE table_schema=DATABASE() AND table_name='event_applications' "
+                                   "AND index_name='uq_applications_volunteer_event' AND non_unique=0 "
+                                   "ORDER BY seq_in_index"), [("volunteer_user_id",), ("event_id",)])
+
+    def test_admin_promotion_and_event_creation(self):
+        for method in ("PATCH", "POST"):
+            with self.subTest(method=method):
+                self.event(method=method)
+                self.assertEqual(self.rows("SELECT organizer_user_id FROM events WHERE event_id=?",
+                                           (self.eid,)), [(self.owner,)])
+
+    def test_role_assignment_requires_administrator(self):
+        uid, volunteer = self.account()
+        _, organizer = self.account(organizer=True)
+        for method, path in (("PATCH", f"admin/users/{uid}/role"), ("POST", "admin/users/role")):
+            body = {"role": "EVENT_ORGANIZER"}
+            if method == "POST":
+                body["user_id"] = uid
+            with self.subTest(method=method):
+                self.api(method, path, 401, data=body)
+                self.api(method, path, 401, "invalid", body)
+                self.api(method, path, 403, volunteer, body)
+                self.api(method, path, 403, organizer, body)
+                self.assertEqual(self.rows("SELECT r.role_name FROM users u JOIN roles r ON u.role_id=r.role_id "
+                                           "WHERE u.user_id=?", (uid,)), [("Volunteer",)])
+
+    def test_access_and_ownership(self):
+        self.event()
+        _, other = self.account(organizer=True)
+        _, volunteer = self.account()
+        self.api("POST", "events", 401, data=self.fields)
+        self.api("POST", "events", 403, volunteer, self.fields)
+        self.api("PATCH", self.path, 403, other, {"location": "Other"})
+        self.api("PATCH", self.path + "/cancel", 403, other)
+        self.api("POST", self.apply, 403, self.organizer)
+        self.api("POST", self.apply, 401)
+        self.api("POST", self.apply, 400, volunteer, {"volunteer_user_id": self.owner})
+        self.api("POST", "auth/logout", 200, volunteer)
+        self.api("POST", self.apply, 401, volunteer)
+        self.assertEqual(self.state(), ("Open", 2, 0))
+
+    def test_edit_browse_search_details(self):
+        self.event()
+        self.api("PATCH", self.path, 200, self.organizer, {"location": "Irbid", "required_capacity": 5})
+        self.visible(True)
+        details = self.api("GET", self.path, 200)
+        self.assertEqual(details, dict(self.fields, event_id=self.eid, location="Irbid",
+                                       required_capacity=5, available_capacity=5, status="Open"))
+        for query, match in (("q=litter&date=2032-05-12&location=irb", True),
+                             ("q=litter&date=2032-05-13", False), ("q=litter&location=Amman", False)):
+            results = self.api("GET", "events/search?" + query, 200)["events"]
+            self.assertEqual(details in results, match)
+
+    def test_applications_and_capacity(self):
+        self.event(3)
+        uid, first = self.account()
+        _, second = self.account()
+        _, third = self.account()
+        saved = self.api("POST", self.apply, 201, first)
+        self.assertGreater(saved["application_id"], 0)
+        row = self.rows("SELECT volunteer_user_id, event_id, status, submitted_at "
+                        "FROM event_applications WHERE application_id=?", (saved["application_id"],))[0]
+        self.assertEqual(row[:3], (uid, self.eid, "Pending"))
+        self.assertIsInstance(row[3], datetime)
+        self.assertEqual(saved, dict(application_id=saved["application_id"], volunteer_user_id=uid,
+                                     event_id=self.eid, status="Pending", submitted_at=row[3].isoformat()))
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 2)
+        self.api("POST", self.apply, 409, first)
+        self.api("POST", self.apply, 201, second)
+        self.api("PATCH", self.path, 409, self.organizer, {"required_capacity": 1})
+        self.assertEqual(self.state(), ("Open", 3, 2))
+        self.api("PATCH", self.path, 200, self.organizer, {"required_capacity": 2})
+        self.api("POST", self.apply, 409, third)
+        self.assertEqual(self.state(), ("Open", 2, 2))
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 0)
+        self.visible(False)
+
+    def test_cancel_preserves_reservations(self):
+        self.event()
+        _, first = self.account()
+        _, second = self.account()
+        saved = self.api("POST", self.apply, 201, first)
+        self.visible(True)
+        self.api("PATCH", self.path + "/cancel", 200, self.organizer)
+        self.api("POST", self.apply, 409, second)
+        self.api("PATCH", self.path, 409, self.organizer, {"location": "Other"})
+        self.assertEqual(self.state(), ("Cancelled", 2, 1))
+        self.assertEqual(self.rows("SELECT application_id FROM event_applications WHERE event_id=?",
+                                   (self.eid,)), [(saved["application_id"],)])
+        self.visible(False)
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 0)
+
+    def test_real_rollback_and_unique_constraint(self):
+        self.event()
+        uid, volunteer = self.account()
+        self.api("POST", self.apply, 201, volunteer)
+        with self.connection() as db, closing(db.cursor()) as cur:
+            # A prior uncommitted change proves the service explicitly rolls back
+            # on conflict. Check it before connection cleanup could mask a bug.
+            cur.execute("UPDATE events SET title='rollback marker' WHERE event_id=?", (self.eid,))
+            self.assertEqual(cur.rowcount, 1)
+            self.assertEqual(request(db, "POST", self.apply, volunteer)[0], 409)
+            cur.execute("SELECT title FROM events WHERE event_id=?", (self.eid,))
+            self.assertEqual(cur.fetchall(), [(self.title,)])
+            with self.assertRaises(mysql.connector.IntegrityError) as duplicate:
+                cur.execute("INSERT INTO event_applications (volunteer_user_id,event_id) VALUES (?,?)",
+                            (uid, self.eid))
+            self.assertEqual(duplicate.exception.errno, 1062)
+        self.assertEqual(self.state(), ("Open", 2, 1))
+
+    def race(self, left, right):
+        # The barrier only aligns requests. InnoDB provides all row locking.
+        start = Barrier(2, timeout=8)
+
+        def run(args):
+            with self.connection() as db:
+                with closing(db.cursor()) as cur:
+                    # Establish both read snapshots before either request writes.
+                    cur.execute("SELECT CONNECTION_ID(), required_capacity FROM events WHERE event_id=?",
+                                (self.eid,))
+                    session_id, _ = cur.fetchone()
+                start.wait()
+                code, _ = request(db, *args)
+                return session_id, code
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = [pool.submit(run, args) for args in (left, right)]
+            (session1, code1), (session2, code2) = [f.result(timeout=30) for f in futures]
+        self.assertNotEqual(session1, session2)
+        return code1, code2
+
+    def test_race_last_place(self):
+        self.event(1)
+        _, first = self.account()
+        _, second = self.account()
+        codes = self.race(("POST", self.apply, first), ("POST", self.apply, second))
+        self.assertCountEqual(codes, [201, 409])
+        self.assertEqual(self.state(), ("Open", 1, 1))
+
+    def test_race_reduction_and_submission(self):
+        self.event(2)
+        _, first = self.account()
+        _, second = self.account()
+        self.api("POST", self.apply, 201, first)
+        codes = self.race(("PATCH", self.path, self.organizer, {"required_capacity": 1}),
+                          ("POST", self.apply, second))
+        self.assertIn((codes, self.state()), [
+            ((200, 409), ("Open", 1, 1)), ((409, 201), ("Open", 2, 2))])
+
+    def test_race_cancel_and_submission(self):
+        self.event()
+        _, volunteer = self.account()
+        codes = self.race(("PATCH", self.path + "/cancel", self.organizer),
+                          ("POST", self.apply, volunteer))
+        self.assertIn((codes, self.state()), [
+            ((200, 409), ("Cancelled", 2, 0)), ((200, 201), ("Cancelled", 2, 1))])
+        self.api("POST", self.apply, 409, volunteer)

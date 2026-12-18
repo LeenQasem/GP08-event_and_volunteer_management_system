@@ -20,7 +20,7 @@ Name: Layan Abu Salah            StudentId: 20241108
 ## 10.3 Architecture and Diagrams
 * **System Architecture Diagram:** Illustrates the high-level client-server structure, routing, and database interaction layers.
 * **Use Case Diagram:** Maps the functional interactions between Administrators, Event Organizers, and Volunteers across core system modules.
-* **Class Diagram:** Increment 1 (`v0.1.0-design`) models `User`, `UserRole`, `AuthController`, and `AdminUserController` for UC01–UC02; `Event`, `Application`, `Task`, and `Attendance` are introduced across Increments 2–4.
+* **Class Diagram:** The [Increment 2 design](uml/class%20diagrams/CD%20Increment%202.puml) adds `Event` and `EventApplication` to the account and role model.
 * **Sequence Diagrams:** Increment 1 (`v0.1.0-design`) covers UC01–UC02 interactions for `User`, `UserRole`, `AuthController`, and `AdminUserController`; later workflows are introduced across Increments 2–4.
 * **Activity Diagram:** Illustrates step-by-step user and system swimlane workflows for authentication and role management.
 * **Entity-Relationship (ER) Diagram:** Models the relational database schema, primary/foreign keys, and data integrity constraints.
@@ -32,8 +32,8 @@ Name: Layan Abu Salah            StudentId: 20241108
 * `/uml` - Editable PlantUML (`.puml`) sources and rendered PNGs in the relevant diagram folders; use case diagrams are under `/uml/use case diagrams/`, with renders in its `rendered/` subfolder. The overall and Increment 2 use case diagrams document the planned design through `v0.2.0-design`; they do not claim those features are implemented.
 * `/prompts` - Mandatory task prompt records for AI-assisted increments.
 * `/src/frontend` - Increment 1 static HTML/CSS/JavaScript authentication and administrator user-management interface.
-* `/src/backend` - Python services and WSGI JSON API for registration, login/logout, and administrator user management.
-* `/src/database` - Database setup notes; a DB-API connection factory and selected MySQL driver are not configured in this checkout.
+* `/src/backend` - Python WSGI API, authentication, event management, public exploration, volunteer submissions and automated tests.
+* `/src/database` - MySQL schema, role seeds, parameterized SQL examples and transactional smoke checks.
 
 ### Previewing the frontend
 
@@ -43,15 +43,38 @@ For a visual-only frontend preview, run from the repository root:
 python -m http.server 5500 --directory src/frontend
 ```
 
-Then open <http://localhost:5500/>. The authentication forms call same-origin `/api/...` routes, so API operations require the Python WSGI backend to be served at that origin with an injected MySQL-compatible DB-API connection. The repository does not currently select/install a MySQL driver or provide that connection factory; configure those deployment dependencies before using real registration, login, logout, or administrator operations. No credentials are shipped with the project.
+Open <http://localhost:5500/> for the static preview. Use the WSGI server below for same-origin API calls.
 
-The backend API is defined in `src/backend/app.py`. Its `serve(connection, host, port)` function starts the API and serves the frontend at `/`; a deployment must first construct and inject `connection` using its configured database adapter. The database setup notes are in `src/database/README.md`.
+### Running the backend locally
+
+Use Python 3.12, a running local MySQL 8 server and PowerShell at the repository root. Follow the [database setup](src/database/README.md#setup) first to create the tables and seed roles. Install the pinned connector and start the server in a dedicated shell.
+
+```powershell
+python -B -m pip install -r requirements.txt
+if ($LASTEXITCODE) { throw "Dependency installation failed" }
+$env:DB_HOST = "127.0.0.1"
+$env:DB_PORT = "3306"
+$env:DB_NAME = "event_volunteer_management"
+$env:DB_USER = Read-Host "Local database user"
+$secret = Read-Host "Database password" -AsSecureString
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", $secret).Password
+try {
+    python -B src/backend/run_server.py
+} finally {
+    Remove-Item Env:DB_PASSWORD
+    Remove-Variable secret
+}
+```
+
+[database.py](src/backend/database.py) reads these five settings from the environment, falling back to `src/database/.env` for missing keys. Keep local overrides out of version control. The password is available to the process while it runs. Use a local account with only the application privileges it needs.
+
+Open <http://127.0.0.1:8000/> for the Increment 1 interface or <http://127.0.0.1:8000/api/events> for the public event list. Stop with Ctrl+C. The launcher's “Increment 1” banner also applies to the current server. See the [event API](docs/architecture.md#increment-2-api) and [test instructions](docs/testing.md#increment-2-verification).
 
 ---
 
 ## 10.5 Incremental Development
 
-See [the incremental development plan](docs/incremental_development_plan.md) for the four versioned increments, design and working checkpoints, acceptance criteria, and release process. Increment 1 implements account registration, authentication/session handling, and administrator user management only; later event workflows remain deferred.
+Increment 2 implements FR-05–FR-10 in the backend and database. Organizers create, edit and cancel events. Anyone can browse, search and view details. Authenticated Volunteers can apply once per event. Each Pending application reserves one place. The event frontend and browser integration remain pending. See the [development plan](docs/incremental_development_plan.md) and [requirements matrix](docs/traceability_matrix.md).
 
 ---
 
@@ -64,5 +87,4 @@ See [the incremental development plan](docs/incremental_development_plan.md) for
 
 ---
 
-**Architecture update:** Increment 1 (`v0.1.0`) includes a static browser frontend and Python WSGI JSON API over the planned MySQL persistence layer. It covers UC01–UC02 only. Email Service notifications are deferred; email is not part of Increment 1 registration. Backup and recovery are operational requirements; Cloud Backup Storage is not modeled as an Increment 1 integration. See [the architecture](docs/architecture.md), [the incremental development plan](docs/incremental_development_plan.md), [the traceability matrix](docs/traceability_matrix.md), [the AI development log](docs/ai_development_log.md), and the C4 diagrams under `uml/`.
-C4 Deployment View: see [uml/deployment.puml](uml/deployment.puml), rendered as [uml/rendered/deployment.png](uml/rendered/deployment.png), and documented in [docs/architecture.md](docs/architecture.md) (Section 5.1).
+See the [architecture](docs/architecture.md), [AI development log](docs/ai_development_log.md) and [logical deployment diagram](uml/deployment%20diagram/deployment.puml). Hosting, notification and backup integrations remain outside the verified backend scope.
