@@ -1,9 +1,4 @@
-"""Zero-dependency WSGI JSON API for Increment 1.
-
-Create the app with service-backed controllers, then serve it with
-``wsgiref.simple_server``. A DB-API connection factory must be supplied by the
-deployment because this repository does not select a Python MySQL driver.
-"""
+"""Increment 1 WSGI JSON API. Use run_server.py for local MySQL serving."""
 
 from __future__ import annotations
 

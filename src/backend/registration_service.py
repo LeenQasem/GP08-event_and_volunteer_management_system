@@ -67,9 +67,7 @@ def _is_duplicate_key(error: Exception) -> bool:
 class RegistrationService:
     """Register a user on a caller-provided DB-API MySQL connection.
 
-    The connection is injected because this repository has SQL definitions but
-    no configured Python MySQL driver or connection factory. SQL uses the `?`
-    placeholders documented in ``src/database/operations.sql``.
+    The injected connection supports the `?` placeholders in operations.sql.
     """
 
     def __init__(self, connection: Any):
