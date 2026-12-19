@@ -186,8 +186,8 @@ Automated backup and recovery are operational requirements described separately 
 | Supporting Actors | None specified. |
 | Trigger | The Volunteer requests the available event list. |
 | Preconditions | The primary actor is a Volunteer. FR-07 does not specify whether browsing requires an authenticated session. |
-| Postconditions | A list of available events is displayed; cancelled and fully staffed events are excluded. |
-| Business Rules / Constraints | Results are open for applications and have available capacity. Optional browsing criteria may be supplied. |
+| Postconditions | A list of available events is displayed; cancelled and full events are excluded. |
+| Business Rules / Constraints | Results are open for applications and have available capacity, calculated as required capacity minus Pending applications for that event. Each Pending application reserves one place. Optional browsing criteria may be supplied. |
 | Related Functional Requirement IDs | FR-07. FR-04 applies if browsing is protected. |
 | Related Use Cases / Dependencies | Events must exist, ordinarily through Create Events or prior event data. No preceding Search Events or View Event Details action is required. |
 
@@ -218,8 +218,8 @@ Automated backup and recovery are operational requirements described separately 
 | Supporting Actors | None specified. |
 | Trigger | The Volunteer submits search text, optionally with a date or location filter. |
 | Preconditions | The primary actor is a Volunteer. FR-08 does not specify whether searching requires an authenticated session. |
-| Postconditions | Matching events are displayed, excluding cancelled and fully staffed events. |
-| Business Rules / Constraints | Search covers event titles, descriptions, dates, and locations according to the entered criteria. Cancelled and fully staffed events are excluded. |
+| Postconditions | Matching events are displayed, excluding cancelled and full events. |
+| Business Rules / Constraints | Search covers event titles, descriptions, dates, and locations according to the entered criteria. Cancelled and full events are excluded; each Pending application reserves one place. |
 | Related Functional Requirement IDs | FR-08. FR-04 applies if searching is protected. |
 | Related Use Cases / Dependencies | Events must exist. FR-08 does not require a preceding Browse Events action. |
 
@@ -227,7 +227,7 @@ Automated backup and recovery are operational requirements described separately 
 
 1. The Volunteer enters search text and may add a date or location filter.
 2. The system searches event titles, descriptions, dates, and locations using the supplied criteria.
-3. The system excludes cancelled and fully staffed events.
+3. The system excludes cancelled and full events.
 4. The system displays matching events.
 
 **Alternative Flows**
@@ -283,7 +283,7 @@ Automated backup and recovery are operational requirements described separately 
 | Trigger | The Volunteer submits an application for an event. |
 | Preconditions | The Volunteer has an account, is authenticated, and has the Volunteer role. The event exists and is open for applications. |
 | Postconditions | On success, one application is saved for the Volunteer and event with Pending status, and confirmation is provided. |
-| Business Rules / Constraints | Only Volunteers may apply. Cancelled or full events are ineligible. Duplicate applications are not allowed. Availability and duplicate checks must pass before saving. |
+| Business Rules / Constraints | Only Volunteers may apply. Each Pending application reserves one place, so available capacity equals required capacity minus Pending applications for the event. Cancelled or full events are ineligible. Duplicate applications are not allowed. Availability and duplicate checks must pass before saving. |
 | Related Functional Requirement IDs | FR-10; FR-02 requires authentication for protected features, and FR-04 applies to role authorization. |
 | Related Use Cases / Dependencies | Depends on Increment 1 authentication and Volunteer role assignment. The event must already exist; discovery through browsing, searching, or details is not a required preceding action. |
 

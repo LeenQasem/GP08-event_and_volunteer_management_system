@@ -66,6 +66,6 @@ An organizer can own many events. A volunteer can submit applications to many ev
 
 ### Reservation integrity
 
-Each Pending application reserves one place. Editing, cancellation and submission lock the event first with `SELECT ... FOR UPDATE`. Reductions and submissions then use a locking read of Pending reservations, even when authentication established an earlier transaction snapshot. Reductions may equal the reserved count. Submissions require a strictly lower count than capacity and no existing application for that volunteer. The unique key provides a second duplicate check.
+Each Pending application reserves one place. Available capacity is `required_capacity - COUNT(Pending applications for that event)`. Editing, cancellation and submission lock the event first with `SELECT ... FOR UPDATE`. Reductions and submissions then use a locking read of Pending reservations, even when authentication established an earlier transaction snapshot. Reductions may equal the reserved count. Submissions require a strictly lower count than capacity and no existing application for that volunteer. The unique key provides a second duplicate check.
 
 The service reads the inserted ID and timestamp before commit. Failures roll back. Cancellation preserves applications and prevents further edits or submissions. All writers must follow this protocol because foreign keys alone cannot enforce capacity or event eligibility.

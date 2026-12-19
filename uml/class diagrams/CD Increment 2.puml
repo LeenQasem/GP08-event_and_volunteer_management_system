@@ -1,3 +1,4 @@
+
 @startuml class_diagram_increment_2
 title Event & Volunteer Management System — Increment 2 Class Diagram
 
@@ -64,7 +65,7 @@ class Event <<Increment 2>> {
   + updateDetails(title: String, description: String, eventDate: LocalDate, location: String, requiredCapacity: int): void
   + cancel(): void
   + isOpenForApplications(): Boolean
-  + hasAvailableCapacity(): Boolean
+  + hasAvailableCapacity(pendingApplicationCount: int): Boolean
 }
 
 enum EventStatus {
@@ -103,24 +104,44 @@ note right of EventController
   Create, edit, and cancel require an authenticated
   EVENT_ORGANIZER. Editing and cancellation also verify
   that the actor owns the selected event.
+
+  An organizer cannot reduce required capacity below
+  the number of existing Pending applications.
 end note
 
 note right of EventExplorationController
   Browse/search return only Open events with available
   capacity. Search covers title, description, date,
   and location. Browsing, searching, and viewing do not
-  assume authentication; applying requires an authenticated
-  VOLUNTEER and rejects duplicate volunteer/event pairs.
+  assume authentication.
+
+  Applying requires an authenticated VOLUNTEER.
+  Applications to cancelled or full events are rejected.
+  Duplicate volunteer/event applications are prevented.
+end note
+
+note right of Event
+  Available capacity =
+  requiredCapacity - pendingApplicationCount.
+
+  An event has available capacity only when
+  the calculated value is greater than zero.
 end note
 
 note bottom of EventApplication
   UNIQUE(volunteer, event) prevents duplicate applications.
-  Only Pending exists in Increment 2. Whether Pending
-  applications count toward requiredCapacity is unresolved;
-  availability is checked without assuming that policy.
+  Only Pending exists in Increment 2.
+
+  Each Pending application reserves exactly one place.
+  Available capacity =
+  requiredCapacity - COUNT(Pending applications for event).
+
+  Capacity validation and application insertion must be
+  transaction-safe to prevent concurrent overbooking.
 end note
 
 legend bottom
   <<Increment 1>> classes are retained; <<Increment 2>> classes are introduced.
 endlegend
+
 @enduml

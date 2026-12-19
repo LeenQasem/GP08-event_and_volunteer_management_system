@@ -18,9 +18,9 @@ Model each Event as owned by exactly one existing User acting as an Event Organi
 
 Event persistent attributes correspond to the approved ERD: event ID, title, description, date, location, positive required capacity, and status. Application persistent attributes correspond to its ID, Pending status, and submission timestamp; its volunteer and event references are associations. Reflect the composite volunteer/event uniqueness constraint. Use only `Open` and `Cancelled` event states and only `Pending` application status.
 
-Show controller dependencies on the User and event/application classes they use. Event creation/edit/cancellation requires an authenticated Event Organizer; edits and cancellation also verify event ownership. Exploration browse/search results exclude cancelled and fully staffed events; search covers titles, descriptions, dates, and locations. Event detail retrieval uses an event ID. Do not assume browsing, searching, or viewing requires authentication. Applying requires an authenticated Volunteer, an eligible event, and a duplicate check before saving a Pending application.
+Show controller dependencies on the User and event/application classes they use. Event creation/edit/cancellation requires an authenticated Event Organizer; edits and cancellation also verify event ownership. Exploration browse/search results exclude cancelled and full events; search covers titles, descriptions, dates, and locations. Event detail retrieval uses an event ID. Do not assume browsing, searching, or viewing requires authentication. Applying requires an authenticated Volunteer, an eligible event, and a duplicate check before saving a Pending application.
 
-Do not decide whether Pending applications count toward capacity. Document this policy as unresolved. Preserve the Increment 1 design's class responsibilities and operations while aligning persistent identifiers with the approved ERD where needed. Use appropriate visibility, types, associations, dependencies, and multiplicities. Do not add repositories, services, interfaces, or unrelated classes.
+Each Pending application reserves one place; available capacity equals required capacity minus the number of Pending applications for that event. Full and cancelled events cannot receive new applications. Preserve the Increment 1 design's class responsibilities and operations while aligning persistent identifiers with the approved ERD where needed. Use appropriate visibility, types, associations, dependencies, and multiplicities. Do not add repositories, services, interfaces, or unrelated classes.
 
 ## Acceptance criteria
 
@@ -28,7 +28,7 @@ Do not decide whether Pending applications count toward capacity. Document this 
 - Persistent Event and EventApplication data matches the Increment 2 ERD; role references remain on one User class.
 - Relationships and multiplicities express one role per User, one organizer per Event, and one Volunteer and Event per application.
 - Role checks and event ownership verification are represented; browse/search availability, details retrieval, and application behavior are clear.
-- Duplicate applications and the unresolved Pending-capacity policy are documented.
+- Duplicate applications and the Pending-capacity reservation rule are documented.
 - No Increment 3/4 classes or operations are introduced.
 - PlantUML compiles, the required PNG is rendered from the final source, and visual inspection confirms readability and correct relationships.
 - Increment 1 diagrams, ERD, requirements, use-case documentation, activity/sequence diagrams, application code, and SQL remain unchanged.
@@ -37,7 +37,7 @@ Do not decide whether Pending applications count toward capacity. Document this 
 
 The Increment 1 class diagram types `User.id` and the administrator role-assignment `userId` as UUID, while the approved Increment 2 ERD defines `User.user_id` as `BIGINT UNSIGNED`. This cumulative diagram aligns these persistent identifiers with the approved ERD; the existing user fields, role relationship, class responsibilities, and operations are otherwise retained. Event identifiers use the same ERD type.
 
-The ERD specifies the existence of role-specific organizer and volunteer references but role enforcement remains an authorization responsibility. `Event.hasAvailableCapacity()` and the controller eligibility check do not define whether Pending applications consume capacity.
+The ERD specifies the existence of role-specific organizer and volunteer references but role enforcement remains an authorization responsibility. Each Pending application reserves one place; available capacity equals required capacity minus the number of Pending applications for that event. The controller eligibility check rejects full and cancelled events.
 
 ## Validation
 
