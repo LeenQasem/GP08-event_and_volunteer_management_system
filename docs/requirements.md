@@ -64,9 +64,9 @@
 
 - **Description:** The system shall allow volunteers to browse available events.
 - **Input:** Optional browsing criteria.
-- **Process:** The system retrieves events that are open for applications and have available volunteer capacity, calculated as required capacity minus the number of Pending applications for that event.
+- **Process:** The system retrieves events that are open for applications and have available volunteer capacity.
 - **Output:** List of available events.
-- **Constraints:** Cancelled and full events are excluded. Each Pending application reserves one place.
+- **Constraints:** Cancelled and fully staffed events are excluded.
 - **Priority:** High.
 
 **FR-08: Search Events**
@@ -75,7 +75,7 @@
 - **Input:** Search text and optional date or location filters.
 - **Process:** The system searches event titles, descriptions, dates, and locations based on the entered criteria.
 - **Output:** List of matching events.
-- **Constraints:** Cancelled and full events are excluded from search results. Each Pending application reserves one place.
+- **Constraints:** Cancelled and fully staffed events are excluded from search results.
 - **Priority:** Medium.
 
 **FR-09: View Event Details**
@@ -93,9 +93,9 @@
 
 - **Description:** The system shall allow volunteers to apply for available events.
 - **Input:** Volunteer ID and event ID.
-- **Process:** The system checks that the event is not cancelled, that required capacity exceeds the number of Pending applications for that event, and that the volunteer has not already applied, then saves the application with Pending status.
+- **Process:** The system checks event availability and whether the volunteer has already applied, then saves the application.
 - **Output:** Application confirmation and Pending status.
-- **Constraints:** Only volunteers can apply. Duplicate applications are not allowed. Every Pending application reserves one place; full and cancelled events cannot receive new applications.
+- **Constraints:** Only volunteers can apply. Duplicate applications are not allowed. Events must not be cancelled or full.
 - **Priority:** High.
 
 **FR-11: View Event Applications**
