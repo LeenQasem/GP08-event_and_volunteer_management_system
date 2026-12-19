@@ -29,6 +29,36 @@ Use safe user-facing errors without exposing internal details (NFR-05), validate
 
 Email Service notifications, including registration verification and application status messages, are deferred to later increments; email is not part of Increment 1 account registration. Provider selection and configuration remain future integration decisions.
 
+## Increment 2 — Event Management & Exploration (`v0.2.0-design`)
+
+Increment 2 covers **UC03 Event Management** and **UC04 Event Exploration**, implementing the design scope for **FR-05–FR-10**: Create Events, Edit & Cancel Events, Browse Events, Search Events, View Event Details, and Apply for Events. Its related non-functional requirements are **NFR-04, NFR-05, NFR-09, NFR-12, NFR-13, NFR-19, and NFR-21**. These address concurrent data integrity, safe errors, event capacity, role/ownership authorization, input validation, layered modularity, and automated critical-workflow tests.
+
+The Increment 2 design extends the architecture with:
+
+1. **Control Layer:** `EventController` handles `createEvent()`, `editEvent()`, and `cancelEvent()` for authenticated `EVENT_ORGANIZER` users. `EventExplorationController` handles `browseEvents()`, `searchEvents()`, `viewEventDetails()`, and `applyForEvent()`.
+2. **Service Layer:** `EventService` validates event input and ownership, and provides event creation, editing, cancellation, browsing, searching, and detail retrieval. `ApplicationService` validates volunteer eligibility, duplicate applications, event status, and capacity before creating an application.
+3. **Domain / Persistence:** `Event` has `EventStatus` values `Open` and `Cancelled`. `EventApplication` has `ApplicationStatus` value `Pending`. The Increment 2 ERD extends the existing `Role`, `User`, and `UserSession` persistence with `Event` and `EventApplication`; it enforces unique volunteer/event applications and documents that the policy for counting Pending applications toward capacity remains unspecified.
+
+This is the `v0.2.0-design` architecture; Increment 2 backend implementation and its tests are not part of the current `src/` codebase. The diagram sources are:
+
+- [C3 Increment 2 backend components](../uml/C4%20diagrams/C3%20Increment%202.puml)
+- [CD Increment 2 class diagram](../uml/class%20diagrams/CD%20Increment%202.puml)
+- [ERD Increment 2](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml)
+- [UCD Increment 2](../uml/use%20case%20diagrams/UCD%20Increment%202.puml)
+- [UCD Overall Increment 2](../uml/use%20case%20diagrams/UCD%20Overall%20Increment%202.puml)
+- [AD Increment 2 — Event Application](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Application%29.puml)
+- [AD Increment 2 — Event Browsing](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Browsing%29.puml)
+- [AD Increment 2 — Event Creation](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Creation%29.puml)
+- [AD Increment 2 — Event Editing & Cancellation](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Editing%20%26%20Cancellation%29.puml)
+- [AD Increment 2 — Event Search](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Search%29.puml)
+- [AD Increment 2 — Event Viewing](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Viewing%29.puml)
+- [SD Increment 2 — App HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28App%29%20HL.puml) and [App LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28App%29%20LL.puml)
+- [SD Increment 2 — Browsing HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Browsing%29%20HL.puml) and [Browsing LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Browsing%29%20LL.puml)
+- [SD Increment 2 — Creation HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Creation%29%20HL.puml) and [Creation LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Creation%29%20LL.puml)
+- [SD Increment 2 — Editing & Cancellation HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20HL.puml) and [Editing & Cancellation LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20LL.puml)
+- [SD Increment 2 — Search HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20HL.puml) and [Search LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20LL.puml)
+- [SD Increment 2 — Viewing HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20HL.puml) and [Viewing LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20LL.puml)
+
 ## Later-increment boundary
 
 - **Increment 2 (`v0.2.0-design` / `v0.2.0`):** Event Management & Exploration (UC03, UC04; FR-05–FR-10).
