@@ -2,14 +2,14 @@
 
 ## Four-Increment Roadmap
 
-The roadmap separates design milestones (`-design`) from working releases. UC01 and UC02 are Increment 1; UC03–UC04 are Increment 2; UC05–UC06 are Increment 3; UC07 is Increment 4. The simplified Increment 1 feature diagrams are available; later-increment UML, application source, test directories, and working releases remain planned deliverables.
+The roadmap separates design milestones (`-design`) from working releases. UC01 and UC02 are Increment 1; UC03–UC04 are Increment 2; UC05–UC06 are Increment 3; UC07 is Increment 4. The Increment 1 and Increment 2 design diagrams are available; Increment 2 application source, test directories, and working release remain planned deliverables.
 
 | Version | Type | Capability / Scope | Deliverable / Evidence | Requirements / Design Links |
 |---|---|---|---|---|
 | v0.1.0-design | Design | User Account, Authentication & RBAC (UC01, UC02) | Simplified UML, traceability | [FR-01–FR-04, FR-20](requirements.md); [use case](../uml/use_case.puml), [class](../uml/class_diagram.puml), [SD01](../uml/sequence-diagrams/SD01_High_Level_UC01_Auth.puml), [SD02](../uml/sequence-diagrams/SD02_High_Level_UC02_UserManagement.puml), [SD03](../uml/sequence-diagrams/SD03_Low_Level_UC01_Auth.puml), [SD04](../uml/sequence-diagrams/SD04_Low_Level_UC02_UserManagement.puml), [combined activity](../uml/activity-diagrams/AD_Increment1_Combined.puml), [initial ERD](../uml/erd_increment1.puml), [traceability](traceability_matrix.md) |
 | v0.1.0 | Working | User Account, Authentication & RBAC (UC01, UC02) | Working code, tests, demo | [FR-01–FR-04, FR-20](requirements.md); planned tests: `tests/auth/`, `tests/admin/`; [test plan](testing.md) |
-| v0.2.0-design | Design | Event Management & Exploration (UC03, UC04) | Updated UML and events/applications ERD | [FR-05–FR-10](requirements.md); planned diagrams: `uml/increment2/use_case.puml`, `uml/increment2/class_diagram.puml`, `uml/increment2/erd.puml`, `uml/increment2/sequence_*.puml`; [C3 backend components](../uml/C4%20diagrams/C3%20Increment%202.puml) |
-| v0.2.0 | Working | Event Management & Exploration (UC03, UC04) | Event/browse/apply code, tests, demo | [FR-05–FR-10](requirements.md); planned modules: Event and Explore; tests: `tests/events/`, `tests/explore/` |
+| v0.2.0-design | Design | Event Management & Exploration (UC03, UC04) | Increment 2 UML, component/class diagrams, and events/applications ERD | [FR-05–FR-10](requirements.md); `EventController`, `EventExplorationController`, `EventService`, `ApplicationService`, `Event`, `EventApplication`; [Increment 2 diagrams](architecture.md#increment-2--event-management--exploration-v020-design) |
+| v0.2.0 | Working | Event Management & Exploration (UC03, UC04) | Event/browse/apply code, tests, demo | [FR-05–FR-10](requirements.md); planned components: `EventController`, `EventExplorationController`, `EventService`, `ApplicationService`; domain entities: `Event`, `EventApplication`; tests: `tests/events/`, `tests/explore/` |
 | v0.3.0-design | Design | Applications, Tasks & Attendance (UC05, UC06) | Updated UML and tasks/attendance ERD | [FR-11–FR-18](requirements.md); planned diagrams: `uml/increment3/use_case.puml`, `uml/increment3/class_diagram.puml`, `uml/increment3/erd.puml`, `uml/increment3/sequence_*.puml` |
 | v0.3.0 | Working | Applications, Tasks & Attendance (UC05, UC06) | Approval/task/hours code, tests, demo | [FR-11–FR-18](requirements.md); planned modules: Application and Attendance; tests: `tests/applications/`, `tests/attendance/` |
 | v0.4.0-design | Design | Statistics & Analytics (UC07) | Updated metrics UML | [FR-19, FR-21](requirements.md); planned diagrams: `uml/increment4/use_case.puml`, `uml/increment4/class_diagram.puml`, `uml/increment4/sequence_*.puml` |
@@ -55,9 +55,11 @@ The roadmap separates design milestones (`-design`) from working releases. UC01 
 
 **Acceptance Criteria:**
 
-- Planned Increment 2 diagrams define UC03/UC04 and the required event/application persistence.
+- Increment 2 diagrams define UC03/UC04, `EventController`, `EventExplorationController`, `EventService`, `ApplicationService`, `Event`, and `EventApplication`.
 - FR-05–FR-10 trace to diagrams, domain relationships, and capacity/duplicate checks.
-- Deferred diagram sources are kept under `uml/increment2/` and do not alter the v0.1.0 scope.
+- `EventStatus` is `Open` or `Cancelled`; `ApplicationStatus` is `Pending`.
+- NFR-04, NFR-05, NFR-09, NFR-12, NFR-13, NFR-19, and NFR-21 are addressed in the design and planned verification.
+- Increment 2 diagram sources remain under their existing categorized `uml/` directories and do not alter the v0.1.0 implementation scope.
 
 ### v0.2.0 — Event Management & Exploration implementation
 
