@@ -172,7 +172,7 @@ The [MySQL schema](../src/database/schema.sql) defines five tables in `event_vol
 | `users` | Account identity, password hash, role, timestamps | Primary key, unique email, required role FK, non-empty checks; role deletion restricted |
 | `user_sessions` | Persisted session digest and lifecycle timestamps; each session belongs to a user | Primary key, unique 64-character token hash, expiry/revocation checks, indexed lookups; deleting user cascades to sessions |
 | `events` | Organizer-owned event, date, location, positive capacity and Open or Cancelled status. | One organizer per event. |
-| `event_applications` | Pending volunteer application; each Pending row reserves one place in its event. Available capacity is required capacity minus that event's Pending count. | Unique volunteer/event pair. |
+| `event_applications` | Pending volunteer reservation with a database-generated submission time. | Unique volunteer/event pair. |
 
 InnoDB and `utf8mb4` are used. Schema comments specify MySQL 8.0.16+ for enforced CHECK constraints. [`seed.sql`](../src/database/seed.sql) inserts the three role values. [`operations.sql`](../src/database/operations.sql) documents parameterized registration, lookup, account update, role assignment, deletion, session validation/revocation, and cleanup queries. Password hashing belongs to the application, not SQL. `models.py` uses salted scrypt password hashing and constant-time comparison and stores only a session token digest in the model/schema path.
 
@@ -185,7 +185,7 @@ The [database guide](../src/database/README.md) documents both smoke scripts, re
 - **Unit/service tests:** `test_models.py`, `test_registration_service.py`, `test_login_service.py`, `test_user_management_service.py`, and `test_rbac.py` exercise model validation/hash/session helpers, registration/login, account operations, and authorization.
 - **Controller/API tests:** `test_controllers.py` and `test_api_routes.py` cover controller behavior and WSGI routes/responses.
 - **Increment 2:** Model, service, controller and route tests cover organizer writes, discovery and applications. The live suite exercises MySQL persistence, rollback, uniqueness and three races using independent connections.
-- **Recorded results:** [139 distinct tests passed](testing.md#increment-2-verification) across 127 offline tests, one existing MySQL check and 11 Increment 2 MySQL integration tests. Browser and network-level end-to-end verification remain pending.
+- **Recorded results:** [136 distinct tests passed](testing.md#increment-2-verification) across 126 offline tests, one existing MySQL check and nine new MySQL integration tests. Browser and network-level end-to-end verification remain pending.
 
 Test-to-requirement links are maintained in [traceability_matrix.md](traceability_matrix.md). Existing Increment 1 tests relate primarily to FR-01–FR-04 and FR-20, with authentication/RBAC and model behavior. Required critical workflow coverage under NFR-21 still includes unimplemented later-increment workflows. NFR-01 performance, NFR-02 backups, NFR-03 recovery, NFR-08 scaling, NFR-11 TLS, NFR-16 responsiveness, NFR-23 browser support, and NFR-24 portability require their relevant measured or operational evidence; they are not proven by current unit-test outcomes.
 

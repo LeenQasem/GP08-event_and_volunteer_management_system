@@ -93,9 +93,8 @@ end note
 note bottom of EVENT_APPLICATION
   Pending is the only application status in Increment 2.
   UNIQUE(volunteer_user_id, event_id) prevents duplicates.
-  Each Pending application reserves one place. Available
-  capacity is required_capacity minus the Pending count for
-  that event. Capacity and cancelled-event eligibility need
+  Pending-application capacity counting is unspecified.
+  Capacity availability and cancelled-event checks need
   application-level/transactional validation; these are
   not guaranteed by the foreign keys or ERD relationships.
 end note
