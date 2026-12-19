@@ -1,14 +1,14 @@
-﻿# System Architecture — Increment 1 (v0.1.0-design)
+# System Architecture — Increment 1 (v0.1.0-design)
 
 ## Scope and technology
 
-The Event & Volunteer Management System is planned as a React browser client, Python backend, and MySQL database. This repository contains design artifacts only; it has no application source, dependency manifest, database migration, or executable application tests. The diagrams describe intended design and do not claim implementation is complete.
+The planned stack is React, Python, and MySQL. The current Increment 1 implementation includes a static HTML/CSS/JavaScript browser client at `src/frontend/index.html` and a Python standard-library WSGI JSON API at `src/backend/app.py`. The repository has no frontend dependency manifest/build system and does not configure a DB-API connection factory or select a MySQL driver, so full local database-backed operation requires deployment configuration.
 
 Increment 1 covers **UC01 User Account & Authentication**, **UC02 User Management & RBAC**, and the persistence entities in the Increment 1 ERD: `Role`, `User`, and `UserSession`. Each user has one role; a user may have zero or more persisted sessions. UC03–UC07 are deferred across Increments 2–4 (`v0.2.0`–`v0.4.0`): Events & Exploration; Applications, Tasks & Attendance; and Statistics & Analytics.
 
 ## Simplified architectural structure
 
-1. **Presentation / Boundary (React UI):** Provides registration, login/logout, and administrator user-management screens. It communicates with the backend API over HTTPS/JSON.
+1. **Presentation / Boundary (static browser UI):** `src/frontend/index.html` provides registration, login/logout, and administrator user-management screens. It calls same-origin JSON API routes with `fetch`; HTTPS is required when deployed beyond local development.
 2. **Control Layer:** `AuthController` handles `register()`, `login()`, and `logout()`. `AdminUserController` handles administrator-only `viewUsers()` and `assignRole()` operations.
 3. **Domain / Entity Layer:** `User` holds `id`, `name`, `email`, `passwordHash`, and one role reference; its helper methods are `verifyPassword()` and `hasRole()`. `Role` defines the three supported roles. `UserSession` represents a user's persisted authentication session.
 4. **Persistence (MySQL):** Stores `roles`, `users`, and `user_sessions`. The user table has a unique email and salted one-way `password_hash`; each user references exactly one role. Session rows store a unique token hash and creation, expiry, and revocation timestamps.

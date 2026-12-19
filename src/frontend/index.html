@@ -3,63 +3,540 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Volunteer Management — Increment 1 Demo</title>
+  <meta name="theme-color" content="#FAF9F6">
+  <title>Sign in | Event &amp; Volunteer Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&amp;display=swap">
   <style>
-    :root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #172b4d; background: #f3f6fa; }
-    body { margin: 0; } header { padding: 1.5rem max(1rem, calc((100% - 1000px)/2)); color: white; background: #183b56; }
-    main { max-width: 1000px; margin: 2rem auto; padding: 0 1rem; display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); }
-    section { background: white; border: 1px solid #dce4ec; border-radius: 12px; padding: 1.25rem; box-shadow: 0 3px 12px #17324d0c; }
-    h1,h2 { margin-top: 0; } label { display:block; font-weight:600; margin:.65rem 0 .2rem; } input,select,button { box-sizing:border-box; width:100%; padding:.65rem; border:1px solid #b8c7d6; border-radius:7px; font:inherit; }
-    button { margin-top:.8rem; color:white; border:0; background:#176b87; cursor:pointer; font-weight:650; } button.secondary { background:#496579; }
-    .row { display:flex; gap:.6rem; } .row button { flex:1; } .muted { color:#526779; font-size:.92rem; } #status { white-space:pre-wrap; padding:.8rem 1rem; background:#e8f2f5; border-radius:8px; }
-    table { width:100%; border-collapse:collapse; margin-top:1rem; font-size:.92rem; } th,td { text-align:left; padding:.5rem; border-bottom:1px solid #e1e8ee; }
+    :root {
+      color-scheme: light;
+      --warm-white: #FAF9F6;
+      --pure-white: #FFFFFF;
+      --soft-tan: #E2CBAE;
+      --slate-gray: #617891;
+      --space-cadet: #25344F;
+      --coffee: #6F4D38;
+      --caput-mortuum: #632024;
+      --canvas: var(--warm-white);
+      --white: var(--pure-white);
+      --ink: var(--space-cadet);
+      --muted: var(--slate-gray);
+      --border: #E9E5DE;
+      --field: #FFFFFF;
+      --error: var(--caput-mortuum);
+      --success: var(--slate-gray);
+      --warning: var(--coffee);
+      --shadow: 0 30px 72px rgb(37 52 79 / 11%), 0 9px 22px rgb(37 52 79 / 7%), 0 2px 4px rgb(37 52 79 / 4%);
+      --font-ui: "Poppins", sans-serif;
+      font-family: var(--font-ui);
+      color: var(--ink);
+      background: var(--canvas);
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0;
+      background: linear-gradient(145deg, #FAF9F6 0%, #F8F6F1 54%, #FAF9F6 100%);
+      font-family: inherit;
+    }
+    body::before {
+      position: fixed;
+      z-index: -1;
+      inset: 0;
+      background-image: radial-gradient(rgb(111 77 56 / 5%) .45px, transparent .45px);
+      background-size: 7px 7px;
+      opacity: .12;
+      content: "";
+      pointer-events: none;
+      mask-image: linear-gradient(135deg, #000 0%, transparent 48%, #000 100%);
+    }
+    button, input, select { font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    .page-shell {
+      display: grid;
+      min-height: 100vh;
+      min-height: 100svh;
+      place-items: center;
+      padding: 34px 20px;
+    }
+    .auth-card {
+      position: relative;
+      isolation: isolate;
+      width: min(100%, 424px);
+      padding: 34px 38px 31px;
+      overflow: hidden;
+      border: 1px solid transparent;
+      border-radius: 23px;
+      background:
+        linear-gradient(132deg, rgb(255 255 255 / 66%) 0%, rgb(255 255 255 / 34%) 26%, rgb(255 255 255 / 50%) 58%, rgb(255 255 255 / 62%) 100%),
+        linear-gradient(155deg, rgb(226 203 174 / 15%) 0%, transparent 42%, rgb(255 255 255 / 28%) 100%),
+        rgb(255 255 255 / 48%);
+      -webkit-backdrop-filter: blur(9px) saturate(1.28);
+      backdrop-filter: blur(9px) saturate(1.28);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 88%), var(--shadow);
+      animation: card-arrive .48s cubic-bezier(.2, .7, .25, 1) both;
+    }
+    .auth-card::before {
+      position: absolute;
+      z-index: 0;
+      top: 0;
+      right: 7%;
+      left: 7%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgb(255 255 255 / 80%) 17%, rgb(226 203 174 / 51%) 50%, rgb(255 255 255 / 77%) 83%, transparent);
+      content: "";
+      pointer-events: none;
+    }
+    .auth-card::after {
+      position: absolute;
+      z-index: 0;
+      inset: 1px;
+      border-radius: 22px;
+      background:
+        linear-gradient(122deg, transparent 3%, rgb(255 255 255 / 77%) 11%, rgb(255 255 255 / 39%) 18%, rgb(226 203 174 / 18%) 23%, transparent 39%, transparent 72%, rgb(97 120 145 / 8%) 91%, rgb(255 255 255 / 39%) 100%),
+        linear-gradient(155deg, transparent 34%, rgb(226 203 174 / 12%) 66%, transparent 92%),
+        radial-gradient(ellipse 70% 42% at 100% 0%, rgb(255 255 255 / 79%), transparent 76%),
+        radial-gradient(ellipse 54% 38% at 0% 100%, rgb(226 203 174 / 23%), transparent 80%),
+        linear-gradient(180deg, rgb(255 255 255 / 31%), transparent 20%, transparent 76%, rgb(226 203 174 / 13%));
+      content: "";
+      pointer-events: none;
+    }
+    .auth-card > * { position: relative; z-index: 1; }
+    .brand {
+      display: inline-flex;
+      max-width: 100%;
+      align-items: center;
+      gap: 11px;
+      color: var(--space-cadet);
+      text-decoration: none;
+    }
+    .brand-mark {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      flex: 0 0 38px;
+      place-items: center;
+      border: 1px solid rgb(226 203 174 / 48%);
+      border-radius: 12px;
+      color: var(--space-cadet);
+      background: linear-gradient(145deg, #FFFFFF, #F7F1E8 90%);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%);
+    }
+    .brand-mark svg { width: 21px; height: 21px; }
+    .brand-name { font-size: 13px; font-weight: 600; letter-spacing: -.02em; }
+    .intro { margin-top: 32px; }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 0 0 10px;
+      color: var(--slate-gray);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .105em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before { width: 6px; height: 6px; border-radius: 50%; background: var(--coffee); content: ""; }
+    h1 { margin: 0; color: var(--ink); font-size: 29px; font-weight: 600; line-height: 1.2; letter-spacing: -.04em; }
+    .subtitle { margin: 9px 0 26px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+    .field { margin-top: 17px; }
+    label { display: block; margin: 0 0 7px; color: #33415A; font-size: 13px; font-weight: 500; letter-spacing: 0; }
+    .input-wrap { position: relative; }
+    .input-icon {
+      position: absolute;
+      top: 50%;
+      left: 13px;
+      width: 17px;
+      height: 17px;
+      transform: translateY(-50%);
+      color: var(--slate-gray);
+      pointer-events: none;
+    }
+    input, select {
+      width: 100%;
+      min-height: 47px;
+      padding: 11px 13px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      outline: none;
+      color: var(--ink);
+      background: var(--field);
+      font-size: 14px;
+      transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+    .input-wrap input { padding-left: 40px; }
+    input::placeholder { color: #8793A0; }
+    input:hover, select:hover { border-color: #C8D0D8; }
+    input:focus, select:focus { border-color: var(--soft-tan); background: #fff; box-shadow: 0 0 0 3px rgb(226 203 174 / 32%); }
+    input[aria-invalid="true"] { border-color: #A67778; box-shadow: 0 0 0 3px rgb(99 32 36 / 9%); }
+    .password-wrap input { padding-right: 72px; }
+    .password-toggle {
+      position: absolute;
+      top: 5px;
+      right: 6px;
+      min-width: 47px;
+      min-height: 37px;
+      padding: 5px 8px;
+      border: 0;
+      border-radius: 7px;
+      color: var(--slate-gray);
+      background: transparent;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      transition: color .16s ease, background .16s ease;
+    }
+    .password-toggle:hover { color: var(--space-cadet); background: #F4F1EB; }
+    .field-error { margin: 5px 1px 0; color: var(--error); font-size: 12px; line-height: 1.4; }
+    .field-error:empty { display: none; }
+    .primary-button {
+      display: flex;
+      width: 100%;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 23px;
+      padding: 11px 16px;
+      border: 1px solid var(--space-cadet);
+      border-radius: 10px;
+      color: white;
+      background: var(--space-cadet);
+      box-shadow: 0 3px 7px rgb(37 52 79 / 17%), inset 0 1px 0 rgb(255 255 255 / 13%);
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -.01em;
+      transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+    }
+    .primary-button:hover:not(:disabled) { transform: translateY(-1px); background: #314362; box-shadow: 0 6px 13px rgb(37 52 79 / 20%), inset 0 1px 0 rgb(255 255 255 / 14%); }
+    .primary-button:active:not(:disabled) { transform: translateY(0); background: #1E2A40; box-shadow: 0 1px 3px rgb(37 52 79 / 16%); }
+    .primary-button svg { width: 16px; height: 16px; opacity: .9; }
+    button:focus-visible, a:focus-visible { outline: 3px solid rgb(226 203 174 / 92%); outline-offset: 3px; }
+    button:disabled { cursor: wait; opacity: .78; }
+    .primary-button[aria-busy="true"] svg { display: none; }
+    .primary-button[aria-busy="true"]::after { width: 15px; height: 15px; border: 2px solid rgb(255 255 255 / 42%); border-top-color: white; border-radius: 50%; animation: spin .8s linear infinite; content: ""; }
+    .switch-copy { margin: 20px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
+    a { color: var(--space-cadet); font-weight: 600; text-decoration: none; text-underline-offset: 3px; }
+    a:hover { color: var(--slate-gray); text-decoration: underline; }
+    .notice { margin: 17px 0 0; padding: 10px 12px; border: 1px solid transparent; border-radius: 9px; color: var(--muted); background: #F3F1EC; font-size: 13px; line-height: 1.45; }
+    .notice:empty { display: none; }
+    .notice[data-kind="error"] { border-color: #E7D5D4; color: var(--error); background: #FAF2F1; }
+    .notice[data-kind="success"] { border-color: #DCE2E7; color: var(--success); background: #F3F5F7; }
+    .notice[data-kind="warning"] { border-color: #E8DDCF; color: var(--warning); background: #F8F4EE; }
+    [hidden] { display: none !important; }
+    .account-panel { width: min(100%, 620px); }
+    .account-panel .auth-card { width: 100%; }
+    .user-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; margin: 20px 0 0; padding: 13px; border: 1px solid #E9E5DE; border-radius: 10px; color: var(--muted); background: #F7F6F2; font-size: 13px; }
+    .role-pill { padding: 3px 9px; border-radius: 999px; color: var(--space-cadet); background: #F0E7D9; font-size: 11px; font-weight: 700; }
+    .admin-panel { margin-top: 24px; padding-top: 21px; border-top: 1px solid #E9E5DE; }
+    .admin-panel h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.025em; }
+    .admin-panel > p { margin: 5px 0 15px; color: var(--muted); font-size: 13px; }
+    .user-list { display: grid; gap: 9px; margin-top: 14px; }
+    .user-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, .8fr) auto; gap: 9px; align-items: center; padding: 11px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+    .user-name { overflow-wrap: anywhere; font-size: 13px; font-weight: 600; }
+    .user-email { overflow-wrap: anywhere; color: var(--muted); font-size: 11px; }
+    .user-row select { min-height: 39px; padding: 7px; font-size: 12px; }
+    .save-button, .logout-button, .load-button { min-height: 40px; padding: 8px 12px; border: 1px solid #D9DEE4; border-radius: 9px; color: var(--slate-gray); background: #FFFFFF; cursor: pointer; font-size: 12px; font-weight: 600; transition: border-color .16s ease, background .16s ease; }
+    .save-button:hover, .logout-button:hover, .load-button:hover { border-color: #BBC5D0; background: #F4F5F6; }
+    .logout-button { width: 100%; margin-top: 20px; }
+    .load-button { margin-top: 14px; }
+    .footer-note { margin: 18px 0 0; color: var(--slate-gray); font-size: 11px; text-align: center; }
+    @keyframes card-arrive { from { opacity: 0; transform: translateY(7px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 540px) {
+      .page-shell { padding: 20px 16px; }
+      .auth-card { padding: 28px 23px 25px; border-radius: 19px; }
+      .intro { margin-top: 28px; }
+      h1 { font-size: 27px; }
+      .user-row { grid-template-columns: minmax(0, 1fr) auto; }
+      .user-row select { grid-column: 1; }
+      .user-row .save-button { grid-column: 2; grid-row: 2; }
+    }
+    @media (max-width: 360px) {
+      .page-shell { padding: 14px 11px; }
+      .auth-card { padding: 25px 19px 22px; }
+      .brand-name { font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
   </style>
 </head>
 <body>
-  <header><h1>Volunteer Management System</h1><div>Increment 1 demo: registration, login, and role management</div></header>
-  <main>
-    <section><h2>Account</h2><div id="session" class="muted">Not signed in</div>
-      <form id="register"><h3>Register</h3><label for="name">Name</label><input id="name" required maxlength="150" autocomplete="name"><label for="reg-email">Email</label><input id="reg-email" type="email" required autocomplete="email"><label for="reg-password">Password</label><input id="reg-password" type="password" required autocomplete="new-password"><button>Create volunteer account</button></form>
-      <form id="login"><h3>Login</h3><label for="login-email">Email</label><input id="login-email" type="email" required autocomplete="username"><label for="login-password">Password</label><input id="login-password" type="password" required autocomplete="current-password"><div class="row"><button>Login</button><button type="button" class="secondary" id="logout">Logout</button></div></form>
+  <main class="page-shell">
+    <section class="auth-card" id="auth-view" aria-labelledby="form-title">
+      <a class="brand" href="/" aria-label="Event and Volunteer Management System home">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 21c4.6-2.2 7.2-5.4 7.2-9.8V6.1L12 3 4.8 6.1v5.1c0 4.4 2.6 7.6 7.2 9.8Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/><path d="m8.3 12.2 2.3 2.3 5.1-5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="brand-name">Event &amp; Volunteer Management System</span>
+      </a>
+      <div class="intro">
+        <p class="eyebrow">Your community starts here</p>
+        <h1 id="form-title">Welcome back</h1>
+        <p class="subtitle" id="form-subtitle">Please enter your details to sign in.</p>
+      </div>
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="login-email">Email address</label>
+          <div class="input-wrap"><svg class="input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254" aria-describedby="login-email-error"></div>
+          <p class="field-error" id="login-email-error"></p>
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <div class="input-wrap password-wrap"><svg class="input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required maxlength="1024" aria-describedby="login-password-error"><button class="password-toggle" type="button" data-toggle="login-password" aria-label="Show password" aria-pressed="false">Show</button></div>
+          <p class="field-error" id="login-password-error"></p>
+        </div>
+        <button class="primary-button" id="login-submit" type="submit"><span>Sign in</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </form>
+      <form id="register-form" hidden novalidate>
+        <div class="field">
+          <label for="register-name">Full name</label>
+          <div class="input-wrap"><svg class="input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="3.2" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 19a6.5 6.5 0 0 1 13 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><input id="register-name" name="name" type="text" autocomplete="name" placeholder="Your name" required maxlength="150" aria-describedby="register-name-error"></div>
+          <p class="field-error" id="register-name-error"></p>
+        </div>
+        <div class="field">
+          <label for="register-email">Email address</label>
+          <div class="input-wrap"><svg class="input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="m5 7 7 5.5L19 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><input id="register-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required maxlength="254" aria-describedby="register-email-error"></div>
+          <p class="field-error" id="register-email-error"></p>
+        </div>
+        <div class="field">
+          <label for="register-password">Password</label>
+          <div class="input-wrap password-wrap"><svg class="input-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><input id="register-password" name="password" type="password" autocomplete="new-password" placeholder="Create a password" required maxlength="1024" aria-describedby="register-password-error"><button class="password-toggle" type="button" data-toggle="register-password" aria-label="Show password" aria-pressed="false">Show</button></div>
+          <p class="field-error" id="register-password-error"></p>
+        </div>
+        <p class="footer-note">New accounts are registered as Volunteers.</p>
+        <button class="primary-button" id="register-submit" type="submit"><span>Create account</span><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </form>
+      <p class="switch-copy" id="switch-login">New to the community? <a href="#register" id="show-register">Create an account</a></p>
+      <p class="switch-copy" id="switch-register" hidden>Already have an account? <a href="#login" id="show-login">Sign in</a></p>
+      <p class="notice" id="notice" role="status" aria-live="polite"></p>
     </section>
-    <section><h2>Administrator role management</h2><p class="muted">Sign in with an administrator account to view users and update roles.</p><button id="refresh">Load users</button><div id="users"></div></section>
-    <section style="grid-column:1/-1"><h2>Activity</h2><div id="status" role="status" aria-live="polite">Ready.</div></section>
+    <section class="account-panel" id="account-view" hidden aria-labelledby="account-title">
+      <div class="auth-card">
+        <a class="brand" href="/" aria-label="Event and Volunteer Management System home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 21c4.6-2.2 7.2-5.4 7.2-9.8V6.1L12 3 4.8 6.1v5.1c0 4.4 2.6 7.6 7.2 9.8Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/><path d="m8.3 12.2 2.3 2.3 5.1-5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="brand-name">Event &amp; Volunteer Management System</span></a>
+        <div class="intro"><p class="eyebrow">Your account</p><h1 id="account-title">You're signed in</h1><p class="subtitle" id="account-subtitle">Welcome to Event &amp; Volunteer Management.</p></div>
+        <div class="user-line"><span id="account-email"></span><span class="role-pill" id="account-role"></span></div>
+        <div class="admin-panel" id="admin-panel" hidden><h2>User management</h2><p>View accounts and manage roles.</p><button class="load-button" id="load-users" type="button">Load users</button><div class="user-list" id="user-list" aria-live="polite"></div></div>
+        <button class="logout-button" id="logout" type="button">Sign out</button>
+        <p class="notice" id="account-notice" role="status" aria-live="polite"></p>
+      </div>
+    </section>
   </main>
   <script>
-    let token = null;
-    const $ = id => document.getElementById(id);
-    function message(value) { $('status').textContent = value; }
-    function updateSession(user) { $('session').textContent = user ? `${user.full_name} · ${user.email} · ${user.role.role_name}` : 'Not signed in'; }
-    async function api(path, options = {}) {
-      const headers = {'Content-Type':'application/json', ...(options.headers || {})};
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const response = await fetch(path, {...options, headers});
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
-      return data;
-    }
-    $('register').addEventListener('submit', async event => {
-      event.preventDefault();
-      try { const user = await api('/api/auth/register', {method:'POST', body:JSON.stringify({name:$('name').value,email:$('reg-email').value,password:$('reg-password').value})}); message(`Account created for ${user.full_name}. You can now log in.`); event.target.reset(); }
-      catch (error) { message(error.message); }
-    });
-    $('login').addEventListener('submit', async event => {
-      event.preventDefault();
-      try { const data = await api('/api/auth/login', {method:'POST', body:JSON.stringify({email:$('login-email').value,password:$('login-password').value})}); token=data.access_token; updateSession(data.user); message('Login successful.'); event.target.reset(); }
-      catch (error) { message(error.message); }
-    });
-    $('logout').addEventListener('click', async () => {
-      if (!token) { message('Sign in before logging out.'); return; }
-      try { await api('/api/auth/logout', {method:'POST'}); message('Logged out.'); }
-      catch (error) { message(error.message); }
-      finally { token=null; updateSession(null); $('users').replaceChildren(); }
-    });
-    $('refresh').addEventListener('click', async () => {
-      try { const data=await api('/api/admin/users'); const table=document.createElement('table'); table.innerHTML='<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Change role</th></tr></thead>'; const body=document.createElement('tbody');
-        for (const user of data.users) { const row=document.createElement('tr'); const name=document.createElement('td'); name.textContent=user.full_name; const email=document.createElement('td'); email.textContent=user.email; const current=document.createElement('td'); current.textContent=user.role.role_name; const cell=document.createElement('td'); const select=document.createElement('select'); for (const [value,label] of [['VOLUNTEER','Volunteer'],['EVENT_ORGANIZER','Event Organizer'],['ADMINISTRATOR','Administrator']]) { const option=document.createElement('option'); option.value=value; option.textContent=label; option.selected=user.role.role_name===label; select.append(option); } const button=document.createElement('button'); button.textContent='Save'; button.onclick=async()=>{ try { await api(`/api/admin/users/${user.user_id}/role`,{method:'PATCH',body:JSON.stringify({role:select.value})}); message(`Updated ${user.full_name}'s role.`); $('refresh').click(); } catch(error) { message(error.message); } }; cell.append(select,button); row.append(name,email,current,cell); body.append(row); }
-        table.append(body); $('users').replaceChildren(table); message(`Loaded ${data.users.length} users.`);
-      } catch (error) { message(error.message); }
-    });
+    (() => {
+      let token = null;
+      const $ = id => document.getElementById(id);
+      const authView = $('auth-view');
+      const accountView = $('account-view');
+      const notice = $('notice');
+      const accountNotice = $('account-notice');
+      const loginForm = $('login-form');
+      const registerForm = $('register-form');
+      const roleNames = { VOLUNTEER: 'Volunteer', EVENT_ORGANIZER: 'Event Organizer', ADMINISTRATOR: 'Administrator' };
+
+      function showNotice(target, text, kind = '') {
+        target.textContent = text;
+        target.dataset.kind = kind;
+      }
+      function clearFieldErrors(form) {
+        form.querySelectorAll('.field-error').forEach(node => { node.textContent = ''; });
+        form.querySelectorAll('input').forEach(input => input.removeAttribute('aria-invalid'));
+      }
+      function setFieldError(input, text) {
+        input.setAttribute('aria-invalid', 'true');
+        $(input.getAttribute('aria-describedby')).textContent = text;
+        input.focus();
+      }
+      function validEmail(input) {
+        const value = input.value.trim();
+        if (!value) { setFieldError(input, 'Enter your email address.'); return false; }
+        if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { setFieldError(input, 'Enter a valid email address.'); return false; }
+        input.value = value;
+        return true;
+      }
+      async function api(path, options = {}) {
+        const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        let response;
+        try { response = await fetch(path, { ...options, headers }); }
+        catch { throw new Error('Could not reach the server. Check your connection and try again.'); }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          if (response.status >= 500) throw new Error('The server could not complete your request. Please try again.');
+          const error = new Error(data.error || `Request failed (${response.status}).`);
+          error.status = response.status;
+          throw error;
+        }
+        return data;
+      }
+      function busy(form, isBusy, label) {
+        const button = form.querySelector('[type="submit"]');
+        if (!button.dataset.defaultLabel) button.dataset.defaultLabel = button.querySelector('span').textContent;
+        button.disabled = isBusy;
+        button.setAttribute('aria-busy', String(isBusy));
+        button.querySelector('span').textContent = isBusy ? label : button.dataset.defaultLabel;
+      }
+      function switchMode(mode) {
+        const registering = mode === 'register';
+        loginForm.hidden = registering;
+        registerForm.hidden = !registering;
+        $('form-title').textContent = registering ? 'Create your account' : 'Welcome back';
+        $('form-subtitle').textContent = registering ? 'A few details and you’ll be ready to join in.' : 'Please enter your details to sign in.';
+        $('switch-login').hidden = registering;
+        $('switch-register').hidden = !registering;
+        showNotice(notice, '');
+        clearFieldErrors(loginForm);
+        clearFieldErrors(registerForm);
+      }
+      function enterAccount(user) {
+        authView.hidden = true;
+        accountView.hidden = false;
+        $('account-email').textContent = user.email || '';
+        const role = user.role?.role_name || 'Volunteer';
+        $('account-role').textContent = role;
+        $('account-subtitle').textContent = `Welcome, ${user.full_name || 'volunteer'}.`;
+        $('admin-panel').hidden = role !== 'Administrator';
+        showNotice(accountNotice, '');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      function leaveAccount() {
+        token = null;
+        accountView.hidden = true;
+        authView.hidden = false;
+        $('user-list').replaceChildren();
+        showNotice(accountNotice, '');
+        loginForm.reset();
+        switchMode('login');
+      }
+      $('show-register').addEventListener('click', event => { event.preventDefault(); switchMode('register'); });
+      $('show-login').addEventListener('click', event => { event.preventDefault(); switchMode('login'); });
+      document.querySelectorAll('[data-toggle]').forEach(button => button.addEventListener('click', () => {
+        const input = $(button.dataset.toggle);
+        const reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        button.textContent = reveal ? 'Hide' : 'Show';
+        button.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+        button.setAttribute('aria-pressed', String(reveal));
+      }));
+      loginForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        clearFieldErrors(loginForm);
+        showNotice(notice, '');
+        const email = $('login-email');
+        const password = $('login-password');
+        if (!validEmail(email)) return;
+        if (!password.value) { setFieldError(password, 'Enter your password.'); return; }
+        busy(loginForm, true, 'Signing in…');
+        try {
+          const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: email.value, password: password.value }) });
+          token = data.access_token;
+          if (!token || !data.user) throw new Error('The server returned an incomplete sign-in response.');
+          loginForm.reset();
+          enterAccount(data.user);
+        } catch (error) {
+          showNotice(notice, error.status === 401 ? 'Email or password is incorrect.' : error.message, 'error');
+        } finally { busy(loginForm, false); }
+      });
+      registerForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        clearFieldErrors(registerForm);
+        showNotice(notice, '');
+        const name = $('register-name');
+        const email = $('register-email');
+        const password = $('register-password');
+        if (!name.value.trim()) { setFieldError(name, 'Enter your full name.'); return; }
+        if (name.value.trim().length > 150) { setFieldError(name, 'Name must be 150 characters or fewer.'); return; }
+        name.value = name.value.trim();
+        if (!validEmail(email)) return;
+        if (!password.value) { setFieldError(password, 'Create a password.'); return; }
+        if (password.value.length > 1024) { setFieldError(password, 'Password must be 1024 characters or fewer.'); return; }
+        const submittedEmail = email.value;
+        busy(registerForm, true, 'Creating account…');
+        try {
+          const user = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ name: name.value, email: email.value, password: password.value }) });
+          registerForm.reset();
+          switchMode('login');
+          $('login-email').value = user.email || submittedEmail;
+          showNotice(notice, 'Your Volunteer account is ready. Sign in to continue.', 'success');
+          $('login-password').focus();
+        } catch (error) {
+          showNotice(notice, error.status === 409 ? 'An account already exists for this email address.' : error.message, 'error');
+        } finally { busy(registerForm, false); }
+      });
+      $('logout').addEventListener('click', async () => {
+        $('logout').disabled = true;
+        try {
+          await api('/api/auth/logout', { method: 'POST' });
+          leaveAccount();
+          showNotice(notice, 'You have signed out.', 'success');
+        } catch (error) {
+          if (error.status === 401) { leaveAccount(); showNotice(notice, 'Your session has ended. Sign in again.', 'warning'); }
+          else showNotice(accountNotice, error.message, 'error');
+        } finally { $('logout').disabled = false; }
+      });
+      $('load-users').addEventListener('click', async () => {
+        const button = $('load-users');
+        button.disabled = true;
+        button.textContent = 'Loading…';
+        showNotice(accountNotice, '');
+        try {
+          const data = await api('/api/admin/users');
+          renderUsers(data.users || []);
+          showNotice(accountNotice, `${(data.users || []).length} accounts loaded.`, 'success');
+        } catch (error) {
+          if (error.status === 401) { leaveAccount(); showNotice(notice, 'Your session has ended. Sign in again.', 'warning'); }
+          else showNotice(accountNotice, error.status === 403 ? 'Administrator access is required to manage accounts.' : error.message, 'error');
+        } finally { button.disabled = false; button.textContent = 'Load users'; }
+      });
+      function renderUsers(users) {
+        const list = $('user-list');
+        list.replaceChildren();
+        users.forEach(user => {
+          const row = document.createElement('div');
+          row.className = 'user-row';
+          const info = document.createElement('div');
+          const name = document.createElement('div');
+          name.className = 'user-name';
+          name.textContent = user.full_name;
+          const email = document.createElement('div');
+          email.className = 'user-email';
+          email.textContent = user.email;
+          info.append(name, email);
+          const select = document.createElement('select');
+          select.setAttribute('aria-label', `Role for ${user.full_name}`);
+          Object.entries(roleNames).forEach(([value, label]) => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = label;
+            option.selected = label === user.role?.role_name;
+            select.append(option);
+          });
+          const save = document.createElement('button');
+          save.type = 'button';
+          save.className = 'save-button';
+          save.textContent = 'Save role';
+          save.addEventListener('click', async () => {
+            save.disabled = true;
+            try {
+              await api(`/api/admin/users/${encodeURIComponent(user.user_id)}/role`, { method: 'PATCH', body: JSON.stringify({ role: select.value }) });
+              showNotice(accountNotice, `Role updated for ${user.full_name}.`, 'success');
+            } catch (error) {
+              showNotice(accountNotice, error.status === 401 ? 'Your session has ended. Sign in again.' : error.status === 403 ? 'Administrator access is required to manage accounts.' : error.message, 'error');
+              if (error.status === 401) { leaveAccount(); showNotice(notice, 'Your session has ended. Sign in again.', 'warning'); }
+            } finally { save.disabled = false; }
+          });
+          row.append(info, select, save);
+          list.append(row);
+        });
+      }
+    })();
   </script>
 </body>
 </html>

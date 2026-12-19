@@ -2,7 +2,7 @@
 
 # Increment 1 Test Plan
 
-The checkout currently contains no application code, dependency manifest, or test framework. The following are required automated test cases for implementation; they are specifications, not evidence that tests have run. Select the runner when the application scaffold is established.
+The repository includes a dependency-free Python backend test suite. The frontend is a static HTML/CSS/JavaScript page and has no package manifest, build command, or frontend test runner. The frontend changes in the redesign were not covered by automated browser tests. See the dated evidence below; planned cases remain specifications until a test runner is added.
 
 | Test | Expected result |
 |---|---|
@@ -18,5 +18,16 @@ The checkout currently contains no application code, dependency manifest, or tes
 | Initial administrator setup with valid one-time secret and no administrator | Creates exactly one administrator transactionally and consumes authorization. |
 | Initial administrator setup with invalid/reused secret or existing administrator | Fails without creating another privileged account; concurrent attempts cannot create multiple administrators. |
 | Input injection / malformed payload checks | Inputs are validated/sanitized; database operations remain parameterized. |
+
+## Frontend redesign verification (Increment 1, v0.1.0)
+
+| Check | Result | Evidence / limitation |
+|---|---|---|
+| Frontend build | Not applicable | Static `src/frontend/index.html`; no frontend package manifest or build script exists. |
+| Frontend automated tests | Not run | No frontend test framework or browser automation setup exists. |
+| Backend regression suite | Passed (54 tests) | `python -m unittest discover -s src/backend -p "test_*.py" -v`; completed 2026-12-10 with `OK` (1.700s). |
+| API integration against live backend/database | Not run | No configured DB-API connection factory or selected MySQL driver is provided in this checkout. Existing backend route tests use injected services/connections. |
+| Responsive/browser and console checks | Pending | Source includes responsive breakpoints and keyboard/focus states, but no browser session or viewport test was available. |
+| Manual frontend/API flows | Pending | Requires serving the WSGI app with a configured MySQL-compatible connection. |
 
 NFR-01 login latency, NFR-11 transport/storage protection, NFR-14 audit coverage, and NFR-20 secret-free logs require integration/deployment verification in addition to unit tests.
