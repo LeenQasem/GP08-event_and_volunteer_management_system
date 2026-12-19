@@ -74,7 +74,7 @@ Open <http://127.0.0.1:8000/> for the Increment 1 interface or <http://127.0.0.1
 
 ## 10.5 Incremental Development
 
-Increment 2 implements FR-05–FR-10 in the backend and database. Organizers create, edit and cancel events. Anyone can browse, search and view details. Authenticated Volunteers can apply once per event. Each Pending application reserves one place. The event frontend and browser integration remain pending. See the [development plan](docs/incremental_development_plan.md) and [requirements matrix](docs/traceability_matrix.md).
+Increment 2 implements FR-05–FR-10 in the backend and database. Organizers create, edit and cancel events. Anyone can browse, search and view details. Authenticated Volunteers can apply once per event. Each Pending application reserves one place; available capacity is required capacity minus the number of Pending applications. Full or cancelled events cannot receive applications. The event frontend and browser integration remain pending. See the [development plan](docs/incremental_development_plan.md) and [requirements matrix](docs/traceability_matrix.md).
 
 ---
 
