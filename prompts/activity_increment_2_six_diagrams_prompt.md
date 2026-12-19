@@ -35,8 +35,6 @@ Do not invent workflows, business rules, or requirements.
 
 If you find contradictions between the documents, report them rather than silently resolving them.
 
-For Increment 2 capacity checks, each Pending application reserves one place. Available capacity equals the event's required capacity minus its number of Pending applications. Browse and search exclude full or cancelled events, and submission rejects full or cancelled events.
-
 ## 2. Required Activity Diagrams
 
 Create exactly six diagrams.

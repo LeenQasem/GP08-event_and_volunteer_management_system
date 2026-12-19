@@ -1,40 +1,24 @@
-
 @startuml
 title Increment 2 - Search Events (FR-08) - High-Level Sequence
 autonumber
-
 actor Volunteer
 participant "Event & Volunteer Management System" as System
 
 Volunteer -> System : Submit search text
-
 opt Volunteer provides date filter
     Volunteer -> System : Add date filter
 end
-
 opt Volunteer provides location filter
     Volunteer -> System : Add location filter
 end
-
 Volunteer -> System : Search events (text, optional filters)
-
 activate System
-
-System -> System : Search event titles, descriptions, dates and locations
-System -> System : Calculate available capacity for each matching event
-note right of System
-  Available capacity =
-  Required capacity - Number of Pending applications
-end note
-
-System -> System : Exclude cancelled events and events with no available capacity
-
+System -> System : Search event titles, descriptions, dates, locations
+System -> System : Exclude cancelled and fully staffed events
 alt Matching events exist
     System --> Volunteer : Matching event list
 else No matching events
     System --> Volunteer : Empty result list
 end
-
 deactivate System
-
 @enduml

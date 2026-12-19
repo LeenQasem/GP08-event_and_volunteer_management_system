@@ -16,11 +16,11 @@ Create one high-level and one low-level sequence diagram for each FR-05 through 
 
 Use UML sequence notation, `alt` fragments for decision outcomes, `opt` for optional search filters, and `loop` only for candidate-event eligibility filtering. Keep the Increment 1 style and keep high-level diagrams simpler than low-level diagrams. The six activity diagrams are supporting behavior references; the class diagram is the authority for named operations and class participants.
 
-## Design observations
+## Design observations and unresolved rules
 
 - The Increment 2 class diagram does not model a persistence class or persistence operations, although `docs/architecture.md` specifies MySQL persistence. Low-level diagrams therefore use a generic `MySQL persistence` database lifeline for reads/writes and do not imply a new application class.
 - `Event` and `EventApplication` creation are represented as object creation messages, but the class diagram does not list constructors for either class. No constructor signatures were added to the class diagram.
-- Each Pending application reserves one place; available capacity equals required capacity minus Pending applications for that event. Browse/search exclude full events, and application submission rejects full or cancelled events.
+- The class diagram's availability operations do not specify whether Pending applications consume required capacity. The diagrams show the required availability/capacity check without choosing that policy; it remains an unresolved business rule.
 - The repository's actual diagram paths and finalized activity filenames were used rather than obsolete paths in older planning text.
 
 ## Acceptance criteria
