@@ -87,7 +87,7 @@ Check HTTP status before rendering results. Failures use a JSON object such as `
 
 As shown in the [class diagram](../uml/class%20diagrams/CD%20Increment%202.puml), `EventExplorationController` handles browsing, searching, details and applications. Only `apply_for_event()` authenticates the Volunteer and delegates the transaction to `ApplicationService`. `EventController` handles organizer writes.
 
-The approved Pending reservation rule resolves an open question in the [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml). `Event.has_available_capacity(consumed_capacity)` accepts an explicit occupied-place count. The services and SQL implement the same comparison using current counts. The [event-first lock order](../src/database/README.md#reservation-integrity) and transactional readback add detail beyond the sequence diagrams.
+The [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml) documents the approved Pending reservation rule: each Pending application consumes one place. `Event.has_available_capacity(consumed_capacity)` accepts an explicit occupied-place count. The services and SQL implement the same comparison using current counts. The [event-first lock order](../src/database/README.md#reservation-integrity) and transactional readback add detail beyond the sequence diagrams.
 
 ## Later-increment boundary
 
