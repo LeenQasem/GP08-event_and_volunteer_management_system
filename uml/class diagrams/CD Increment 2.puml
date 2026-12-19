@@ -115,9 +115,9 @@ end note
 
 note bottom of EventApplication
   UNIQUE(volunteer, event) prevents duplicate applications.
-  Only Pending exists in Increment 2. Whether Pending
-  applications count toward requiredCapacity is unresolved;
-  availability is checked without assuming that policy.
+  Only Pending exists in Increment 2. Each Pending
+  application reserves one place; available capacity is
+  requiredCapacity minus the Pending application count.
 end note
 
 legend bottom
