@@ -2,9 +2,9 @@
 
 ## Scope and technology
 
-The current browser client is the Increment 1 static HTML/CSS/JavaScript demo. The [WSGI application](../src/backend/app.py) implements UC01–UC04 with Python and MySQL. React remains a planned client technology. [Local setup](../README.md#running-the-backend-locally) uses the pinned MySQL connector.
+The browser client includes the Increment 1 account interface and the Increment 2 event interface in `src/frontend/events.html`, `events.css`, and `events.js`. The [WSGI application](../src/backend/app.py) serves these assets and implements UC01–UC04 with Python and MySQL. React remains a planned client technology. [Local setup](../README.md#running-the-backend-locally) uses the pinned MySQL connector.
 
-Increment 1 covers accounts, authentication and role management. Increment 2 adds organizer event management (UC03) and public discovery with authenticated volunteer submission (UC04). Browser integration for these new workflows is pending.
+Increment 1 covers accounts, authentication and role management. Increment 2 adds organizer event management (UC03) and public discovery with authenticated volunteer submission (UC04). The Increment 2 browser workflows are integrated and locally verified.
 
 ## Simplified architectural structure
 
@@ -29,7 +29,6 @@ Automated tests exercise input validation, safe database errors, access control 
 
 Email Service notifications, including registration verification and application status messages, are deferred to later increments; email is not part of Increment 1 account registration. Provider selection and configuration remain future integration decisions.
 
-<<<<<<< HEAD
 ## Increment 2 API
 
 Use same-origin paths from the browser. Send JSON objects with `Content-Type: application/json`. For protected requests, log in through `POST /api/auth/login` with `email` and `password`. Use the returned `access_token` in `Authorization: Bearer <access_token>`. Never include credentials or tokens in URLs or logs. On logout, call `POST /api/auth/logout` with the header and discard the token. The session supplies the actor ID. Never send ownership, status or generated fields.
@@ -89,8 +88,7 @@ Check HTTP status before rendering results. Failures use a JSON object such as `
 As shown in the [class diagram](../uml/class%20diagrams/CD%20Increment%202.puml), `EventExplorationController` handles browsing, searching, details and applications. Only `apply_for_event()` authenticates the Volunteer and delegates the transaction to `ApplicationService`. `EventController` handles organizer writes.
 
 The approved Pending reservation rule resolves an open question in the [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml). `Event.has_available_capacity(consumed_capacity)` accepts an explicit occupied-place count. The services and SQL implement the same comparison using current counts. The [event-first lock order](../src/database/README.md#reservation-integrity) and transactional readback add detail beyond the sequence diagrams.
-=======
-## Increment 2 — Event Management & Exploration (`v0.2.0-design`)
+## Increment 2 — Event Management & Exploration (`v0.2.0`)
 
 Increment 2 covers **UC03 Event Management** and **UC04 Event Exploration**, implementing the design scope for **FR-05–FR-10**: Create Events, Edit & Cancel Events, Browse Events, Search Events, View Event Details, and Apply for Events. Its related non-functional requirements are **NFR-04, NFR-05, NFR-09, NFR-12, NFR-13, NFR-19, and NFR-21**. These address concurrent data integrity, safe errors, event capacity, role/ownership authorization, input validation, layered modularity, and automated critical-workflow tests.
 
@@ -98,9 +96,9 @@ The Increment 2 design extends the architecture with:
 
 1. **Control Layer:** `EventController` handles `createEvent()`, `editEvent()`, and `cancelEvent()` for authenticated `EVENT_ORGANIZER` users. `EventExplorationController` handles `browseEvents()`, `searchEvents()`, `viewEventDetails()`, and `applyForEvent()`.
 2. **Service Layer:** `EventService` validates event input and ownership, and provides event creation, editing, cancellation, browsing, searching, and detail retrieval. `ApplicationService` validates volunteer eligibility, duplicate applications, event status, and capacity before creating an application.
-3. **Domain / Persistence:** `Event` has `EventStatus` values `Open` and `Cancelled`. `EventApplication` has `ApplicationStatus` value `Pending`. The Increment 2 ERD extends the existing `Role`, `User`, and `UserSession` persistence with `Event` and `EventApplication`; it enforces unique volunteer/event applications and documents that the policy for counting Pending applications toward capacity remains unspecified.
+3. **Domain / Persistence:** `Event` has `EventStatus` values `Open` and `Cancelled`. In Increment 2, `EventApplication` has `ApplicationStatus` value `Pending`. The Increment 2 ERD extends the existing `Role`, `User`, and `UserSession` persistence with `Event` and `EventApplication` and enforces unique volunteer/event applications. The implemented capacity policy counts each Pending application as one reserved place.
 
-This is the `v0.2.0-design` architecture; Increment 2 backend implementation and its tests are not part of the current `src/` codebase. The diagram sources are:
+This section records the Increment 2 design and implementation. The backend API, MySQL persistence, browser client, automated tests, and local browser verification are complete. Production deployment remains separate. The diagram sources are:
 
 - [C3 Increment 2 backend components](../uml/C4%20diagrams/C3%20Increment%202.puml)
 - [CD Increment 2 class diagram](../uml/class%20diagrams/CD%20Increment%202.puml)
@@ -119,7 +117,6 @@ This is the `v0.2.0-design` architecture; Increment 2 backend implementation and
 - [SD Increment 2 — Editing & Cancellation HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20HL.puml) and [Editing & Cancellation LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20LL.puml)
 - [SD Increment 2 — Search HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20HL.puml) and [Search LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20LL.puml)
 - [SD Increment 2 — Viewing HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20HL.puml) and [Viewing LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20LL.puml)
->>>>>>> origin/main
 
 ## Later-increment boundary
 
