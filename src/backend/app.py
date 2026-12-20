@@ -61,6 +61,15 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
             if method == "GET" and path == "/":
                 body, content_type = page.read_bytes(), "text/html; charset=utf-8"
                 return _respond(start_response, HTTPStatus.OK, body, content_type)
+            static_assets = {
+                "/events.html": ("events.html", "text/html; charset=utf-8"),
+                "/events.css": ("events.css", "text/css; charset=utf-8"),
+                "/events.js": ("events.js", "text/javascript; charset=utf-8"),
+            }
+            if method == "GET" and path in static_assets:
+                filename, content_type = static_assets[path]
+                body = (page.parent / filename).read_bytes()
+                return _respond(start_response, HTTPStatus.OK, body, content_type)
             payload = _read_json(environ) if method in {"POST", "PATCH", "PUT"} else {}
             token = _bearer(environ)
             if method == "POST" and path == "/api/auth/register":
