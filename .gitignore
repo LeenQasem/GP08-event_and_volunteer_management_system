@@ -1,2 +1,4 @@
 src/database/connection.env
 src/database/.env
+__pycache__/
+*.pyc

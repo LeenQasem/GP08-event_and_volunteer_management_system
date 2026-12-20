@@ -1,15 +1,15 @@
-"""Increment 1 controllers coordinating authentication and user management."""
+"""Controllers for authentication, user management and events."""
 
 from __future__ import annotations
 
 try:
     from .login_service import LoginService
-    from .rbac import AuthorizationError, authenticate_and_require_admin
+    from .rbac import AuthorizationError, UserRole, authenticate_and_require_admin, authenticate_and_require_role
     from .registration_service import RegistrationService
     from .user_management_service import UserManagementService
 except ImportError:  # unittest discovery with src/backend on sys.path
     from login_service import LoginService
-    from rbac import AuthorizationError, authenticate_and_require_admin
+    from rbac import AuthorizationError, UserRole, authenticate_and_require_admin, authenticate_and_require_role
     from registration_service import RegistrationService
     from user_management_service import UserManagementService
 
@@ -88,4 +88,49 @@ class AdminUserController:
         return _safe(self.user_management_service.assign_role(self._admin(token), user_id, role))
 
 
-__all__ = ["AdminUserController", "AuthController"]
+class EventController:
+    def __init__(self, login_service, event_service):
+        self.login_service = login_service
+        self.event_service = event_service
+
+    def _organizer(self, token):
+        return authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+
+    def create_event(self, token, payload):
+        return self.event_service.create_event(self._organizer(token), payload)
+
+    def edit_event(self, token, event_id, payload):
+        return self.event_service.edit_event(self._organizer(token), event_id, payload)
+
+    def cancel_event(self, token, event_id, payload):
+        actor = self._organizer(token)
+        if payload:
+            raise ValueError("cancellation takes no fields")
+        return self.event_service.cancel_event(actor, event_id)
+
+
+class EventExplorationController:
+    """Public event reads and authenticated Volunteer submissions."""
+
+    def __init__(self, service, login_service, application_service):
+        self.service = service
+        self.login_service = login_service
+        self.application_service = application_service
+
+    def browse_events(self, date=None, location=None):
+        return {"events": self.service.browse_events(date, location)}
+
+    def search_events(self, q=None, date=None, location=None):
+        return {"events": self.service.search_events(q, date, location)}
+
+    def view_event_details(self, event_id):
+        return self.service.view_event_details(event_id)
+
+    def apply_for_event(self, token, event_id, payload):
+        volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)
+        if payload != {}:
+            raise ValueError("application submission takes no fields")
+        return self.application_service.apply_for_event(volunteer, event_id)
+
+
+__all__ = ["AdminUserController", "AuthController", "EventController", "EventExplorationController"]

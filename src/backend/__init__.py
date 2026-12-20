@@ -1,6 +1,6 @@
-"""Increment 1 user, role, and session domain models."""
+"""Backend domain models and registration service."""
 
-from .models import Role, User, UserSession
+from .models import ApplicationStatus, Event, EventApplication, EventStatus, Role, User, UserSession
 from .registration_service import (
     DefaultRoleMissing,
     EmailAlreadyRegistered,
@@ -10,6 +10,10 @@ from .registration_service import (
 )
 
 __all__ = [
+    "ApplicationStatus",
+    "Event",
+    "EventApplication",
+    "EventStatus",
     "DefaultRoleMissing",
     "EmailAlreadyRegistered",
     "InvalidRegistrationData",

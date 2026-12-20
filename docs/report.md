@@ -5,7 +5,7 @@
 **Instructor:** Samer ElKababji  
 **Case study:** Event & Volunteer Management System
 
-> This report distinguishes the system's intended scope, design artifacts, and implemented Increment 1 evidence. A diagram, plan, or requirement is not by itself evidence that a feature is implemented or deployed. The repository's current branch is `Inc2UML`; the only listed Git tag is `v0.1.0-design`. The development plan documents a `v0.1.0` working checkpoint, but no corresponding tag is listed.
+> This report distinguishes implemented backend workflows from planned client and deployment work. Version labels refer to roadmap checkpoints.
 
 ## 1. Project Overview
 
@@ -19,7 +19,7 @@ The intended final outcome is a role-aware web system that supports the workflow
 
 ### Scope
 
-The planned scope covers user accounts and authentication; role management; event creation and discovery; volunteer applications; tasks; attendance and hours; and event/platform statistics. The current implementation evidence is narrower: Python backend modules and a browser demo for the Increment 1 account/authentication and user-management slice, plus MySQL schema and SQL operations for roles, users, and sessions. Later feature areas remain planned. Email, backup storage, and hosting are not configured integrations in this repository.
+The backend covers account management, event management, public exploration and volunteer submissions. The browser demo covers Increment 1. Application decisions, tasks, attendance, hours and reporting remain planned.
 
 The intended stack documented in the project is HTML/CSS/JavaScript with a React frontend, Python backend, MySQL database, Git/GitHub, and PlantUML. The current `src/frontend/index.html` is a standalone HTML demo; a React application scaffold is not present.
 
@@ -32,7 +32,7 @@ The requirements source of truth is [`requirements.md`](requirements.md), which 
 | Area | Requirement IDs | Required capability | Current status |
 |---|---|---|---|
 | Accounts and access | FR-01–FR-04, FR-20 | Register, log in/out, manage roles and accounts, enforce role-based access | Increment 1 implemented in source; test outcomes recorded in the AI log and test modules |
-| Events and exploration | FR-05–FR-10 | Create/edit/cancel, browse/search/view, apply | Planned, Increment 2 |
+| Events and exploration | FR-05–FR-10 | Create/edit/cancel, browse/search/view, apply | Backend and MySQL verified, frontend pending |
 | Applications | FR-11–FR-13 | View applications, approve/reject, check status | Planned, Increment 3 |
 | Tasks and participation | FR-14–FR-18 | Assign/view tasks, record attendance, calculate/view hours | Planned, Increment 3 |
 | Statistics | FR-19, FR-21 | Event-level and platform-level statistics | Planned, Increment 4 |
@@ -63,7 +63,7 @@ The source's external-interface section also contains stale NFR references; this
 
 ### Business rules
 
-Public registration assigns the Volunteer role server-side; the request cannot grant privileged roles. The first administrator is provisioned through guarded manual setup, and later role assignment is administrator-only. Users have one role. Event applications and approvals must respect capacity; duplicate and status rules are specified for later increments. Tasks require an approved volunteer for the relevant event. Organizers act only on their own events; users can see their own applications, tasks, attendance, and hours. Recorded hours are non-negative. Details and implementation for later-increment rules remain pending.
+Registration assigns Volunteer. Administrators manage role assignments. Organizers can edit or cancel only their own events. Each Pending application reserves one place. Volunteers may apply once to an Open event with remaining capacity. Cancellation preserves submissions. Approval, task assignment and attendance rules belong to later work.
 
 ## 3. System Architecture
 
@@ -71,7 +71,7 @@ Public registration assigns the Volunteer role server-side; the request cannot g
 
 The intended architecture is a three-tier browser client, Python application/backend, and MySQL relational database. Increment 1 design separates presentation/boundary, controllers, domain entities, and persistence. The intended React client presents role-specific workflows and sends JSON API requests. Python handles validation, authentication, authorization, business rules, and data access. MySQL stores persistent records; access is intended to be restricted to the backend.
 
-In the current repository, `src/backend/app.py` exposes a WSGI application and can compose services/controllers around an injected DB-API connection. It does not supply a configured connection factory or database driver. The frontend file is `src/frontend/index.html`. Database assets are in `src/database/`, including schema, seed, operations, smoke-check SQL, and a scope/limitations README. Thus the architecture is partly implemented in code and partly a target design.
+[run_server.py](../src/backend/run_server.py) serves the WSGI API and static demo. [database.py](../src/backend/database.py) provides MySQL connections and prepared cursors. See the [local setup](../README.md#running-the-backend-locally).
 
 ### External integrations and deployment view
 
@@ -91,9 +91,9 @@ The repository contains rendered C1 System Context, C2 Container, and C3 Compone
 
 ### Architectural decisions and open issues
 
-- The Increment 1 ERD and SQL use separate `Role` and persisted `UserSession` entities. The docs identify an unresolved conflict with other architecture/traceability descriptions of a role enum and stateless JWT. The SQL follows the ERD; the team must settle the session/authentication model and synchronize artifacts.
-- Session token format, digest selection/lifecycle, operational retention, framework, email provider, production deployment, and database connection configuration are not fully selected/documented.
-- The current schema is explicitly limited to Increment 1; no full-system ERD or later entities are implemented.
+- Accounts reference role records. Persisted sessions use SHA-256 token digests, expiry and revocation.
+- The [design comparison](architecture.md#increment-2-design-differences) explains how the exploration controller handles public reads and authenticated submissions, along with the approved Pending policy and transaction locking.
+- Session retention, production hosting and external providers require operational decisions.
 
 ## 4. System Design and UML
 
@@ -133,7 +133,7 @@ The rendered [`CD Increment 1.png`](../uml/class%20diagrams/rendered/CD%20Increm
 
 ### ERD and other diagrams
 
-The rendered [`ERD Increment 1.png`](../uml/entity%20relationship%20diagrams/rendered/ERD%20Increment%201.png) models `Role` to `User` and `User` to `UserSession`, primary/foreign keys, and role cardinality. The implementation schema adds constraints/indexes described in Section 7. Increment 2 ERD is planned but not present. C4 and deployment views are described in Section 3.
+The Increment 1 ERD below covers accounts and sessions. The [Increment 2 ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml) adds event ownership and volunteer applications.
 
 ![Increment 1 Entity Relationship Diagram](../uml/entity%20relationship%20diagrams/rendered/ERD%20Increment%201.png)
 
@@ -144,7 +144,7 @@ The plan separates **design checkpoints** (`-design`) from **working releases**.
 | Increment | Design checkpoint | Planned working capability and deliverables | Evidence/status in this checkout |
 |---|---|---|---|
 | 1 | `v0.1.0-design`: UC01/UC02, account/authentication/RBAC design | `v0.1.0`: registration, login/logout, role/access control and user management; working code, tests, demo | Backend Python modules, HTML demo, tests, MySQL Increment 1 SQL exist. Git tag `v0.1.0-design` exists. No `v0.1.0` tag is listed. |
-| 2 | `v0.2.0-design`: UC03/UC04, event management and exploration UML/ERD | `v0.2.0`: event create/edit/cancel, browse/search/details/apply, tests/demo | Use-case diagram and descriptions exist. Event backend, event schema, working release, and planned complete UML set are not present. |
+| 2 | `v0.2.0-design`: UC03/UC04, event management and exploration UML/ERD | `v0.2.0`: event create/edit/cancel, browse/search/details/apply, tests/demo | Seven API routes and MySQL persistence verified. Browser integration pending. |
 | 3 | `v0.3.0-design`: UC05/UC06, application/task/attendance UML and ERD | `v0.3.0`: decisions, assignments, attendance/hours, tests/demo | Planned; implementation/design deliverables not present. |
 | 4 | `v0.4.0-design`: UC07 metrics design | `v0.4.0`: event and platform reporting, tests/demo | Planned; implementation/design deliverables not present. |
 
@@ -154,27 +154,29 @@ The plan additionally specifies `v1.0.0` final integration of all four increment
 
 ### Implemented structure
 
-`src/backend/` contains `models.py`, `registration_service.py`, `login_service.py`, `user_management_service.py`, `rbac.py`, `bootstrap_admin.py`, `controllers.py`, and `app.py`. These implement account/domain validation and password/session helpers, registration and login, role-based authorization, guarded administrator provisioning, account management, HTTP/WSGI routing, and composition around injected services/DB-API connection. `src/frontend/index.html` provides an Increment 1 demo interface. `src/database/` contains Increment 1 schema and SQL.
+The [backend](../src/backend/) retains account services and adds `event_service.py`, `event_exploration_service.py` and `application_service.py`. The [API reference](architecture.md#increment-2-api) describes requests, responses and access requirements.
 
-The code follows the intended separation between request/controller, service/business logic, domain model, and persistence operations, while persistence connection setup remains external/injected. The class and sequence diagrams describe a simplified design; `UserSession` in the ERD/schema and the mismatch in session/auth descriptions need reconciliation.
+WSGI routes delegate to controllers. Services validate actors, apply domain rules and execute parameterized SQL on the request connection.
 
 ### Implemented versus planned
 
-The available source covers Increment 1 registration, login/logout/session handling, roles/RBAC, account administration, and initial-admin bootstrap. The traceability matrix associates FR-01–FR-04 and FR-20 with implementation modules and test files. No event, explore, application, task, attendance, hours, or analytics implementation appears under `src/`; these remain Increment 2–4 plans. Requirements such as TLS, responsive behavior, deployed backup/recovery, audit coverage, scalability, and browser compatibility need dedicated evidence and are not established by the presence of design/code files alone.
+FR-05–FR-10 are implemented through the backend. Browser integration, later functional increments and deployment verification remain open.
 
 ## 7. Database Design and Implementation
 
-The Increment 1 MySQL schema in [`schema.sql`](../src/database/schema.sql) creates `event_volunteer_management` with three tables:
+The [MySQL schema](../src/database/schema.sql) defines five tables in `event_volunteer_management`.
 
 | Entity/table | Purpose and relationships | Key constraints |
 |---|---|---|
 | `roles` | Allowed system roles; one role can be assigned to multiple users | Primary key, unique name, check limited to Administrator, Event Organizer, Volunteer |
 | `users` | Account identity, password hash, role, timestamps | Primary key, unique email, required role FK, non-empty checks; role deletion restricted |
 | `user_sessions` | Persisted session digest and lifecycle timestamps; each session belongs to a user | Primary key, unique 64-character token hash, expiry/revocation checks, indexed lookups; deleting user cascades to sessions |
+| `events` | Organizer-owned event, date, location, positive capacity and Open or Cancelled status. | One organizer per event. |
+| `event_applications` | Pending volunteer reservation with a database-generated submission time. | Unique volunteer/event pair. |
 
 InnoDB and `utf8mb4` are used. Schema comments specify MySQL 8.0.16+ for enforced CHECK constraints. [`seed.sql`](../src/database/seed.sql) inserts the three role values. [`operations.sql`](../src/database/operations.sql) documents parameterized registration, lookup, account update, role assignment, deletion, session validation/revocation, and cleanup queries. Password hashing belongs to the application, not SQL. `models.py` uses salted scrypt password hashing and constant-time comparison and stores only a session token digest in the model/schema path.
 
-The database README documents the schema scope and an unresolved persisted-session versus stateless-token conflict with other documentation. [`increment_1_smoke.sql`](../src/database/increment_1_smoke.sql) contains transactional checks for role lookup, account create/read/update, duplicate email rejection, role assignment, and session creation/revocation, with rollback. The README says these SQL smoke checks were not executed because a local MySQL client/server was not found. The database has no event/application/task/attendance/report tables or migration framework; their future design and migration work is outstanding.
+The [database guide](../src/database/README.md) documents both smoke scripts, relationships, indexes and the locking protocol. Setup creates missing tables and does not migrate existing definitions.
 
 ## 8. Testing and Validation
 
@@ -182,10 +184,8 @@ The database README documents the schema scope and an unresolved persisted-sessi
 
 - **Unit/service tests:** `test_models.py`, `test_registration_service.py`, `test_login_service.py`, `test_user_management_service.py`, and `test_rbac.py` exercise model validation/hash/session helpers, registration/login, account operations, and authorization.
 - **Controller/API tests:** `test_controllers.py` and `test_api_routes.py` cover controller behavior and WSGI routes/responses.
-- **Database smoke checks:** SQL script exists for Increment 1 schema operations, but it has not been run in the documented environment.
-- **Integration, browser, load, security, deployment, and end-to-end tests:** no evidence of completed suites or deployment validation is documented. Later increment test directories are roadmap placeholders, not present test suites.
-
-The AI development log records 46 unit/service tests passing for one Increment 1 stage and a full backend suite of 54 tests passing at a later stage (`unittest discover -s src/backend -p "test_*.py" -v`, 3.402s, `OK`). These are reported historical outcomes, not rerun as part of this report task. The current test files provide implementation evidence; the database smoke script has not been executed. Failures/corrections documented in the AI log include refinement of Increment 1 scope to UC01/UC02, server-side Volunteer default, guarded administrator provisioning, and injected DB connection composition because no MySQL driver/connection factory is configured.
+- **Increment 2:** Model, service, controller and route tests cover organizer writes, discovery and applications. The live suite exercises MySQL persistence, rollback, uniqueness and three races using independent connections.
+- **Recorded results:** [136 distinct tests passed](testing.md#increment-2-verification) across 126 offline tests, one existing MySQL check and nine new MySQL integration tests. Browser and network-level end-to-end verification remain pending.
 
 Test-to-requirement links are maintained in [traceability_matrix.md](traceability_matrix.md). Existing Increment 1 tests relate primarily to FR-01–FR-04 and FR-20, with authentication/RBAC and model behavior. Required critical workflow coverage under NFR-21 still includes unimplemented later-increment workflows. NFR-01 performance, NFR-02 backups, NFR-03 recovery, NFR-08 scaling, NFR-11 TLS, NFR-16 responsiveness, NFR-23 browser support, and NFR-24 portability require their relevant measured or operational evidence; they are not proven by current unit-test outcomes.
 
@@ -195,31 +195,31 @@ Test-to-requirement links are maintained in [traceability_matrix.md](traceabilit
 
 The development process is a collaborative team effort. Responsibilities and tasks may overlap, and team members contribute across different areas.
 
-The log describes corrections to keep the class model and scope aligned to UC01/UC02, apply Volunteer-default public registration, protect initial administrator provisioning, and use injected database connections where a configured connector is absent. It marks student review as pending. Students remain responsible for checking generated code and diagrams against requirements, reviewing security and business rules, running tests in the target environment, resolving documented design conflicts, and accepting the final work. AI-generated output and logged test outcomes are not a substitute for that review.
+The user approved the Pending reservation policy and later requested alignment with the original class diagram. Application submission now belongs to `EventExplorationController`. Student review of AI-assisted changes remains distinct from automated verification.
 
 ## 10. Requirements-to-Implementation Traceability
 
 The traceability matrix links each functional requirement to a use case/design element, increment/version, implementation module, test, and status. The use-case descriptions connect scenarios to FR IDs; UML communicates actor flows, interaction order, model responsibilities, and persistence; code and SQL provide implementation evidence; tests verify selected behaviors. NFR entries associate requirements with design/test/deployment evidence still required.
 
-The matrix currently identifies FR-01–FR-04 and FR-20 as implemented/tested in Increment 1, and maps FR-05–FR-19 and FR-21 to later planned increments. This report treats those labels as the matrix's recorded status; reported test counts are sourced from the AI log. Reconcile matrix/design files whose links point to old paths, and align the model and session descriptions. No NFR should be marked satisfied without corresponding verification.
+The [matrix](traceability_matrix.md) maps FR-01–FR-04 and FR-20 to Increment 1, and FR-05–FR-10 to Increment 2 services and tests. FR-11–FR-19 and FR-21 remain planned. Individual test results provide partial evidence for related nonfunctional requirements.
 
-The AI development log's student-review column remains pending.
+Review status is recorded per task in the AI development log.
 
 ## 11. Limitations and Future Work
 
-- Complete and review Increment 2 design (event/class/ERD and interaction diagrams), then implement and test event management/exploration.
+- Integrate the event frontend and verify the complete organizer and volunteer journeys in a browser.
 - Complete Increment 3 application, task, attendance, and hours design, schema, services, and authorization/capacity tests.
 - Complete Increment 4 analytics design, scoped metrics, implementation, and tests; integrate all increments and demonstrate primary role journeys for `v1.0.0`.
-- Resolve role/session model and token lifecycle discrepancies; synchronize architecture, UML, traceability, SQL, and actual code.
+- Preserve the original diagrams and document the approved capacity rule and locking protocol alongside them.
 - Correct stale paths and requirement IDs in architecture/deployment/database/traceability/use-case documentation. Use NFR-02 (backup), NFR-03 (recovery), NFR-08 (horizontal scaling), NFR-11 (TLS), NFR-16 (responsiveness), NFR-23 (browser compatibility), and NFR-24 (portability) according to the requirements source.
-- Select and configure database connectivity, email provider, deployment/hosting, TLS, logging/audit, backup/restore, and operational procedures. A logical deployment diagram does not fulfill these tasks.
+- Configure and verify production connectivity, hosting, TLS, logging, email and backup/restore procedures.
 - Verify UI framework/technology against the React target; test responsive behavior, browser support, accessibility/usability, and field-level feedback.
-- Add integration, SQL smoke, security, performance/load, portability, recovery, and end-to-end validation. Record actual outcomes and any corrections.
+- Extend validation to browser, security, load, portability and recovery scenarios.
 - Obtain student review of AI-assisted changes and update the AI log.
 
 ## 12. Conclusion
 
-The repository shows a structured software-engineering effort: requirements and use cases, a four-increment plan, architecture and UML, a requirements traceability matrix, prompt and AI activity records, Increment 1 source, MySQL schema, and automated backend tests. The current evidence supports an Increment 1 account/authentication and user-management implementation, while the project-wide event and volunteer workflows remain planned. Completing later increments, reconciling design discrepancies, and producing integration and operational verification will be necessary to support a final full-system claim.
+The Increment 2 backend and database are ready for frontend integration. Evidence covers FR-05–FR-10 on MySQL, including concurrent changes to reservations. Full-system acceptance still depends on client integration, later workflows and operational testing.
 
 ## References
 

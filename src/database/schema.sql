@@ -1,10 +1,10 @@
 -- Event & Volunteer Management System
 -- MySQL 8.0.16+ (CHECK constraints are enforced from 8.0.16).
--- This schema implements the current Increment 1 ERD: Role, User, UserSession.
+-- Cumulative schema through Increment 2.
 
 CREATE DATABASE IF NOT EXISTS event_volunteer_management
   CHARACTER SET utf8mb4
-  COLLATE utf8mb4_0900_ai_ci;
+  COLLATE utf8mb4_unicode_ci;
 
 USE event_volunteer_management;
 
@@ -54,4 +54,41 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     CONSTRAINT fk_user_sessions_user
         FOREIGN KEY (user_id) REFERENCES users (user_id)
         ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS events (
+    event_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    title VARCHAR(150) NOT NULL,
+    description TEXT NOT NULL,
+    event_date DATE NOT NULL,
+    location VARCHAR(255) NOT NULL,
+    required_capacity INT UNSIGNED NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'Open',
+    organizer_user_id BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (event_id),
+    CONSTRAINT chk_events_capacity CHECK (required_capacity > 0),
+    CONSTRAINT chk_events_status CHECK (CAST(status AS BINARY) IN ('Open', 'Cancelled')),
+    KEY ix_events_organizer (organizer_user_id),
+    KEY ix_events_status_date (status, event_date, event_id),
+    CONSTRAINT fk_events_organizer
+        FOREIGN KEY (organizer_user_id) REFERENCES users (user_id)
+        ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS event_applications (
+    application_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    volunteer_user_id BIGINT UNSIGNED NOT NULL,
+    event_id BIGINT UNSIGNED NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+    submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (application_id),
+    CONSTRAINT uq_applications_volunteer_event UNIQUE (volunteer_user_id, event_id),
+    CONSTRAINT chk_applications_status CHECK (CAST(status AS BINARY) = 'Pending'),
+    KEY ix_applications_event (event_id),
+    CONSTRAINT fk_applications_volunteer
+        FOREIGN KEY (volunteer_user_id) REFERENCES users (user_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_applications_event
+        FOREIGN KEY (event_id) REFERENCES events (event_id)
+        ON DELETE RESTRICT
 ) ENGINE=InnoDB;

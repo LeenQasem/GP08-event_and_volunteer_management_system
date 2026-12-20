@@ -55,12 +55,12 @@ _ROLE_SQL = "SELECT role_id, role_name FROM roles WHERE role_name = ?"
 _ASSIGN_ROLE_SQL = "UPDATE users SET role_id = ? WHERE user_id = ?"
 
 
-def _mapping(row: Any) -> dict[str, Any]:
+def _mapping(row: Any, columns: tuple[str, ...] = _USER_COLUMNS) -> dict[str, Any]:
     if isinstance(row, dict):
         return row
     if hasattr(row, "keys"):
         return {key: row[key] for key in row.keys()}
-    return dict(zip(_USER_COLUMNS, row))
+    return dict(zip(columns, row))
 
 
 class UserManagementService:
@@ -110,7 +110,7 @@ class UserManagementService:
         aliases = {"ADMINISTRATOR": "Administrator", "EVENT_ORGANIZER": "Event Organizer", "VOLUNTEER": "Volunteer"}
         if not isinstance(new_role, str) or new_role not in aliases:
             raise InvalidUserManagementData("new_role must be ADMINISTRATOR, EVENT_ORGANIZER, or VOLUNTEER")
-        role_row = self._query(_ROLE_SQL, (aliases[new_role],), one=True)
+        role_row = self._query(_ROLE_SQL, (aliases[new_role],), one=True, columns=("role_id", "role_name"))
         if role_row is None:
             raise UserManagementDatabaseError("configured role was not found")
         role = Role.from_record(role_row)
@@ -154,7 +154,8 @@ class UserManagementService:
         if self._query(_EMAIL_OWNER, (email, user_id), one=True) is not None:
             raise EmailAlreadyInUse("email address is already in use")
 
-    def _query(self, sql: str, params: tuple, *, one: bool = False, many: bool = False, commit: bool = False):
+    def _query(self, sql: str, params: tuple, *, one: bool = False, many: bool = False,
+               commit: bool = False, columns: tuple[str, ...] = _USER_COLUMNS):
         cursor = None
         try:
             cursor = self._connection.cursor()
@@ -164,7 +165,7 @@ class UserManagementService:
                 self._connection.commit()
             if many:
                 return [self._public_record(row) for row in result]
-            return _mapping(result) if one and result is not None else result
+            return _mapping(result, columns) if one and result is not None else result
         except UserManagementError:
             raise
         except Exception as error:
