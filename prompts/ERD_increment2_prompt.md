@@ -18,7 +18,7 @@ Add `Event` for FR-05 through FR-09 and `EventApplication` for FR-10. Event owne
 
 Use data types compatible with MySQL conventions in the existing schema. Show PKs, FKs, nullability, defaults, unique and check constraints. Use a date-only event field because FR-05 and FR-09 request a date and do not specify event time. Application submission time uses `DATETIME DEFAULT CURRENT_TIMESTAMP`, consistent with existing database timestamp fields. Label implementation choices not specified by requirements as assumptions.
 
-Document that organizer/volunteer role validation depends on role-based authorization: a foreign key to `users` cannot enforce a specific role. Also document that cancelled/full-event eligibility needs application-level or transactional validation. The requirements and use case descriptions do not specify whether Pending applications count against capacity; leave this as an unresolved business rule rather than adding a stored capacity counter. Do not add entities or workflows for Increment 3 or Increment 4.
+Document that organizer/volunteer role validation depends on role-based authorization: a foreign key to `users` cannot enforce a specific role. Each Pending application reserves exactly one place, so available capacity equals required capacity minus the number of Pending applications for the event. Applications require an Open event, remaining capacity, and no existing application by that volunteer; the composite unique constraint prevents duplicates. Full or Cancelled event checks are application-level rules, and capacity validation plus insertion must be transaction-safe against concurrent overbooking. Distinguish these business rules from database-enforced constraints. Do not add a stored capacity counter, entities, or workflows for Increment 3 or Increment 4.
 
 ## Acceptance criteria
 
@@ -34,7 +34,7 @@ Document that organizer/volunteer role validation depends on role-based authoriz
 
 - The Increment 1 ERD omits `created_at` and `updated_at` from `User`; the SQL schema defines both, so the cumulative diagram includes them.
 - FR-05/FR-09 specify an event date but no event time. `DATE` is used and no time or timezone field is invented, although NFR-25 calls for a consistent time-zone strategy and displays event times where applicable.
-- FR-07/FR-08/FR-10 require excluding full events or rejecting applications when full, but the Increment 2 requirements do not define whether Pending applications count toward capacity. This remains unresolved.
+- Each Pending application reserves one place. Available capacity is required capacity minus the event's Pending application count; capacity/eligibility checks are application-level and must be transaction-safe when applying.
 - The database README says the existing implementation is Increment 1 only and documents a conflict with architecture/traceability about persisted sessions versus stateless JWT. This ERD follows the SQL for the preserved session entity; it does not resolve that broader authentication conflict.
 - The existing activity diagram directory uses descriptive filenames that differ from several paths listed in older planning documentation. The repository's actual files are used as references.
 
