@@ -1,0 +1,18 @@
+@startuml activity_increment_3_application_status
+title Activity Diagram - Increment 3: Application Status (UC05 / FR-13)
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #EEF5FB
+  BorderColor #36536F
+  DiamondBackgroundColor #FFF3D6
+  DiamondBorderColor #A87516
+}
+|Volunteer|
+start
+:Request application status;
+|System|
+:Retrieve applications submitted by the authenticated Volunteer;
+:Retrieve each application's current status;
+:Display each application with its Pending, Approved, or Rejected status;
+stop
+@enduml

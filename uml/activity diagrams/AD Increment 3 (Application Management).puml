@@ -1,0 +1,45 @@
+@startuml activity_increment_3_application_management
+title Activity Diagram - Increment 3: Application Management (UC05 / FR-11, FR-12)
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #EEF5FB
+  BorderColor #36536F
+  DiamondBackgroundColor #FFF3D6
+  DiamondBorderColor #A87516
+}
+|Event Organizer|
+start
+:Select an event;
+|System|
+:Verify event ownership;
+if (Organizer owns event?) then (Yes)
+  :Retrieve applications and statuses;
+  :Display event applications;
+  |Event Organizer|
+  :Select an application and submit
+approval or rejection;
+  |System|
+  :Verify application belongs to selected event;
+  if (Application belongs to selected event?) then (Yes)
+    :Check current application status;
+    if (Decision is approval?) then (Approve)
+      :Check available event capacity;
+      if (Capacity available?) then (Yes)
+        :Update status to Approved;
+        :Display updated status: Approved;
+      else (No)
+        :Keep application status unchanged;
+        :Display approval failure and current status;
+      endif
+    else (Reject)
+      :Update status to Rejected;
+      :Display updated status: Rejected;
+    endif
+  else (No)
+    :Deny access; keep status unchanged;
+  endif
+else (No)
+  :Deny access;
+endif
+stop
+@enduml
