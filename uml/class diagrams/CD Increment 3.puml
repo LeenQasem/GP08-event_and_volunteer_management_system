@@ -1,0 +1,164 @@
+@startuml class_diagram_increment_3
+title Event & Volunteer Management System — Increment 3 Class Diagram
+
+top to bottom direction
+skinparam linetype polyline
+skinparam nodesep 28
+skinparam ranksep 38
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam padding 4
+hide empty members
+
+class ApplicationController <<Increment 3>> {
+  + viewEventApplications(organizer: User, eventId: BIGINT UNSIGNED): List<EventApplication>
+  + decideApplication(organizer: User, applicationId: BIGINT UNSIGNED, decision: ApplicationStatus): EventApplication
+  + viewApplicationStatuses(volunteer: User): List<EventApplication>
+}
+
+class TaskController <<Increment 3>> {
+  + assignTask(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, name: String, description: String): Task
+  + viewAssignedTasks(volunteer: User): List<Task>
+}
+
+class AttendanceController <<Increment 3>> {
+  + recordAttendance(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, status: AttendanceStatus): Attendance
+  + recordVolunteerHours(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, hours: Decimal): Attendance
+  + viewAttendanceAndHours(volunteer: User): VolunteerParticipationSummary
+}
+
+class ApplicationService <<Increment 3>> {
+  + viewEventApplications(organizer: User, eventId: BIGINT UNSIGNED): List<EventApplication>
+  + decideApplication(organizer: User, applicationId: BIGINT UNSIGNED, decision: ApplicationStatus): EventApplication
+  + viewApplicationStatuses(volunteer: User): List<EventApplication>
+}
+
+class TaskService <<Increment 3>> {
+  + assignTask(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, name: String, description: String): Task
+  + viewAssignedTasks(volunteer: User): List<Task>
+}
+
+class AttendanceService <<Increment 3>> {
+  + recordAttendance(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, status: AttendanceStatus): Attendance
+  + recordVolunteerHours(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, hours: Decimal): Attendance
+  + viewAttendanceAndHours(volunteer: User): VolunteerParticipationSummary
+  + calculateTotalHours(volunteerId: BIGINT UNSIGNED): Decimal
+}
+
+class User <<Increment 1>> {
+  - userId: BIGINT UNSIGNED
+  - fullName: String
+  - email: String
+  - passwordHash: String
+  - role: UserRole
+  + hasRole(role: UserRole): Boolean
+}
+
+enum UserRole {
+  ADMINISTRATOR
+  EVENT_ORGANIZER
+  VOLUNTEER
+}
+
+class Event <<Increment 2>> {
+  - eventId: BIGINT UNSIGNED
+  - title: String
+  - eventDate: LocalDate
+  - requiredCapacity: int
+  - status: EventStatus
+  + hasAvailableCapacity(): Boolean
+}
+
+enum EventStatus {
+  Open
+  Cancelled
+}
+
+class EventApplication <<Increment 2>> {
+  - applicationId: BIGINT UNSIGNED
+  - status: ApplicationStatus
+  - submittedAt: DateTime
+  + getStatus(): ApplicationStatus
+  + decide(status: ApplicationStatus): void
+}
+
+enum ApplicationStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+class Task <<Increment 3>> {
+  - taskId: BIGINT UNSIGNED
+  - name: String
+  - description: String
+  - status: TaskStatus
+  + updateStatus(status: TaskStatus): void
+}
+
+enum TaskStatus {
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+}
+
+class Attendance <<Increment 3>> {
+  - attendanceId: BIGINT UNSIGNED
+  - status: AttendanceStatus
+  - hoursWorked: Decimal
+  - recordedAt: DateTime
+  + updateStatus(status: AttendanceStatus): void
+  + recordHours(hours: Decimal): void
+}
+
+enum AttendanceStatus {
+  Present
+  Absent
+}
+
+class VolunteerParticipationSummary <<Increment 3>> {
+  - attendanceRecords: List<Attendance>
+  - totalHours: Decimal
+}
+
+ApplicationController ..> ApplicationService
+TaskController ..> TaskService
+AttendanceController ..> AttendanceService
+
+ApplicationService ..> EventApplication : review / decide / list
+TaskService ..> Task : assign / retrieve
+AttendanceService ..> Attendance : record / retrieve
+AttendanceService ..> VolunteerParticipationSummary : calculate / return
+
+User "1" <-- "0..*" Event : organizer
+User "1" <-- "0..*" EventApplication : volunteer
+Event "1" <-- "0..*" EventApplication : event
+Event --> EventStatus
+EventApplication --> ApplicationStatus
+User "1" <-- "0..*" Task : assigned volunteer
+Event "1" <-- "0..*" Task : event
+Task --> TaskStatus
+User "1" <-- "0..*" Attendance : volunteer
+Event "1" <-- "0..*" Attendance : event
+Attendance --> AttendanceStatus
+User "0..*" --> "1" UserRole : role
+
+note right of ApplicationService
+  Organizers can review and decide applications
+  only for events they own. Decisions apply to
+  Pending applications; approval checks capacity.
+  Approved and Rejected extend the existing
+  Increment 2 Pending status.
+end note
+
+note right of AttendanceService
+  Attendance and tasks are limited to volunteers
+  Approved for the organizer's event. Entered hours
+  must be non-negative; the total sums valid hours
+  across the volunteer's attendance records.
+end note
+
+legend bottom
+  <<Increment 1>> and <<Increment 2>> classes are retained; <<Increment 3>> classes are introduced.
+endlegend
+@enduml
