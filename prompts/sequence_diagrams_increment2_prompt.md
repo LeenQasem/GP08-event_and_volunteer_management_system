@@ -20,7 +20,7 @@ Use UML sequence notation, `alt` fragments for decision outcomes, `opt` for opti
 
 - The Increment 2 class diagram does not model a persistence class or persistence operations, although `docs/architecture.md` specifies MySQL persistence. Low-level diagrams therefore use a generic `MySQL persistence` database lifeline for reads/writes and do not imply a new application class.
 - `Event` and `EventApplication` creation are represented as object creation messages, but the class diagram does not list constructors for either class. No constructor signatures were added to the class diagram.
-- The class diagram's availability operations do not specify whether Pending applications consume required capacity. The diagrams show the required availability/capacity check without choosing that policy; it remains an unresolved business rule.
+- Each Pending application reserves one place. Availability is required capacity minus the event's Pending application count. Applying requires an Open event, available capacity, and no duplicate; capacity validation and insertion must be transaction-safe against concurrent overbooking.
 - The repository's actual diagram paths and finalized activity filenames were used rather than obsolete paths in older planning text.
 
 ## Acceptance criteria

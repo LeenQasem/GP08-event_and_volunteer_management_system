@@ -323,6 +323,7 @@
         <a class="brand" href="/" aria-label="Event and Volunteer Management System home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 21c4.6-2.2 7.2-5.4 7.2-9.8V6.1L12 3 4.8 6.1v5.1c0 4.4 2.6 7.6 7.2 9.8Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/><path d="m8.3 12.2 2.3 2.3 5.1-5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="brand-name">Event &amp; Volunteer Management System</span></a>
         <div class="intro"><p class="eyebrow">Your account</p><h1 id="account-title">You're signed in</h1><p class="subtitle" id="account-subtitle">Welcome to Event &amp; Volunteer Management.</p></div>
         <div class="user-line"><span id="account-email"></span><span class="role-pill" id="account-role"></span></div>
+        <p class="switch-copy"><a class="load-button" href="/events.html">Explore and manage events</a></p>
         <div class="admin-panel" id="admin-panel" hidden><h2>User management</h2><p>View accounts and manage roles.</p><button class="load-button" id="load-users" type="button">Load users</button><div class="user-list" id="user-list" aria-live="polite"></div></div>
         <button class="logout-button" id="logout" type="button">Sign out</button>
         <p class="notice" id="account-notice" role="status" aria-live="polite"></p>
@@ -331,7 +332,7 @@
   </main>
   <script>
     (() => {
-      let token = null;
+      let token = localStorage.getItem('evms_access_token');
       const $ = id => document.getElementById(id);
       const authView = $('auth-view');
       const accountView = $('account-view');
@@ -408,6 +409,8 @@
       }
       function leaveAccount() {
         token = null;
+        localStorage.removeItem('evms_access_token');
+        localStorage.removeItem('evms_user');
         accountView.hidden = true;
         authView.hidden = false;
         $('user-list').replaceChildren();
@@ -438,6 +441,8 @@
           const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: email.value, password: password.value }) });
           token = data.access_token;
           if (!token || !data.user) throw new Error('The server returned an incomplete sign-in response.');
+          localStorage.setItem('evms_access_token', token);
+          localStorage.setItem('evms_user', JSON.stringify(data.user));
           loginForm.reset();
           enterAccount(data.user);
         } catch (error) {
@@ -535,6 +540,13 @@
           row.append(info, select, save);
           list.append(row);
         });
+      }
+      if (token) {
+        try {
+          const savedUser = JSON.parse(localStorage.getItem('evms_user') || 'null');
+          if (savedUser) enterAccount(savedUser);
+          else { token = null; localStorage.removeItem('evms_access_token'); }
+        } catch { token = null; localStorage.removeItem('evms_access_token'); localStorage.removeItem('evms_user'); }
       }
     })();
   </script>
