@@ -12,7 +12,8 @@ import hmac
 import re
 import secrets
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
+from enum import StrEnum
 
 
 _ROLE_NAMES = frozenset({"Administrator", "Event Organizer", "Volunteer"})
@@ -246,4 +247,131 @@ class UserSession:
             "created_at": self.created_at,
             "expires_at": self.expires_at,
             "revoked_at": self.revoked_at,
+        }
+
+
+class EventStatus(StrEnum):
+    OPEN = "Open"
+    CANCELLED = "Cancelled"
+
+
+class ApplicationStatus(StrEnum):
+    PENDING = "Pending"
+
+
+def _require_id(value: int, name: str) -> None:
+    if type(value) is not int or not 0 < value < 2**64:
+        raise ValueError(f"{name} must be a positive BIGINT UNSIGNED integer")
+
+
+@dataclass(slots=True)
+class Event:
+    """An organizer's event. MySQL assigns the ID on insertion."""
+
+    event_id: int | None
+    title: str
+    description: str
+    event_date: date
+    location: str
+    required_capacity: int
+    organizer_user_id: int
+    status: EventStatus = EventStatus.OPEN
+
+    def __post_init__(self) -> None:
+        if self.event_id is not None:
+            _require_id(self.event_id, "event_id")
+        _require_id(self.organizer_user_id, "organizer_user_id")
+        self.status = EventStatus(self.status)
+        self.update_details(self.title, self.description, self.event_date,
+                            self.location, self.required_capacity)
+
+    def update_details(self, title: str, description: str, event_date: date,
+                       location: str, required_capacity: int) -> None:
+        """Validate all changes before replacing any existing details."""
+        title = _required_text(title, "title", 150)
+        location = _required_text(location, "location", 255)
+        description = _required_text(description, "description", 65535)
+        if len(description.encode("utf-8")) > 65535:
+            raise ValueError("description exceeds the MySQL TEXT limit of 65535 bytes")
+        if type(event_date) is not date or event_date.year < 1000:
+            raise ValueError("event_date must be a MySQL DATE without a time")
+        if type(required_capacity) is not int or not 0 < required_capacity < 2**32:
+            raise ValueError("required_capacity must be a positive INT UNSIGNED integer")
+        self.title, self.description = title, description
+        self.event_date, self.location = event_date, location
+        self.required_capacity = required_capacity
+
+    def cancel(self) -> None:
+        self.status = EventStatus.CANCELLED
+
+    def is_open_for_applications(self) -> bool:
+        """Check status only. Capacity is evaluated separately."""
+        return self.status == EventStatus.OPEN
+
+    def has_available_capacity(self, consumed_capacity: int) -> bool:
+        """The caller supplies occupied places according to the capacity policy."""
+        if type(consumed_capacity) is not int or consumed_capacity < 0:
+            raise ValueError("consumed_capacity must be a nonnegative integer")
+        return consumed_capacity < self.required_capacity
+
+    @classmethod
+    def from_record(cls, row: dict) -> Event:
+        _require_id(row["event_id"], "event_id")
+        return cls(
+            event_id=row["event_id"], title=row["title"], description=row["description"],
+            event_date=row["event_date"], location=row["location"],
+            required_capacity=row["required_capacity"], organizer_user_id=row["organizer_user_id"],
+            status=EventStatus(row["status"]),
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "event_id": self.event_id, "title": self.title, "description": self.description,
+            "event_date": self.event_date, "location": self.location,
+            "required_capacity": self.required_capacity, "status": self.status.value,
+            "organizer_user_id": self.organizer_user_id,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class EventApplication:
+    """MySQL supplies the ID and submission timestamp and enforces pair uniqueness."""
+
+    application_id: int | None
+    volunteer_user_id: int
+    event_id: int
+    status: ApplicationStatus = ApplicationStatus.PENDING
+    submitted_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        _require_id(self.volunteer_user_id, "volunteer_user_id")
+        _require_id(self.event_id, "event_id")
+        object.__setattr__(self, "status", ApplicationStatus(self.status))
+        if self.application_id is not None:
+            _require_id(self.application_id, "application_id")
+        if self.application_id is not None or self.submitted_at is not None:
+            if not isinstance(self.submitted_at, datetime) or self.submitted_at.year < 1000:
+                raise ValueError("submitted_at must be a MySQL DATETIME")
+
+    @classmethod
+    def submit(cls, volunteer_user_id: int, event_id: int) -> EventApplication:
+        """Build a new Pending application without performing database I/O."""
+        return cls(None, volunteer_user_id, event_id)
+
+    def get_status(self) -> ApplicationStatus:
+        return self.status
+
+    @classmethod
+    def from_record(cls, row: dict) -> EventApplication:
+        _require_id(row["application_id"], "application_id")
+        return cls(
+            application_id=row["application_id"], volunteer_user_id=row["volunteer_user_id"],
+            event_id=row["event_id"], status=ApplicationStatus(row["status"]),
+            submitted_at=row["submitted_at"],
+        )
+
+    def to_dict(self) -> dict:
+        return {
+            "application_id": self.application_id, "volunteer_user_id": self.volunteer_user_id,
+            "event_id": self.event_id, "status": self.status.value, "submitted_at": self.submitted_at,
         }

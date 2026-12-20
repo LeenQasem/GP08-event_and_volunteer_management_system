@@ -1,34 +1,95 @@
-# System Architecture — Increment 1 (v0.1.0-design)
+# System Architecture — Increments 1 and 2
 
 ## Scope and technology
 
-The planned stack is React, Python, and MySQL. The current Increment 1 implementation includes a static HTML/CSS/JavaScript browser client at `src/frontend/index.html` and a Python standard-library WSGI JSON API at `src/backend/app.py`. The repository has no frontend dependency manifest/build system and does not configure a DB-API connection factory or select a MySQL driver, so full local database-backed operation requires deployment configuration.
+The current browser client is the Increment 1 static HTML/CSS/JavaScript demo. The [WSGI application](../src/backend/app.py) implements UC01–UC04 with Python and MySQL. React remains a planned client technology. [Local setup](../README.md#running-the-backend-locally) uses the pinned MySQL connector.
 
-Increment 1 covers **UC01 User Account & Authentication**, **UC02 User Management & RBAC**, and the persistence entities in the Increment 1 ERD: `Role`, `User`, and `UserSession`. Each user has one role; a user may have zero or more persisted sessions. UC03–UC07 are deferred across Increments 2–4 (`v0.2.0`–`v0.4.0`): Events & Exploration; Applications, Tasks & Attendance; and Statistics & Analytics.
+Increment 1 covers accounts, authentication and role management. Increment 2 adds organizer event management (UC03) and public discovery with authenticated volunteer submission (UC04). Browser integration for these new workflows is pending.
 
 ## Simplified architectural structure
 
 1. **Presentation / Boundary (static browser UI):** `src/frontend/index.html` provides registration, login/logout, and administrator user-management screens. It calls same-origin JSON API routes with `fetch`; HTTPS is required when deployed beyond local development.
 2. **Control Layer:** `AuthController` handles `register()`, `login()`, and `logout()`. `AdminUserController` handles administrator-only `viewUsers()` and `assignRole()` operations.
 3. **Domain / Entity Layer:** `User` holds `id`, `name`, `email`, `passwordHash`, and one role reference; its helper methods are `verifyPassword()` and `hasRole()`. `Role` defines the three supported roles. `UserSession` represents a user's persisted authentication session.
-4. **Persistence (MySQL):** Stores `roles`, `users`, and `user_sessions`. The user table has a unique email and salted one-way `password_hash`; each user references exactly one role. Session rows store a unique token hash and creation, expiry, and revocation timestamps.
+4. **Persistence (MySQL):** [run_server.py](../src/backend/run_server.py) opens a connection per API request. Services use prepared statements. [Database documentation](../src/database/README.md) covers the five tables, indexes and reservation transaction.
 
 ## Registration, roles, and persisted sessions
 
 Public registration accepts a name, email, and password. The backend validates and sanitizes the input, enforces valid unique email, hashes the password using a salted one-way algorithm (NFR-10), and always assigns `VOLUNTEER`. It ignores or rejects any client-supplied role. Plaintext passwords are never stored.
 
-`AuthController.login()` verifies the password hash and establishes a persisted `UserSession`. The database stores the token hash rather than the bearer token, together with creation, expiry, and revocation timestamps. Requests are authenticated against a non-revoked, unexpired session. `AuthController.logout()` revokes the active session. The ERD does not define the token format or how the token hash is generated; those details must be selected during backend design.
+`AuthController.login()` verifies the password hash and establishes a persisted session with a default 12-hour lifetime. MySQL stores a SHA-256 token digest, expiry and optional revocation time. Each protected request resolves the current user and role from an active session. Logout revokes the token.
 
-The first Administrator is created manually through a guarded one-time setup, never through public registration. Setup requires protected one-time authorization, refuses to run if an Administrator already exists, serializes concurrent attempts, and consumes the authorization. Thereafter, only an authenticated Administrator may call `AdminUserController.assignRole()`. The backend validates the requested value against `UserRole` and uses `User.hasRole()` for RBAC checks (FR-04, NFR-12). Public registration cannot grant Administrator or Event Organizer privileges.
+Public signup cannot grant Administrator or Event Organizer privileges. Use the [initial administrator helper](../src/backend/bootstrap_admin.py) only through a controlled setup process. An authenticated Administrator can assign the Event Organizer role to a registered user through the existing role-management API. The backend checks the role against `UserRole` and enforces access through `User.has_role()`.
 
 ## Persistence and security
 
-The `roles` table contains the three supported roles. The `users` table has a primary key, unique `email`, required `password_hash`, required role foreign key, and creation/update timestamps. The `user_sessions` table belongs to one user and stores a unique token hash with creation, expiry, and optional revocation timestamps. MySQL access is limited to the backend and uses parameterized statements. HTTPS/TLS protects data in transit; appropriate encryption or access controls protect data at rest (NFR-11).
+The backend uses parameterized MySQL statements. Deployment still requires verified transport security, appropriate storage access controls and protection of database credentials (NFR-11).
 
-Use safe user-facing errors without exposing internal details (NFR-05), validate and sanitize inputs (NFR-13), record security-relevant events without passwords or authentication secrets (NFR-14, NFR-20), and collect only necessary account data (NFR-15). Responsive UI, consistent navigation, and field-level validation feedback are required (NFR-16–NFR-18). The login performance target (NFR-01) and automated auth/RBAC tests (NFR-21) require verification when implementation exists. Backup and recovery constraints (NFR-02, NFR-03) are operational requirements and do not add tables to the Increment 1 account model.
+Automated tests exercise input validation, safe database errors, access control and concurrency. See [verification scope](testing.md#increment-2-verification). Performance, audit and operational logging, browser accessibility, backup and recovery require separate evidence.
 
 Email Service notifications, including registration verification and application status messages, are deferred to later increments; email is not part of Increment 1 account registration. Provider selection and configuration remain future integration decisions.
 
+<<<<<<< HEAD
+## Increment 2 API
+
+Use same-origin paths from the browser. Send JSON objects with `Content-Type: application/json`. For protected requests, log in through `POST /api/auth/login` with `email` and `password`. Use the returned `access_token` in `Authorization: Bearer <access_token>`. Never include credentials or tokens in URLs or logs. On logout, call `POST /api/auth/logout` with the header and discard the token. The session supplies the actor ID. Never send ownership, status or generated fields.
+
+| Requirement | Method and path | Access | Request | Success |
+|---|---|---|---|---|
+| FR-05 | `POST /api/events` | Event Organizer | All five editable fields | 201 organizer event |
+| FR-06 | `PATCH /api/events/{event_id}` | Owning organizer | Nonempty subset of editable fields | 200 updated organizer event |
+| FR-06 | `PATCH /api/events/{event_id}/cancel` | Owning organizer | Empty body or `{}` | 200 organizer event with `Cancelled` status |
+| FR-07 | `GET /api/events` | Public | Optional `date`, `location` | 200 event list |
+| FR-08 | `GET /api/events/search` | Public | Required `q`, optional `date`, `location` | 200 event list |
+| FR-09 | `GET /api/events/{event_id}` | Public | Positive numeric ID in path | 200 public event |
+| FR-10 | `POST /api/events/{event_id}/applications` | Volunteer | Empty body or `{}`, no query fields | 201 application |
+
+### Organizer requests
+
+Example creation body and 201 response, using illustrative IDs throughout.
+
+```json
+{"title":"Park cleanup","description":"Collect litter","event_date":"2032-05-12","location":"Amman","required_capacity":5}
+```
+
+```json
+{"event_id":7,"title":"Park cleanup","description":"Collect litter","event_date":"2032-05-12","location":"Amman","required_capacity":5,"organizer_user_id":3,"status":"Open"}
+```
+
+Text must be nonblank. Title and location allow 150 and 255 characters respectively. Description allows 65,535 UTF-8 bytes. Use a valid MySQL calendar date in `YYYY-MM-DD` format and a positive unsigned 32-bit integer capacity. No future-date restriction applies.
+
+For `PATCH /api/events/7`, send `{"location":"Irbid","required_capacity":4}`. The response has the same shape as creation with both changes applied. Omitted fields remain unchanged. A reduction below existing Pending reservations fails. To cancel, send `{}` to `PATCH /api/events/7/cancel`. The same event returns with `"status":"Cancelled"`. Repeating cancellation succeeds. Existing applications remain stored.
+
+### Public reads
+
+Examples are `GET /api/events?location=Irbid` and `GET /api/events/search?q=park&date=2032-05-12&location=Irbid`. URL-encode each value. Search matches literal substrings in title or description. The date must match exactly and location uses a substring match. Supplied filters combine with AND. Blank, repeated and unknown parameters are invalid. The search term allows up to 65,535 characters and location up to 255.
+
+Both list routes return Open events with available places, ordered by date then ID. An empty result is `{"events":[]}`. Each Pending application reserves one place. For example, after one reservation the list contains this event.
+
+```json
+{"events":[{"event_id":7,"title":"Park cleanup","description":"Collect litter","event_date":"2032-05-12","location":"Irbid","required_capacity":4,"status":"Open","available_capacity":3}]}
+```
+
+`GET /api/events/7` returns the inner object directly. Public responses omit the organizer ID. Full and cancelled events remain viewable by ID with zero available places.
+
+### Volunteer submission and errors
+
+Send `{}` to `POST /api/events/7/applications`. Example 201 response for the reservation above.
+
+```json
+{"application_id":31,"volunteer_user_id":8,"event_id":7,"status":"Pending","submitted_at":"2032-05-01T14:30:00"}
+```
+
+MySQL generates the timestamp in a UTC session. The JSON string has no offset suffix. Interpret it as UTC and keep date-only event values separate from timestamps.
+
+Check HTTP status before rendering results. Failures use a JSON object such as `{"error":"event is full"}`. Handle 400 for invalid input, 401 for missing or invalid sessions, 403 for wrong role or ownership, 404 for missing events or unmatched paths, 409 for conflicts and 500 for unexpected failures. A stale availability display can lead to 409. Refresh details after writes or conflicts. Duplicate submissions, cancelled-event edits or submissions, and reductions below reserved places also return 409.
+
+## Increment 2 design differences
+
+As shown in the [class diagram](../uml/class%20diagrams/CD%20Increment%202.puml), `EventExplorationController` handles browsing, searching, details and applications. Only `apply_for_event()` authenticates the Volunteer and delegates the transaction to `ApplicationService`. `EventController` handles organizer writes.
+
+The approved Pending reservation rule resolves an open question in the [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml). `Event.has_available_capacity(consumed_capacity)` accepts an explicit occupied-place count. The services and SQL implement the same comparison using current counts. The [event-first lock order](../src/database/README.md#reservation-integrity) and transactional readback add detail beyond the sequence diagrams.
+=======
 ## Increment 2 — Event Management & Exploration (`v0.2.0-design`)
 
 Increment 2 covers **UC03 Event Management** and **UC04 Event Exploration**, implementing the design scope for **FR-05–FR-10**: Create Events, Edit & Cancel Events, Browse Events, Search Events, View Event Details, and Apply for Events. Its related non-functional requirements are **NFR-04, NFR-05, NFR-09, NFR-12, NFR-13, NFR-19, and NFR-21**. These address concurrent data integrity, safe errors, event capacity, role/ownership authorization, input validation, layered modularity, and automated critical-workflow tests.
@@ -58,10 +119,10 @@ This is the `v0.2.0-design` architecture; Increment 2 backend implementation and
 - [SD Increment 2 — Editing & Cancellation HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20HL.puml) and [Editing & Cancellation LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20LL.puml)
 - [SD Increment 2 — Search HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20HL.puml) and [Search LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20LL.puml)
 - [SD Increment 2 — Viewing HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20HL.puml) and [Viewing LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20LL.puml)
+>>>>>>> origin/main
 
 ## Later-increment boundary
 
-- **Increment 2 (`v0.2.0-design` / `v0.2.0`):** Event Management & Exploration (UC03, UC04; FR-05–FR-10).
 - **Increment 3 (`v0.3.0-design` / `v0.3.0`):** Applications, Tasks & Attendance (UC05, UC06; FR-11–FR-18).
 - **Increment 4 (`v0.4.0-design` / `v0.4.0`):** Statistics & Analytics (UC07; FR-19, FR-21).
 

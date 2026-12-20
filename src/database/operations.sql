@@ -69,5 +69,72 @@ DELETE FROM user_sessions
 WHERE expires_at <= CURRENT_TIMESTAMP
    OR revoked_at < ?;
 
--- Future increments (not implemented here): event CRUD/discovery (I2),
--- applications/assignments/attendance/hours (I3), and reports (I4).
+-- Increment 2. Bind actor IDs from authenticated sessions after backend
+-- role checks (Event Organizer for FR-05/06, Volunteer for FR-10).
+-- Each Pending application reserves one place.
+
+-- FR-05: create an Open event.
+INSERT INTO events (title, description, event_date, location, required_capacity, organizer_user_id)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- FR-06: lock first in the same transaction. Check owner and Open status.
+SELECT event_id, title, description, event_date, location, required_capacity,
+       status, organizer_user_id FROM events WHERE event_id = ? FOR UPDATE;
+
+-- On reduction reject capacity below this current count. Roll back on failure.
+SELECT COUNT(*) AS pending_count FROM event_applications
+WHERE event_id = ? AND status = 'Pending' FOR UPDATE;
+
+-- Execute only the requested action, then commit.
+UPDATE events
+SET title = ?, description = ?, event_date = ?, location = ?, required_capacity = ?
+WHERE event_id = ? AND organizer_user_id = ? AND status = 'Open';
+
+UPDATE events SET status = 'Cancelled'
+WHERE event_id = ? AND organizer_user_id = ? AND status = 'Open';
+
+-- FR-07/08: bind date twice, location twice, then keyword twice.
+-- Use NULL for absent filters and an empty keyword for browsing.
+-- Available places = required_capacity - pending_count.
+SELECT * FROM (
+    SELECT e.event_id, e.title, e.description, e.event_date, e.location,
+           e.required_capacity, e.status, e.organizer_user_id,
+           (SELECT COUNT(*) FROM event_applications AS a
+            WHERE a.event_id = e.event_id AND a.status = 'Pending') AS pending_count
+    FROM events AS e
+    WHERE e.status = 'Open'
+      AND (? IS NULL OR e.event_date = ?)
+      AND (? IS NULL OR LOCATE(?, e.location) > 0)
+      AND (LOCATE(?, e.title) > 0 OR LOCATE(?, e.description) > 0)
+) AS candidates
+WHERE pending_count < required_capacity
+ORDER BY event_date, event_id;
+
+-- FR-09: retain full and cancelled events. Cancelled events offer zero places.
+SELECT e.event_id, e.title, e.description, e.event_date, e.location,
+       e.required_capacity, e.status, e.organizer_user_id,
+       (SELECT COUNT(*) FROM event_applications AS a
+        WHERE a.event_id = e.event_id AND a.status = 'Pending') AS pending_count
+FROM events AS e
+WHERE e.event_id = ?;
+
+-- FR-10: run in one transaction. Lock the event first to serialize submissions
+-- with other submissions, edits and cancellation. Roll back on any failure.
+SELECT status, required_capacity FROM events WHERE event_id = ? FOR UPDATE;
+
+-- Stop if missing (404) or not Open (409). Use a locking read for a current count
+-- even if a prior session lookup established a repeatable-read snapshot.
+-- Bind volunteer ID, event ID. Reject a duplicate or a consumed
+-- capacity >= the locked event's required_capacity before inserting.
+SELECT COUNT(*) AS consumed_capacity,
+       COUNT(CASE WHEN volunteer_user_id = ? THEN 1 END) AS already_applied
+FROM event_applications WHERE event_id = ? AND status = 'Pending' FOR UPDATE;
+
+-- Bind authenticated volunteer and the same locked event. Require one
+-- inserted row before committing. The unique key also rejects duplicates.
+INSERT INTO event_applications (volunteer_user_id, event_id) VALUES (?, ?);
+
+-- Bind the insert cursor's lastrowid. Validate Pending and the generated
+-- timestamp in the same transaction, then commit.
+SELECT application_id, volunteer_user_id, event_id, status, submitted_at
+FROM event_applications WHERE application_id = ?;
