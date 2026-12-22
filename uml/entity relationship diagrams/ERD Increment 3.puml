@@ -1,0 +1,141 @@
+@startuml Increment3ERD
+title Event & Volunteer Management System - Increment 3 ERD
+
+top to bottom direction
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam ArrowColor #496579
+skinparam ArrowThickness 1.2
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 55
+skinparam entity {
+  BackgroundColor #F5F8FC
+  BorderColor #36536F
+  FontColor #172B3A
+  FontSize 13
+}
+
+entity "Role" as ROLE {
+  * role_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  role_name : VARCHAR(30) <<NOT NULL, UNIQUE>>
+  {CHECK role_name IN ('Administrator', 'Event Organizer', 'Volunteer')}
+}
+
+entity "User" as USER {
+  * user_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  full_name : VARCHAR(150) <<NOT NULL>>
+  email : VARCHAR(254) <<NOT NULL, UNIQUE>>
+  password_hash : VARCHAR(255) <<NOT NULL>>
+  role_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  created_at : DATETIME <<NOT NULL, DEFAULT CURRENT_TIMESTAMP>>
+  updated_at : DATETIME <<NOT NULL, DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP>>
+  {CHECK CHAR_LENGTH(TRIM(full_name)) > 0}
+  {CHECK CHAR_LENGTH(TRIM(email)) > 0}
+  {CHECK CHAR_LENGTH(password_hash) > 0}
+}
+
+entity "UserSession" as USER_SESSION {
+  * session_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  user_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  token_hash : CHAR(64) CHARACTER SET ascii COLLATE ascii_bin <<NOT NULL, UNIQUE>>
+  created_at : DATETIME <<NOT NULL, DEFAULT CURRENT_TIMESTAMP>>
+  expires_at : DATETIME <<NOT NULL>>
+  revoked_at : DATETIME <<NULL, DEFAULT NULL>>
+  {CHECK expires_at > created_at}
+  {CHECK revoked_at IS NULL OR revoked_at >= created_at}
+}
+
+entity "Event" as EVENT {
+  * event_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  title : VARCHAR(150) <<NOT NULL>>
+  description : TEXT <<NOT NULL>>
+  event_date : DATE <<NOT NULL>>
+  location : VARCHAR(255) <<NOT NULL>>
+  required_capacity : INT UNSIGNED <<NOT NULL>>
+  status : VARCHAR(20) <<NOT NULL, DEFAULT 'Open'>>
+  organizer_user_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+}
+
+entity "EventApplication" as EVENT_APPLICATION {
+  * application_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  volunteer_user_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  event_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  status : VARCHAR(20) <<NOT NULL, DEFAULT 'Pending'>>
+  submitted_at : DATETIME <<NOT NULL, DEFAULT CURRENT_TIMESTAMP>>
+  {UNIQUE (volunteer_user_id, event_id)}
+  {CHECK status IN ('Pending', 'Approved', 'Rejected')}
+}
+
+entity "TaskAssignment" as TASK_ASSIGNMENT {
+  * task_assignment_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  event_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  volunteer_user_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  task_name : VARCHAR(150) <<NOT NULL>>
+  task_description : TEXT <<NOT NULL>>
+}
+
+entity "Attendance" as ATTENDANCE {
+  * attendance_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  event_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  volunteer_user_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  attendance_status : VARCHAR(20) <<NOT NULL>>
+  hours : DECIMAL(5,2) <<NOT NULL, DEFAULT 0.00>>
+  {CHECK hours >= 0}
+  {UNIQUE (event_id, volunteer_user_id)}
+}
+
+ROLE ||--o{ USER : assigned to
+USER ||--o{ USER_SESSION : has
+USER ||--o{ EVENT : organizes
+USER ||--o{ EVENT_APPLICATION : submits
+EVENT ||--o{ EVENT_APPLICATION : receives
+EVENT ||--o{ TASK_ASSIGNMENT : has
+USER ||--o{ TASK_ASSIGNMENT : receives
+EVENT ||--o{ ATTENDANCE : records
+USER ||--o{ ATTENDANCE : has
+
+note right of EVENT_APPLICATION
+  Increment 2 introduced EventApplication with Pending only.
+  Increment 3 extends its status domain to Approved and Rejected.
+  Each volunteer can apply once per event. Organizer ownership,
+  valid status transitions, and approved-capacity enforcement
+  are application rules; role/ownership constraints are checked
+  by authorization and service logic.
+end note
+
+note right of TASK_ASSIGNMENT
+  A task assignment refers to one event and one volunteer.
+  A volunteer must have an Approved application for that event;
+  this cross-table eligibility rule is validated by the service.
+  Multiple task assignments per volunteer/event are allowed because
+  the requirements do not restrict their number.
+end note
+
+note right of ATTENDANCE
+  One attendance record per volunteer/event, with attendance_status
+  capturing the organizer's recorded attendance. hours stores the
+  manually entered non-negative hours (FR-17). Total volunteer hours
+  are calculated by summing valid recorded hours; no total is stored.
+  Organizer ownership and attendee eligibility are validated by service.
+end note
+
+note top of USER
+  Event and volunteer role requirements are enforced by RBAC;
+  a User FK alone cannot enforce a specific role.
+end note
+
+legend bottom
+  Cumulative persistence model through Increment 3. <<PK>> primary key; <<FK>> foreign key.
+  Increment 1 entities are retained; Increment 2 entities are extended; Increment 3 entities are added.
+  <<NOT NULL>> is explicit except where an attribute is marked <<NULL>>.
+endlegend
+@enduml
