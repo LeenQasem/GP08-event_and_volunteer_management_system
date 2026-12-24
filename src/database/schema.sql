@@ -1,6 +1,6 @@
 -- Event & Volunteer Management System
 -- MySQL 8.0.16+ (CHECK constraints are enforced from 8.0.16).
--- Cumulative schema through Increment 2.
+-- Cumulative schema through Increment 3.
 
 CREATE DATABASE IF NOT EXISTS event_volunteer_management
   CHARACTER SET utf8mb4
@@ -83,12 +83,49 @@ CREATE TABLE IF NOT EXISTS event_applications (
     submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (application_id),
     CONSTRAINT uq_applications_volunteer_event UNIQUE (volunteer_user_id, event_id),
-    CONSTRAINT chk_applications_status CHECK (CAST(status AS BINARY) = 'Pending'),
+    CONSTRAINT chk_applications_status CHECK (
+        CAST(status AS BINARY) IN ('Pending', 'Approved', 'Rejected')
+    ),
     KEY ix_applications_event (event_id),
     CONSTRAINT fk_applications_volunteer
         FOREIGN KEY (volunteer_user_id) REFERENCES users (user_id)
         ON DELETE RESTRICT,
     CONSTRAINT fk_applications_event
         FOREIGN KEY (event_id) REFERENCES events (event_id)
+        ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS task_assignments (
+    task_assignment_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    event_id BIGINT UNSIGNED NOT NULL,
+    volunteer_user_id BIGINT UNSIGNED NOT NULL,
+    task_name VARCHAR(150) NOT NULL,
+    task_description TEXT NOT NULL,
+    PRIMARY KEY (task_assignment_id),
+    KEY ix_task_assignments_event (event_id),
+    KEY ix_task_assignments_volunteer (volunteer_user_id),
+    CONSTRAINT fk_task_assignments_event
+        FOREIGN KEY (event_id) REFERENCES events (event_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_task_assignments_volunteer
+        FOREIGN KEY (volunteer_user_id) REFERENCES users (user_id)
+        ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS attendance (
+    attendance_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    event_id BIGINT UNSIGNED NOT NULL,
+    volunteer_user_id BIGINT UNSIGNED NOT NULL,
+    attendance_status VARCHAR(20) NOT NULL,
+    hours DECIMAL(5,2) NOT NULL DEFAULT 0.00,
+    PRIMARY KEY (attendance_id),
+    CONSTRAINT uq_attendance_event_volunteer UNIQUE (event_id, volunteer_user_id),
+    CONSTRAINT chk_attendance_hours CHECK (hours >= 0),
+    KEY ix_attendance_volunteer (volunteer_user_id),
+    CONSTRAINT fk_attendance_event
+        FOREIGN KEY (event_id) REFERENCES events (event_id)
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_attendance_volunteer
+        FOREIGN KEY (volunteer_user_id) REFERENCES users (user_id)
         ON DELETE RESTRICT
 ) ENGINE=InnoDB;

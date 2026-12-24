@@ -138,3 +138,65 @@ INSERT INTO event_applications (volunteer_user_id, event_id) VALUES (?, ?);
 -- timestamp in the same transaction, then commit.
 SELECT application_id, volunteer_user_id, event_id, status, submitted_at
 FROM event_applications WHERE application_id = ?;
+
+-- Increment 3. Actor IDs are supplied by the authenticated session. Enforce
+-- role, event ownership, approved capacity, and volunteer eligibility in the
+-- service layer; the foreign keys below only enforce row existence.
+
+-- FR-11: organizer views applications for an owned event.
+SELECT a.application_id, a.volunteer_user_id, u.full_name, u.email,
+       a.event_id, a.status, a.submitted_at
+FROM event_applications AS a
+JOIN events AS e ON e.event_id = a.event_id
+JOIN users AS u ON u.user_id = a.volunteer_user_id
+WHERE e.event_id = ? AND e.organizer_user_id = ?
+ORDER BY a.submitted_at, a.application_id;
+
+-- FR-12: lock the event first in one transaction and verify ownership.
+SELECT event_id, required_capacity, organizer_user_id
+FROM events WHERE event_id = ? FOR UPDATE;
+SELECT COUNT(*) AS approved_count
+FROM event_applications
+WHERE event_id = ? AND status = 'Approved' FOR UPDATE;
+-- For approval, proceed only when approved_count < required_capacity.
+UPDATE event_applications AS a
+JOIN events AS e ON e.event_id = a.event_id
+SET a.status = ?
+WHERE a.application_id = ? AND a.status = 'Pending'
+  AND e.organizer_user_id = ?;
+-- Bind status as Approved only after the capacity check above; for rejection,
+-- bind Rejected without a capacity check. Require one affected row.
+
+-- FR-13: volunteer sees only their applications.
+SELECT a.application_id, a.event_id, e.title, e.event_date,
+       a.status, a.submitted_at
+FROM event_applications AS a
+JOIN events AS e ON e.event_id = a.event_id
+WHERE a.volunteer_user_id = ?
+ORDER BY a.submitted_at DESC, a.application_id DESC;
+
+-- FR-14: before INSERT, verify an Approved application for this volunteer
+-- and event and verify that the actor owns the event.
+INSERT INTO task_assignments (event_id, volunteer_user_id, task_name, task_description)
+VALUES (?, ?, ?, ?);
+
+-- FR-15: volunteer sees only their own assignments.
+SELECT task_assignment_id, event_id, task_name, task_description
+FROM task_assignments
+WHERE volunteer_user_id = ?
+ORDER BY event_id, task_assignment_id;
+
+-- FR-16/17: organizer ownership is checked by the service. One row per
+-- volunteer/event is enforced by uq_attendance_event_volunteer.
+INSERT INTO attendance (event_id, volunteer_user_id, attendance_status, hours)
+VALUES (?, ?, ?, ?)
+ON DUPLICATE KEY UPDATE attendance_status = VALUES(attendance_status),
+                        hours = VALUES(hours);
+
+-- FR-18: attendance details and total recorded hours; no total is persisted.
+SELECT attendance_id, event_id, attendance_status, hours
+FROM attendance
+WHERE volunteer_user_id = ?
+ORDER BY event_id, attendance_id;
+SELECT COALESCE(SUM(hours), 0.00) AS total_hours
+FROM attendance WHERE volunteer_user_id = ?;
