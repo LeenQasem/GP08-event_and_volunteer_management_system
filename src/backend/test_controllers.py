@@ -9,6 +9,24 @@ from rbac import AuthorizationError
 
 
 class ControllerTests(unittest.TestCase):
+    def test_statuses_use_only_authenticated_volunteer(self):
+        login, service = Mock(), Mock()
+        volunteer = Mock(spec=User)
+        login.authenticate_token.return_value = volunteer
+        service.view_application_statuses.return_value = []
+        controller = ApplicationController(login, service)
+        self.assertEqual(controller.view_application_statuses("token"), {"applications": []})
+        login.authenticate_token.assert_called_once_with("token")
+        service.view_application_statuses.assert_called_once_with(volunteer)
+
+    def test_statuses_reject_invalid_session_before_delegation(self):
+        login, service = Mock(), Mock()
+        login.authenticate_token.return_value = None
+        controller = ApplicationController(login, service)
+        with self.assertRaises(AuthorizationError):
+            controller.view_application_statuses("expired")
+        service.view_application_statuses.assert_not_called()
+
     def test_application_listing_uses_authenticated_organizer(self):
         login, service = Mock(), Mock()
         organizer = Mock(spec=User)

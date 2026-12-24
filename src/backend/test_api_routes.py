@@ -4,7 +4,7 @@ import io
 import json
 import unittest
 
-from datetime import datetime
+from datetime import date, datetime
 from unittest.mock import Mock
 
 from app import create_app, create_app_from_connection
@@ -47,6 +47,48 @@ class FakeAdmin:
         if not isinstance(user_id, int) or not role:
             raise ValueError("user_id and role are required")
         return {"user_id": user_id, "role": {"role_name": role}}
+
+
+class ApplicationStatusRouteTests(unittest.TestCase):
+    def request(self, token="valid", role="Volunteer", rows=(), query="", body=b"", failure=None):
+        db, login, statuses = Mock(), Mock(), Mock()
+        db.cursor.side_effect = [login, statuses]
+        login.fetchone.return_value = None if token == "invalid" else (
+            8, "Sam", "sam@example.invalid", "fixture", 3, None, None, role)
+        statuses.fetchall.return_value = rows
+        statuses.execute.side_effect = failure
+        environ = {"REQUEST_METHOD": "GET", "PATH_INFO": "/api/me/applications",
+                   "QUERY_STRING": query, "CONTENT_LENGTH": str(len(body)), "wsgi.input": io.BytesIO(body)}
+        if token:
+            environ["HTTP_AUTHORIZATION"] = "Bearer " + token
+        start = Mock()
+        response = b"".join(create_app_from_connection(db)(environ, start))
+        return int(start.call_args.args[0][:3]), json.loads(response)
+
+    def test_application_and_event_fields_only(self):
+        row = dict(application_id=31, event_id=7, title="Cleanup", event_date=date(2027, 1, 1),
+                   status="Pending", submitted_at=datetime(2026, 12, 18, 14, 30), email="private")
+        expected = dict(application_id=31, event_id=7, title="Cleanup", event_date="2027-01-01",
+                        status="Pending", submitted_at="2026-12-18T14:30:00")
+        self.assertEqual(self.request(rows=[row]), (200, {"applications": [expected]}))
+
+    def test_empty_collection(self):
+        self.assertEqual(self.request(), (200, {"applications": []}))
+
+    def test_identity_overrides_rejected(self):
+        for query in ("volunteer_user_id=9", "volunteer_id=9", "user_id=9"):
+            self.assertEqual(self.request(query=query)[0], 400)
+        self.assertEqual(self.request(body=b'{"volunteer_user_id":9}')[0], 400)
+
+    def test_requires_authenticated_volunteer(self):
+        for token in (None, "invalid"):
+            self.assertEqual(self.request(token=token)[0], 401)
+        for role in ("Administrator", "Event Organizer"):
+            self.assertEqual(self.request(role=role)[0], 403)
+
+    def test_safe_database_error(self):
+        self.assertEqual(self.request(failure=RuntimeError("private SQL")),
+                         (500, {"error": "application statuses could not be retrieved"}))
 
 
 class ApplicationListingRouteTests(unittest.TestCase):

@@ -1,4 +1,4 @@
-"""FR-10 submissions and FR-11 organizer listings on the request's non-autocommit connection."""
+"""FR-10 submissions, FR-11 organizer listings and FR-13 volunteer statuses on the request's non-autocommit connection."""
 
 from contextlib import closing, suppress
 
@@ -19,6 +19,13 @@ _EVENT_APPLICATIONS = """SELECT a.application_id, a.volunteer_user_id, a.event_i
     JOIN users AS u ON u.user_id = a.volunteer_user_id
     WHERE e.event_id = ? AND e.organizer_user_id = ?
     ORDER BY a.submitted_at, a.application_id"""
+_APPLICATION_STATUSES = """SELECT a.application_id, a.event_id, e.title, e.event_date,
+    a.status, a.submitted_at
+    FROM event_applications AS a
+    JOIN events AS e ON e.event_id = a.event_id
+    WHERE a.volunteer_user_id = ?
+    ORDER BY a.submitted_at DESC, a.application_id DESC"""
+_STATUS_COLUMNS = ("application_id", "event_id", "title", "event_date", "status", "submitted_at")
 _LOCK_EVENT = "SELECT status, required_capacity FROM events WHERE event_id = ? FOR UPDATE"
 _RESERVATIONS = """SELECT COUNT(*) AS consumed_capacity,
     COUNT(CASE WHEN volunteer_user_id = ? THEN 1 END) AS already_applied
@@ -65,6 +72,33 @@ class ApplicationService:
             with suppress(Exception):
                 self._connection.rollback()
             raise EventDatabaseError("applications could not be retrieved") from error
+
+    def view_application_statuses(self, actor):
+        volunteer = require_role(actor, UserRole.VOLUNTEER)
+        if volunteer.user_id is None:
+            raise AuthorizationError("authentication is required")
+
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                cursor.execute(_APPLICATION_STATUSES, (volunteer.user_id,))
+                applications = []
+                for row in cursor.fetchall():
+                    if not isinstance(row, dict):
+                        row = dict(zip(_STATUS_COLUMNS, row))
+                    application = EventApplication.from_record(dict(row, volunteer_user_id=volunteer.user_id))
+                    applications.append({
+                        "application_id": application.application_id,
+                        "event_id": application.event_id,
+                        "title": row["title"],
+                        "event_date": row["event_date"],
+                        "status": application.get_status().value,
+                        "submitted_at": application.submitted_at,
+                    })
+                return applications
+        except Exception as error:
+            with suppress(Exception):
+                self._connection.rollback()
+            raise EventDatabaseError("application statuses could not be retrieved") from error
 
     def apply_for_event(self, actor, event_id):
         cursor = None

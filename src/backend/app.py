@@ -92,6 +92,12 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                 result = admin_controller.assign_role(token, payload.get("user_id"), payload.get("role"))
                 return _respond(start_response, HTTPStatus.OK, result)
             if method == "GET" and application_controller is not None:
+                if path == "/api/me/applications":
+                    _event_params(environ, set())
+                    if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+                        raise ValueError("application status requests take no body")
+                    result = application_controller.view_application_statuses(token)
+                    return _respond(start_response, HTTPStatus.OK, result)
                 listing = re.fullmatch(r"/api/events/([^/]*)/applications", path)
                 if listing:
                     _event_params(environ, set())

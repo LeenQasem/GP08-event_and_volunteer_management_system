@@ -1,4 +1,4 @@
-"""Offline FR-10 and FR-11 tests. No MySQL connection is opened."""
+"""Offline FR-10, FR-11 and FR-13 tests. No MySQL connection is opened."""
 
 import io
 import json
@@ -33,6 +33,46 @@ def connection(rows):
     cursor.rowcount = 1
     cursor.lastrowid = 31
     return db
+
+
+class ApplicationStatusTests(unittest.TestCase):
+    def test_statuses_are_isolated_and_newest_first(self):
+        db = sqlite3.connect(":memory:", detect_types=sqlite3.PARSE_DECLTYPES)
+        self.addCleanup(db.close)
+        db.executescript("""
+            CREATE TABLE events (event_id INTEGER, title TEXT, event_date TEXT);
+            CREATE TABLE event_applications (application_id INTEGER, volunteer_user_id INTEGER,
+                event_id INTEGER, status TEXT, submitted_at TIMESTAMP);
+            INSERT INTO events VALUES (7, 'Cleanup', '2027-01-01'), (8, 'Fair', '2027-02-01'),
+                (9, 'Market', '2027-03-01');
+            INSERT INTO event_applications VALUES
+                (31, 8, 7, 'Pending', '2026-12-18 14:30:00'),
+                (32, 8, 8, 'Approved', '2026-12-18 14:30:00'),
+                (33, 8, 9, 'Rejected', '2026-12-17 12:00:00'),
+                (34, 9, 7, 'Approved', '2026-12-19 10:00:00');
+        """)
+        service = ApplicationService(db)
+        with patch.dict(sqlite3.converters, TIMESTAMP=lambda raw: datetime.fromisoformat(raw.decode())):
+            mine = service.view_application_statuses(user(8))
+            other = service.view_application_statuses(user(9))
+        self.assertEqual([(r["application_id"], r["title"], r["status"]) for r in mine],
+                         [(32, "Fair", "Approved"), (31, "Cleanup", "Pending"), (33, "Market", "Rejected")])
+        self.assertEqual([r["application_id"] for r in other], [34])
+
+    def test_requires_persisted_volunteer_before_query(self):
+        db = Mock()
+        for actor in (None, user(None), user(role="Administrator"), user(role="Event Organizer")):
+            with self.assertRaises(AuthorizationError):
+                ApplicationService(db).view_application_statuses(actor)
+        db.cursor.assert_not_called()
+
+    def test_status_query_failure_closes_cursor_and_rolls_back(self):
+        db = Mock()
+        db.cursor.return_value.fetchall.side_effect = RuntimeError("private SQL")
+        with self.assertRaises(EventDatabaseError):
+            ApplicationService(db).view_application_statuses(user())
+        db.rollback.assert_called_once()
+        db.cursor.return_value.close.assert_called_once()
 
 
 class ApplicationListingTests(unittest.TestCase):

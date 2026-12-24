@@ -142,5 +142,9 @@ class ApplicationController:
         organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
         return {"applications": self.application_service.view_event_applications(organizer, event_id)}
 
+    def view_application_statuses(self, token):
+        volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)
+        return {"applications": self.application_service.view_application_statuses(volunteer)}
+
 
 __all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController"]
