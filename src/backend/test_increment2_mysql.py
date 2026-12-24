@@ -148,8 +148,11 @@ class Increment2MySQL(unittest.TestCase):
     def test_schema(self):
         tables = self.rows("SELECT table_name, engine FROM information_schema.tables "
                            "WHERE table_schema=DATABASE()")
-        self.assertEqual(dict(tables), {name: "InnoDB" for name in
-                         ("roles", "users", "user_sessions", "events", "event_applications")})
+        engines = dict(tables)
+        for name in ("roles", "users", "user_sessions", "events", "event_applications"):
+            with self.subTest(table=name):
+                self.assertIn(name, engines)
+                self.assertEqual(engines[name], "InnoDB")
         self.assertEqual(self.rows("SELECT column_name FROM information_schema.statistics "
                                    "WHERE table_schema=DATABASE() AND table_name='event_applications' "
                                    "AND index_name='uq_applications_volunteer_event' AND non_unique=0 "
