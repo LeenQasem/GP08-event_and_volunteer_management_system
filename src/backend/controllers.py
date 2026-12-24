@@ -133,4 +133,14 @@ class EventExplorationController:
         return self.application_service.apply_for_event(volunteer, event_id)
 
 
-__all__ = ["AdminUserController", "AuthController", "EventController", "EventExplorationController"]
+class ApplicationController:
+    def __init__(self, login_service, application_service):
+        self.login_service = login_service
+        self.application_service = application_service
+
+    def view_event_applications(self, token, event_id):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        return {"applications": self.application_service.view_event_applications(organizer, event_id)}
+
+
+__all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController"]

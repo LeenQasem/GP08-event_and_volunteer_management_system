@@ -1,10 +1,13 @@
-"""HTTP-level WSGI tests for all Increment 1 API routes."""
+"""HTTP-level WSGI tests for backend API routes."""
 
 import io
 import json
 import unittest
 
-from app import create_app
+from datetime import datetime
+from unittest.mock import Mock
+
+from app import create_app, create_app_from_connection
 from rbac import AuthorizationError
 from user_management_service import UnauthorizedUserManagement
 
@@ -44,6 +47,55 @@ class FakeAdmin:
         if not isinstance(user_id, int) or not role:
             raise ValueError("user_id and role are required")
         return {"user_id": user_id, "role": {"role_name": role}}
+
+
+class ApplicationListingRouteTests(unittest.TestCase):
+    def request(self, event_id="7", token="valid", role="Event Organizer",
+                event=(4,), rows=(), query="", failure=None):
+        db, login, listing = Mock(), Mock(), Mock()
+        db.cursor.side_effect = [login, listing]
+        login.fetchone.return_value = None if token == "invalid" else (
+            4, "Organizer", "owner@example.invalid", "fixture", 2, None, None, role)
+        listing.fetchone.return_value = event
+        listing.fetchall.return_value = rows
+        listing.execute.side_effect = failure
+        environ = {"REQUEST_METHOD": "GET", "PATH_INFO": f"/api/events/{event_id}/applications",
+                   "QUERY_STRING": query, "wsgi.input": io.BytesIO()}
+        if token:
+            environ["HTTP_AUTHORIZATION"] = "Bearer " + token
+        start = Mock()
+        body = b"".join(create_app_from_connection(db)(environ, start))
+        return int(start.call_args.args[0][:3]), json.loads(body)
+
+    def test_owned_event_returns_only_application_fields_and_name(self):
+        row = dict(application_id=31, volunteer_user_id=8, event_id=7, status="Approved",
+                   submitted_at=datetime(2026, 12, 18, 14, 30), full_name="Sam",
+                   email="private@example.invalid", password_hash="private", token_hash="private")
+        self.assertEqual(self.request(event={"organizer_user_id": 4}, rows=[row]),
+                         (200, {"applications": [{"application_id": 31, "volunteer_user_id": 8,
+                            "event_id": 7, "status": "Approved", "full_name": "Sam",
+                            "submitted_at": "2026-12-18T14:30:00"}]}))
+
+    def test_empty_owned_event(self):
+        self.assertEqual(self.request(), (200, {"applications": []}))
+
+    def test_session_role_and_ownership(self):
+        for token in (None, "invalid"):
+            self.assertEqual(self.request(token=token)[0], 401)
+        for role in ("Volunteer", "Administrator"):
+            self.assertEqual(self.request(role=role)[0], 403)
+        self.assertEqual(self.request(event=(5,))[0], 403)
+        self.assertEqual(self.request(event=None)[0], 404)
+
+    def test_invalid_id_and_organizer_override(self):
+        for value in ("", "abc", "-1", "0", str(2**64), "1" * 21):
+            with self.subTest(value=value):
+                self.assertEqual(self.request(event_id=value)[0], 400)
+        self.assertEqual(self.request(query="organizer_user_id=5")[0], 400)
+
+    def test_database_details_are_hidden(self):
+        self.assertEqual(self.request(failure=RuntimeError("private SQL")),
+                         (500, {"error": "applications could not be retrieved"}))
 
 
 class ApiRouteTests(unittest.TestCase):

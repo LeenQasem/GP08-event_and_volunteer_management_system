@@ -1,6 +1,6 @@
-"""FR-10 volunteer submissions on the request's non-autocommit connection."""
+"""FR-10 submissions and FR-11 organizer listings on the request's non-autocommit connection."""
 
-from contextlib import suppress
+from contextlib import closing, suppress
 
 if __package__:
     from .event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData
@@ -12,6 +12,13 @@ else:
     from rbac import AuthorizationError, UserRole, require_role
 
 
+_EVENT_APPLICATIONS = """SELECT a.application_id, a.volunteer_user_id, a.event_id, a.status,
+    a.submitted_at, u.full_name
+    FROM event_applications AS a
+    JOIN events AS e ON e.event_id = a.event_id
+    JOIN users AS u ON u.user_id = a.volunteer_user_id
+    WHERE e.event_id = ? AND e.organizer_user_id = ?
+    ORDER BY a.submitted_at, a.application_id"""
 _LOCK_EVENT = "SELECT status, required_capacity FROM events WHERE event_id = ? FOR UPDATE"
 _RESERVATIONS = """SELECT COUNT(*) AS consumed_capacity,
     COUNT(CASE WHEN volunteer_user_id = ? THEN 1 END) AS already_applied
@@ -26,6 +33,38 @@ _DUPLICATE = "you have already applied for this event"
 class ApplicationService:
     def __init__(self, connection):
         self._connection = connection
+
+    def view_event_applications(self, actor, event_id):
+        organizer = require_role(actor, UserRole.EVENT_ORGANIZER)
+        if organizer.user_id is None:
+            raise AuthorizationError("authentication is required")
+        if type(event_id) is not int or not 0 < event_id < 2**64:
+            raise InvalidEventData("invalid event_id")
+
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                cursor.execute("SELECT organizer_user_id FROM events WHERE event_id = ?", (event_id,))
+                event = cursor.fetchone()
+                if event is None:
+                    raise EventNotFound("event not found")
+                owner = event["organizer_user_id"] if isinstance(event, dict) else event[0]
+                if owner != organizer.user_id:
+                    raise AuthorizationError("event belongs to another organizer")
+
+                cursor.execute(_EVENT_APPLICATIONS, (event_id, organizer.user_id))
+                applications = []
+                for row in cursor.fetchall():
+                    if not isinstance(row, dict):
+                        row = dict(zip(_COLUMNS + ("full_name",), row))
+                    application = EventApplication.from_record(row)
+                    applications.append({**application.to_dict(), "full_name": row["full_name"]})
+                return applications
+        except (AuthorizationError, EventNotFound):
+            raise
+        except Exception as error:
+            with suppress(Exception):
+                self._connection.rollback()
+            raise EventDatabaseError("applications could not be retrieved") from error
 
     def apply_for_event(self, actor, event_id):
         cursor = None

@@ -1,14 +1,33 @@
-"""Controller unit tests for the Increment 1 class diagram contracts."""
+"""Controller unit tests for the backend class diagram contracts."""
 
 import unittest
 from unittest.mock import Mock
 
-from controllers import AdminUserController, AuthController
+from controllers import AdminUserController, ApplicationController, AuthController
 from models import User
 from rbac import AuthorizationError
 
 
 class ControllerTests(unittest.TestCase):
+    def test_application_listing_uses_authenticated_organizer(self):
+        login, service = Mock(), Mock()
+        organizer = Mock(spec=User)
+        login.authenticate_token.return_value = organizer
+        service.view_event_applications.return_value = []
+        controller = ApplicationController(login, service)
+        self.assertEqual(controller.view_event_applications("token", 7), {"applications": []})
+        login.authenticate_token.assert_called_once_with("token")
+        service.view_event_applications.assert_called_once_with(organizer, 7)
+
+    def test_listing_denies_missing_or_invalid_session_before_service(self):
+        login, service = Mock(), Mock()
+        login.authenticate_token.return_value = None
+        controller = ApplicationController(login, service)
+        for token in (None, "expired"):
+            with self.assertRaises(AuthorizationError):
+                controller.view_event_applications(token, 7)
+        service.view_event_applications.assert_not_called()
+
     def test_auth_controller_delegates_and_returns_safe_service_data(self):
         registration, login = Mock(), Mock()
         registration.register.return_value = {"user_id": 4, "full_name": "A", "password_hash": "private", "role": {"role_name": "Volunteer"}}

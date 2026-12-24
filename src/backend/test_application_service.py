@@ -1,12 +1,13 @@
-"""Offline FR-10 tests. No MySQL connection is opened."""
+"""Offline FR-10 and FR-11 tests. No MySQL connection is opened."""
 
 import io
 import json
+import sqlite3
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from threading import Barrier, Lock
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from app import create_app_from_connection
 from application_service import ApplicationService
@@ -32,6 +33,59 @@ def connection(rows):
     cursor.rowcount = 1
     cursor.lastrowid = 31
     return db
+
+
+class ApplicationListingTests(unittest.TestCase):
+    def test_owned_event_filters_and_orders_all_statuses(self):
+        db = sqlite3.connect(":memory:", detect_types=sqlite3.PARSE_DECLTYPES)
+        self.addCleanup(db.close)
+        db.executescript("""
+            CREATE TABLE events (event_id INTEGER, organizer_user_id INTEGER);
+            CREATE TABLE users (user_id INTEGER, full_name TEXT);
+            CREATE TABLE event_applications (application_id INTEGER, volunteer_user_id INTEGER,
+                event_id INTEGER, status TEXT, submitted_at TIMESTAMP);
+            INSERT INTO events VALUES (7, 4), (9, 4), (10, 5);
+            INSERT INTO users VALUES (8, 'Sam'), (9, 'Ali'), (10, 'Jo');
+            INSERT INTO event_applications VALUES
+                (32, 9, 7, 'Approved', '2026-12-18 14:30:00'),
+                (31, 8, 7, 'Pending', '2026-12-18 14:30:00'),
+                (33, 10, 7, 'Rejected', '2026-12-17 14:30:00'),
+                (34, 8, 9, 'Pending', '2026-12-18 14:30:00'),
+                (35, 8, 10, 'Pending', '2026-12-18 14:30:00');
+        """)
+        # Match the MySQL driver's datetime values without SQLite's deprecated converter.
+        with patch.dict(sqlite3.converters, TIMESTAMP=lambda raw: datetime.fromisoformat(raw.decode())):
+            results = ApplicationService(db).view_event_applications(user(4, "Event Organizer"), 7)
+        self.assertEqual([(r["application_id"], r["status"], r["full_name"]) for r in results],
+                         [(33, "Rejected", "Jo"), (31, "Pending", "Sam"), (32, "Approved", "Ali")])
+        self.assertEqual(results[1], dict(RESULT, full_name="Sam"))
+
+    def test_invalid_actor_or_id_does_not_query_database(self):
+        db = Mock()
+        service = ApplicationService(db)
+        for actor in (None, user(), user(None, "Event Organizer"), user(role="Administrator")):
+            with self.assertRaises(AuthorizationError):
+                service.view_event_applications(actor, 7)
+        for value in (None, 0, -1, True, "7", 7.5, 2**64):
+            with self.assertRaises(InvalidEventData):
+                service.view_event_applications(user(4, "Event Organizer"), value)
+        db.cursor.assert_not_called()
+
+    def test_missing_and_foreign_events_stop_before_listing(self):
+        for event, error in [(None, EventNotFound), ((5,), AuthorizationError)]:
+            db = connection([event])
+            with self.assertRaises(error):
+                ApplicationService(db).view_event_applications(user(4, "Event Organizer"), 7)
+            db.cursor.return_value.execute.assert_called_once()
+            db.cursor.return_value.close.assert_called_once()
+
+    def test_listing_failure_rolls_back_and_closes_cursor(self):
+        db = connection([(4,)])
+        db.cursor.return_value.fetchall.side_effect = RuntimeError("private")
+        with self.assertRaisesRegex(EventDatabaseError, "applications could not be retrieved"):
+            ApplicationService(db).view_event_applications(user(4, "Event Organizer"), 7)
+        db.rollback.assert_called_once()
+        db.cursor.return_value.close.assert_called_once()
 
 
 class ApplicationServiceTests(unittest.TestCase):
@@ -253,5 +307,5 @@ class ApplicationRouteTests(unittest.TestCase):
         self.assertEqual(self.request(failure=ValueError("private SQL")),
                          (500, {"error": "application could not be submitted"}))
 
-    def test_no_application_listing(self):
-        self.assertEqual(self.request(method="GET")[0], 404)
+    def test_volunteers_cannot_list_applications(self):
+        self.assertEqual(self.request(method="GET")[0], 403)
