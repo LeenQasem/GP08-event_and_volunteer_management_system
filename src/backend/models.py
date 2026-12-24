@@ -13,6 +13,7 @@ import re
 import secrets
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime
+from decimal import Decimal
 from enum import StrEnum
 
 
@@ -385,4 +386,126 @@ class EventApplication:
         return {
             "application_id": self.application_id, "volunteer_user_id": self.volunteer_user_id,
             "event_id": self.event_id, "status": self.status.value, "submitted_at": self.submitted_at,
+        }
+
+
+class TaskStatus(StrEnum):
+    ASSIGNED = "ASSIGNED"
+    IN_PROGRESS = "IN_PROGRESS"
+    COMPLETED = "COMPLETED"
+
+
+@dataclass(frozen=True, slots=True)
+class Task:
+    """An assignment. The task_assignments table has no status column."""
+
+    task_id: int | None
+    event_id: int
+    volunteer_user_id: int
+    name: str
+    description: str
+    status: TaskStatus | None = None
+
+    def __post_init__(self) -> None:
+        if self.task_id is not None:
+            _require_id(self.task_id, "task_id")
+        _require_id(self.event_id, "event_id")
+        _require_id(self.volunteer_user_id, "volunteer_user_id")
+        object.__setattr__(self, "name", _required_text(self.name, "task_name", 150))
+        description = _required_text(self.description, "task_description", 65535)
+        if len(description.encode("utf-8")) > 65535:
+            raise ValueError("task_description exceeds the MySQL TEXT limit of 65535 bytes")
+        object.__setattr__(self, "description", description)
+        if self.status is not None:
+            object.__setattr__(self, "status", TaskStatus(self.status))
+
+    @classmethod
+    def from_record(cls, row: dict) -> Task:
+        _require_id(row["task_assignment_id"], "task_assignment_id")
+        return cls(task_id=row["task_assignment_id"], event_id=row["event_id"],
+                   volunteer_user_id=row["volunteer_user_id"], name=row["task_name"],
+                   description=row["task_description"])
+
+    def to_dict(self) -> dict:
+        return {
+            "task_assignment_id": self.task_id, "event_id": self.event_id,
+            "volunteer_user_id": self.volunteer_user_id, "task_name": self.name,
+            "task_description": self.description,
+        }
+
+
+class AttendanceStatus(StrEnum):
+    PRESENT = "Present"
+    ABSENT = "Absent"
+
+
+def _validate_hours(hours: Decimal) -> None:
+    if not isinstance(hours, Decimal) or not hours.is_finite() or hours < 0:
+        raise ValueError("hours must be a finite non-negative Decimal")
+    if hours.as_tuple().exponent < -2:
+        raise ValueError("hours must have at most two decimal places")
+
+
+@dataclass(frozen=True, slots=True)
+class Attendance:
+    """One event/volunteer record. The schema has no recorded_at column."""
+
+    attendance_id: int | None
+    event_id: int
+    volunteer_user_id: int
+    status: AttendanceStatus
+    hours_worked: Decimal = Decimal("0.00")
+    recorded_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if self.attendance_id is not None:
+            _require_id(self.attendance_id, "attendance_id")
+        _require_id(self.event_id, "event_id")
+        _require_id(self.volunteer_user_id, "volunteer_user_id")
+        object.__setattr__(self, "status", AttendanceStatus(self.status))
+        _validate_hours(self.hours_worked)
+        if self.hours_worked > Decimal("999.99"):
+            raise ValueError("hours exceed DECIMAL(5,2)")
+        if self.recorded_at is not None and not isinstance(self.recorded_at, datetime):
+            raise ValueError("recorded_at must be a datetime")
+
+    def update_status(self, status: AttendanceStatus) -> Attendance:
+        return replace(self, status=status)
+
+    def record_hours(self, hours: Decimal) -> Attendance:
+        return replace(self, hours_worked=hours)
+
+    @classmethod
+    def from_record(cls, row: dict) -> Attendance:
+        _require_id(row["attendance_id"], "attendance_id")
+        return cls(attendance_id=row["attendance_id"], event_id=row["event_id"],
+                   volunteer_user_id=row["volunteer_user_id"], status=row["attendance_status"],
+                   hours_worked=row["hours"])
+
+    def to_dict(self) -> dict:
+        return {
+            "attendance_id": self.attendance_id, "event_id": self.event_id,
+            "volunteer_user_id": self.volunteer_user_id, "attendance_status": self.status.value,
+            "hours": self.hours_worked,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class VolunteerParticipationSummary:
+    """The attendance service supplies the total across eligible records."""
+
+    attendance_records: tuple[Attendance, ...]
+    total_hours: Decimal
+
+    def __post_init__(self) -> None:
+        records = tuple(self.attendance_records)
+        if not all(isinstance(record, Attendance) for record in records):
+            raise ValueError("attendance_records must contain Attendance objects")
+        object.__setattr__(self, "attendance_records", records)
+        _validate_hours(self.total_hours)
+
+    def to_dict(self) -> dict:
+        return {
+            "attendance_records": [record.to_dict() for record in self.attendance_records],
+            "total_hours": self.total_hours,
         }
