@@ -1,0 +1,139 @@
+@startuml
+title Increment 3 - Attendance and Volunteer Hours (UC06 / FR-16, FR-17, FR-18) - Low-Level Sequence
+autonumber
+actor "Event Organizer" as Organizer
+actor Volunteer
+participant ":AttendanceController" as Controller
+participant "RBAC / Authorization Guard" as Guard
+participant ":AttendanceService" as Service
+participant ":EventApplication" as Application
+participant ":Attendance" as Attendance
+database "MySQL persistence" as DB
+
+== FR-16 - Record Volunteer Attendance ==
+Organizer -> Controller : recordAttendance(organizer, eventId, volunteerId, status)
+activate Controller
+Controller -> Guard : Check session and EVENT_ORGANIZER role
+activate Guard
+Guard --> Controller : Allowed / denied
+deactivate Guard
+alt Unauthenticated or incorrect role
+    Controller --> Organizer : Access denied
+else Authorized Event Organizer
+    Controller -> Service : recordAttendance(organizer, eventId, volunteerId, status)
+    activate Service
+    Service -> DB : Retrieve event and volunteer application
+    activate DB
+    DB --> Service : Event and application information
+    deactivate DB
+    opt Application exists
+        Service -> Application : getStatus()
+        activate Application
+        Application --> Service : ApplicationStatus
+        deactivate Application
+    end
+    alt Invalid details, event not owned or volunteer not Approved
+        Service --> Controller : Validation or authorization failure
+        Controller --> Organizer : Cannot save, invalid details or unauthorized
+    else Valid owned event and Approved volunteer
+        Service -> Attendance : updateStatus(status)
+        activate Attendance
+        Attendance --> Service : void
+        deactivate Attendance
+        Service -> DB : Save attendance status on the unique volunteer/event record
+        activate DB
+        DB --> Service : Attendance
+        deactivate DB
+        Service --> Controller : Attendance
+        Controller --> Organizer : Attendance saved
+    end
+    deactivate Service
+end
+deactivate Controller
+
+== FR-17 - Calculate Volunteer Hours ==
+Organizer -> Controller : recordVolunteerHours(organizer, eventId, volunteerId, hours)
+activate Controller
+Controller -> Guard : Check session and EVENT_ORGANIZER role
+activate Guard
+Guard --> Controller : Allowed / denied
+deactivate Guard
+alt Unauthenticated or incorrect role
+    Controller --> Organizer : Access denied
+else Authorized Event Organizer
+    Controller -> Service : recordVolunteerHours(organizer, eventId, volunteerId, hours)
+    activate Service
+    Service -> DB : Retrieve event and volunteer application
+    activate DB
+    DB --> Service : Event and application information
+    deactivate DB
+    opt Application exists
+        Service -> Application : getStatus()
+        activate Application
+        Application --> Service : ApplicationStatus
+        deactivate Application
+    end
+    alt Invalid details, event not owned or volunteer not Approved
+        Service --> Controller : Validation or authorization failure
+        Controller --> Organizer : Cannot save, invalid details or unauthorized
+    else Hours are negative
+        Service --> Controller : Invalid hours
+        Controller --> Organizer : Hours must be non-negative
+    else Valid attendance record and non-negative hours
+        Service -> DB : Retrieve relevant attendance record
+        activate DB
+        DB --> Service : Attendance
+        deactivate DB
+        Service -> Attendance : recordHours(hours)
+        activate Attendance
+        Attendance --> Service : void
+        deactivate Attendance
+        Service -> DB : Record hours on the corresponding attendance record
+        activate DB
+        DB --> Service : Attendance
+        deactivate DB
+        Service -> Service : calculateTotalHours(volunteerId)
+        activate Service
+        Service -> DB : Sum this volunteer's valid attendance hours across events
+        activate DB
+        DB --> Service : Decimal
+        deactivate DB
+        Service --> Service : Decimal
+        deactivate Service
+        Service --> Controller : Attendance
+        Controller --> Organizer : Hours recorded, updated total available
+    end
+    deactivate Service
+end
+deactivate Controller
+
+== FR-18 - View Attendance Records and Total Hours ==
+Volunteer -> Controller : viewAttendanceAndHours(volunteer)
+activate Controller
+Controller -> Guard : Check session and VOLUNTEER role
+activate Guard
+Guard --> Controller : Allowed / denied
+deactivate Guard
+alt Unauthenticated or incorrect role
+    Controller --> Volunteer : Access denied
+else Authorized Volunteer
+    Controller -> Service : viewAttendanceAndHours(volunteer)
+    activate Service
+    Service -> DB : Retrieve only this volunteer's attendance records
+    activate DB
+    DB --> Service : List<Attendance>
+    deactivate DB
+    Service -> Service : calculateTotalHours(volunteerId)
+    activate Service
+    Service -> DB : Sum this volunteer's valid attendance hours across events
+    activate DB
+    DB --> Service : Decimal
+    deactivate DB
+    Service --> Service : Decimal
+    deactivate Service
+    Service --> Controller : VolunteerParticipationSummary
+    Controller --> Volunteer : My attendance history and total hours
+    deactivate Service
+end
+deactivate Controller
+@enduml

@@ -1,0 +1,30 @@
+@startuml activity_increment_3_task_management
+title Activity Diagram - Increment 3: Task Management (UC06 / FR-14, FR-15)
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #EEF5FB
+  BorderColor #36536F
+  DiamondBackgroundColor #FFF3D6
+  DiamondBorderColor #A87516
+}
+|Event Organizer|
+start
+:Provide event ID, volunteer ID, task name, and description;
+|System|
+:Verify volunteer is approved for the event;
+if (Volunteer approved for event?) then (Yes)
+  :Save task assignment;
+  :Confirm assignment and provide details;
+else (No)
+  :Do not assign task;
+  :Display message that volunteer is not approved for the event;
+endif
+stop
+|Volunteer|
+start
+:Request assigned tasks;
+|System|
+:Retrieve tasks assigned to the authenticated volunteer;
+:Display assigned tasks and details;
+stop
+@enduml

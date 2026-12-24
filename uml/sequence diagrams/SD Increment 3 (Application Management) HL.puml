@@ -1,0 +1,49 @@
+@startuml
+title Increment 3 - Application Management (UC05 / FR-11, FR-12) - High-Level Sequence
+autonumber
+actor "Event Organizer" as Organizer
+participant "Event & Volunteer Management System" as System
+actor "Email Service" as Email
+
+== FR-11 - View Event Applications ==
+Organizer -> System : Select event and request applications
+activate System
+alt Unauthenticated or incorrect role
+    System --> Organizer : Access denied
+else Authorized Event Organizer
+    alt Organizer owns event
+        System -> System : Retrieve event applications and statuses
+        System --> Organizer : Applications and current statuses
+    else Event belongs to another organizer
+        System --> Organizer : Access denied
+    end
+end
+deactivate System
+
+== FR-12 - Approve or Reject Applications ==
+Organizer -> System : Select application and submit approval or rejection
+activate System
+alt Unauthenticated or incorrect role
+    System --> Organizer : Access denied
+else Authorized Event Organizer
+    alt Application belongs to the selected event owned by organizer
+        System -> System : Check current application status
+        alt Application is Pending
+            opt Decision is approval
+                System -> System : Check capacity against the approved volunteer limit
+            end
+            alt Approval would exceed capacity
+                System --> Organizer : Approval failed, status unchanged
+            else Approval within capacity or rejection
+                System -> System : Set status to Approved or Rejected as requested
+                System --> Organizer : Updated status (Approved or Rejected)
+            end
+        else Application is not Pending
+            System --> Organizer : Decision unavailable, status unchanged
+        end
+    else Ownership or event mismatch
+        System --> Organizer : Access denied, status unchanged
+    end
+end
+deactivate System
+@enduml

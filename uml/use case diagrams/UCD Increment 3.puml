@@ -1,0 +1,37 @@
+﻿@startuml use_case
+ title Event & Volunteer Management System — Increment 3 Use Cases
+ left to right direction
+ skinparam shadowing false
+ skinparam packageStyle rectangle
+ skinparam usecase {
+   BackgroundColor #E8F3FF
+   BorderColor #285B86
+ }
+ actor "Event Organizer" as Organizer
+ actor Volunteer
+ actor "Email Service" as Email
+ rectangle "Volunteer Management System" {
+   package "UC05 — Applications" {
+     usecase "View Event Applications\n(FR-11)" as UC05View
+     usecase "Approve or Reject Applications\n(FR-12)" as UC05Decide
+     usecase "View Application Status\n(FR-13)" as UC05Status
+   }
+   package "UC06 — Tasks, Attendance, and Hours" {
+     usecase "Assign Tasks to Volunteers\n(FR-14)" as UC06Assign
+     usecase "View Assigned Tasks\n(FR-15)" as UC06Tasks
+     usecase "Record Volunteer Attendance\n(FR-16)" as UC06Record
+     usecase "Calculate Volunteer Hours\n(FR-17)" as UC06Calculate
+     usecase "View Attendance Records and Total Hours\n(FR-18)" as UC06ViewHours
+   }
+ }
+ Organizer -- UC05View
+ Organizer -- UC05Decide
+ Organizer -- UC06Assign
+ Organizer -- UC06Record
+ Organizer -- UC06Calculate
+ Volunteer -- UC05Status
+ Volunteer -- UC06Tasks
+ Volunteer -- UC06ViewHours
+ Email -- UC05Decide
+ UC06Record ..> UC06Calculate : <<include>>
+@enduml

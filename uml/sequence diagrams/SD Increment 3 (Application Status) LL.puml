@@ -1,0 +1,37 @@
+@startuml
+title Increment 3 - Application Status (UC05 / FR-13) - Low-Level Sequence
+autonumber
+actor Volunteer
+participant ":ApplicationController" as Controller
+participant "RBAC / Authorization Guard" as Guard
+participant ":ApplicationService" as Service
+participant ":EventApplication" as Application
+database "MySQL persistence" as DB
+
+Volunteer -> Controller : viewApplicationStatuses(volunteer)
+activate Controller
+Controller -> Guard : Check session and VOLUNTEER role
+activate Guard
+Guard --> Controller : Allowed / denied
+deactivate Guard
+alt Unauthenticated or incorrect role
+    Controller --> Volunteer : Access denied
+else Authorized Volunteer
+    Controller -> Service : viewApplicationStatuses(volunteer)
+    activate Service
+    Service -> DB : Retrieve only this volunteer's applications
+    activate DB
+    DB --> Service : List<EventApplication>
+    deactivate DB
+    loop Each returned application
+        Service -> Application : getStatus()
+        activate Application
+        Application --> Service : ApplicationStatus
+        deactivate Application
+    end
+    Service --> Controller : List<EventApplication>
+    Controller --> Volunteer : My applications with Pending, Approved or Rejected status
+    deactivate Service
+end
+deactivate Controller
+@enduml

@@ -1,0 +1,42 @@
+@startuml activity_increment_3_attendance_hours
+title Activity Diagram - Increment 3: Attendance and Volunteer Hours (UC06 / FR-16-FR-18)
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #EEF5FB
+  BorderColor #36536F
+  DiamondBackgroundColor #FFF3D6
+  DiamondBorderColor #A87516
+}
+|Event Organizer|
+start
+:Provide event ID, volunteer ID, and attendance status;
+|System|
+:Verify event and volunteer information and organizer authority;
+if (Information valid and organizer authorized?) then (Yes)
+  :Save attendance record;
+  :Confirm attendance record;
+else (No)
+  :Do not save attendance record;
+  :Display validation or authorization error to Event Organizer;
+endif
+stop
+|Event Organizer|
+start
+:Enter volunteer hours;
+|System|
+:Validate entered hours;
+if (Hours non-negative?) then (Yes)
+  :Store entered hours;
+  :Calculate volunteer total across events using valid hours;
+else (No)
+  :Reject hours and display validation message to organizer;
+endif
+stop
+|Volunteer|
+start
+:Request attendance records and total hours;
+|System|
+:Retrieve authenticated volunteer's attendance records and total hours;
+:Display attendance history and total hours;
+stop
+@enduml

@@ -1,0 +1,103 @@
+@startuml
+title Increment 3 - Application Management (UC05 / FR-11, FR-12) - Low-Level Sequence
+autonumber
+actor "Event Organizer" as Organizer
+participant ":ApplicationController" as Controller
+participant "RBAC / Authorization Guard" as Guard
+participant ":ApplicationService" as Service
+participant ":Event" as Event
+participant ":EventApplication" as Application
+database "MySQL persistence" as DB
+actor "Email Service" as Email
+
+== FR-11 - View Event Applications ==
+Organizer -> Controller : viewEventApplications(organizer, eventId)
+activate Controller
+Controller -> Guard : Check session and EVENT_ORGANIZER role
+activate Guard
+Guard --> Controller : Allowed / denied
+deactivate Guard
+alt Unauthenticated or incorrect role
+    Controller --> Organizer : Access denied
+else Authorized Event Organizer
+    Controller -> Service : viewEventApplications(organizer, eventId)
+    activate Service
+    Service -> DB : Retrieve selected event
+    activate DB
+    DB --> Service : Event
+    deactivate DB
+    alt Organizer owns event
+        Service -> DB : Retrieve event applications and statuses
+        activate DB
+        DB --> Service : List<EventApplication>
+        deactivate DB
+        Service --> Controller : List<EventApplication>
+        Controller --> Organizer : Applications and current statuses
+    else Event belongs to another organizer
+        Service --> Controller : Access denied
+        Controller --> Organizer : Access denied
+    end
+    deactivate Service
+end
+deactivate Controller
+
+== FR-12 - Approve or Reject Applications ==
+Organizer -> Controller : decideApplication(organizer, applicationId, decision)
+activate Controller
+Controller -> Guard : Check session and EVENT_ORGANIZER role
+activate Guard
+Guard --> Controller : Allowed / denied
+deactivate Guard
+alt Unauthenticated or incorrect role
+    Controller --> Organizer : Access denied
+else Authorized Event Organizer
+    Controller -> Service : decideApplication(organizer, applicationId, decision)
+    activate Service
+    Service -> DB : Retrieve application and associated event
+    activate DB
+    DB --> Service : EventApplication and Event
+    deactivate DB
+    alt Application belongs to the selected event owned by organizer
+        Service -> Application : getStatus()
+        activate Application
+        Application --> Service : ApplicationStatus
+        deactivate Application
+        alt Application is Pending
+            opt Decision is approval
+                Service -> Event : hasAvailableCapacity()
+                activate Event
+                Event --> Service : Boolean
+                deactivate Event
+            end
+            alt Approval would exceed capacity
+                Service --> Controller : No change
+                Controller --> Organizer : Approval failed, status unchanged
+            else Approval within capacity or rejection
+                Service -> Application : decide(decision)
+                activate Application
+                Application --> Service : void
+                deactivate Application
+                Service -> DB : Update only the selected Pending application\nfor an event owned by the organizer
+                activate DB
+                DB --> Service : Affected row count
+                deactivate DB
+                alt One application updated
+                    Service --> Controller : EventApplication
+                    Controller --> Organizer : Updated status (Approved or Rejected)
+                else No matching Pending application on an owned event
+                    Service --> Controller : No change
+                    Controller --> Organizer : Decision unavailable, status unchanged
+                end
+            end
+        else Application is not Pending
+            Service --> Controller : No change
+            Controller --> Organizer : Decision unavailable, status unchanged
+        end
+    else Ownership or event mismatch
+        Service --> Controller : Access denied
+        Controller --> Organizer : Access denied, status unchanged
+    end
+    deactivate Service
+end
+deactivate Controller
+@enduml

@@ -1,0 +1,73 @@
+@startuml
+title Increment 3 - Task Management (UC06 / FR-14, FR-15) - Low-Level Sequence
+autonumber
+actor "Event Organizer" as Organizer
+actor Volunteer
+participant ":TaskController" as Controller
+participant "RBAC / Authorization Guard" as Guard
+participant ":TaskService" as Service
+participant ":EventApplication" as Application
+database "MySQL persistence" as DB
+
+== FR-14 - Assign Tasks to Volunteers ==
+Organizer -> Controller : assignTask(organizer, eventId, volunteerId, name, description)
+activate Controller
+Controller -> Guard : Check session and EVENT_ORGANIZER role
+activate Guard
+Guard --> Controller : Allowed / denied
+deactivate Guard
+alt Unauthenticated or incorrect role
+    Controller --> Organizer : Access denied
+else Authorized Event Organizer
+    Controller -> Service : assignTask(organizer, eventId, volunteerId, name, description)
+    activate Service
+    Service -> DB : Retrieve event and volunteer application
+    activate DB
+    DB --> Service : Event and application information
+    deactivate DB
+    opt Application exists
+        Service -> Application : getStatus()
+        activate Application
+        Application --> Service : ApplicationStatus
+        deactivate Application
+    end
+    alt Organizer does not own event
+        Service --> Controller : Access denied
+        Controller --> Organizer : Access denied, task not assigned
+    else Volunteer is not Approved for this event
+        Service --> Controller : Not eligible
+        Controller --> Organizer : Volunteer not approved, task not assigned
+    else Owned event and Approved volunteer
+        Service -> DB : Save TaskAssignment for this event and volunteer
+        activate DB
+        DB --> Service : Task
+        deactivate DB
+        Service --> Controller : Task
+        Controller --> Organizer : Assignment confirmed with task details
+    end
+    deactivate Service
+end
+deactivate Controller
+
+== FR-15 - View Assigned Tasks ==
+Volunteer -> Controller : viewAssignedTasks(volunteer)
+activate Controller
+Controller -> Guard : Check session and VOLUNTEER role
+activate Guard
+Guard --> Controller : Allowed / denied
+deactivate Guard
+alt Unauthenticated or incorrect role
+    Controller --> Volunteer : Access denied
+else Authorized Volunteer
+    Controller -> Service : viewAssignedTasks(volunteer)
+    activate Service
+    Service -> DB : Retrieve only this volunteer's TaskAssignment records
+    activate DB
+    DB --> Service : List<Task>
+    deactivate DB
+    Service --> Controller : List<Task>
+    Controller --> Volunteer : My assigned tasks and details
+    deactivate Service
+end
+deactivate Controller
+@enduml
