@@ -1,0 +1,35 @@
+@startuml
+title Increment 3 - Task Management (UC06 / FR-14, FR-15) - High-Level Sequence
+autonumber
+actor "Event Organizer" as Organizer
+actor Volunteer
+participant "Event & Volunteer Management System" as System
+
+== FR-14 - Assign Tasks to Volunteers ==
+Organizer -> System : Submit event, volunteer, task name and description
+activate System
+alt Unauthenticated or incorrect role
+    System --> Organizer : Access denied
+else Authorized Event Organizer
+    alt Organizer does not own event
+        System --> Organizer : Access denied, task not assigned
+    else Volunteer is not Approved for this event
+        System --> Organizer : Volunteer not approved, task not assigned
+    else Owned event and Approved volunteer
+        System -> System : Save task assignment
+        System --> Organizer : Assignment confirmed with task details
+    end
+end
+deactivate System
+
+== FR-15 - View Assigned Tasks ==
+Volunteer -> System : Request my assigned tasks
+activate System
+alt Unauthenticated or incorrect role
+    System --> Volunteer : Access denied
+else Authorized Volunteer
+    System -> System : Retrieve only the signed-in volunteer's assigned tasks
+    System --> Volunteer : My assigned tasks and details
+end
+deactivate System
+@enduml

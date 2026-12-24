@@ -1,0 +1,16 @@
+@startuml
+title Increment 3 - Application Status (UC05 / FR-13) - High-Level Sequence
+autonumber
+actor Volunteer
+participant "Event & Volunteer Management System" as System
+
+Volunteer -> System : Request my application statuses
+activate System
+alt Unauthenticated or incorrect role
+    System --> Volunteer : Access denied
+else Authorized Volunteer
+    System -> System : Retrieve only the signed-in volunteer's applications and statuses
+    System --> Volunteer : My applications with Pending, Approved or Rejected status
+end
+deactivate System
+@enduml

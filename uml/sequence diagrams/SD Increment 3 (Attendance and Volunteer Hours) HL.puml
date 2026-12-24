@@ -1,0 +1,51 @@
+@startuml
+title Increment 3 - Attendance and Volunteer Hours (UC06 / FR-16, FR-17, FR-18) - High-Level Sequence
+autonumber
+actor "Event Organizer" as Organizer
+actor Volunteer
+participant "Event & Volunteer Management System" as System
+
+== FR-16 - Record Volunteer Attendance ==
+Organizer -> System : Submit event, volunteer and attendance status
+activate System
+alt Unauthenticated or incorrect role
+    System --> Organizer : Access denied
+else Authorized Event Organizer
+    alt Invalid details, event not owned or volunteer not Approved
+        System --> Organizer : Cannot save, invalid details or unauthorized
+    else Valid owned event and Approved volunteer
+        System -> System : Save Present or Absent attendance
+        System --> Organizer : Attendance saved
+    end
+end
+deactivate System
+
+== FR-17 - Calculate Volunteer Hours ==
+Organizer -> System : Enter hours for volunteer attendance at an event
+activate System
+alt Unauthenticated or incorrect role
+    System --> Organizer : Access denied
+else Authorized Event Organizer
+    alt Invalid details, event not owned or volunteer not Approved
+        System --> Organizer : Cannot save, invalid details or unauthorized
+    else Hours are negative
+        System --> Organizer : Hours must be non-negative
+    else Valid attendance record and non-negative hours
+        System -> System : Record hours on the corresponding attendance record
+        System -> System : Sum valid attendance hours across events
+        System --> Organizer : Hours recorded, updated total available
+    end
+end
+deactivate System
+
+== FR-18 - View Attendance Records and Total Hours ==
+Volunteer -> System : Request my attendance history and total hours
+activate System
+alt Unauthenticated or incorrect role
+    System --> Volunteer : Access denied
+else Authorized Volunteer
+    System -> System : Retrieve only the signed-in volunteer's records and total hours
+    System --> Volunteer : My attendance history and total hours
+end
+deactivate System
+@enduml
