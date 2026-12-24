@@ -11,7 +11,7 @@ import hashlib
 import hmac
 import re
 import secrets
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from enum import StrEnum
 
@@ -257,6 +257,8 @@ class EventStatus(StrEnum):
 
 class ApplicationStatus(StrEnum):
     PENDING = "Pending"
+    APPROVED = "Approved"
+    REJECTED = "Rejected"
 
 
 def _require_id(value: int, name: str) -> None:
@@ -360,6 +362,15 @@ class EventApplication:
 
     def get_status(self) -> ApplicationStatus:
         return self.status
+
+    def decide(self, status: ApplicationStatus) -> EventApplication:
+        """Return a decided copy of this immutable Pending application."""
+        if self.status is not ApplicationStatus.PENDING:
+            raise ValueError("only Pending applications can be decided")
+        status = ApplicationStatus(status)
+        if status not in (ApplicationStatus.APPROVED, ApplicationStatus.REJECTED):
+            raise ValueError("decision must be Approved or Rejected")
+        return replace(self, status=status)
 
     @classmethod
     def from_record(cls, row: dict) -> EventApplication:

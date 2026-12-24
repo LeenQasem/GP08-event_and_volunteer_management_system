@@ -107,10 +107,44 @@ class EventApplicationTests(unittest.TestCase):
                 with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, field):
                     EventApplication.from_record({**self.row, field: value})
 
-    def test_pending_only(self):
-        for value in ("Approved", "Rejected", "pending", "Pending ", "Open", None):
+    def test_invalid_record_status(self):
+        for value in ("pending", "Pending ", "approved", "Rejected ", "Open", None):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 EventApplication.from_record(dict(self.row, status=value))
+
+    def test_all_statuses_round_trip(self):
+        for value in ("Pending", "Approved", "Rejected"):
+            with self.subTest(status=value):
+                row = dict(self.row, status=value)
+                application = EventApplication.from_record(row)
+                self.assertIs(application.get_status(), ApplicationStatus(value))
+                self.assertEqual(application.to_dict(), row)
+                self.assertIs(type(application.to_dict()["status"]), str)
+
+    def test_decide_returns_copy_with_only_status_changed(self):
+        application = EventApplication.from_record(self.row)
+        for decision in (ApplicationStatus.APPROVED, ApplicationStatus.REJECTED):
+            with self.subTest(decision=decision):
+                decided = application.decide(decision)
+                self.assertIs(decided.get_status(), decision)
+                self.assertEqual(decided.to_dict(), dict(self.row, status=decision.value))
+                self.assertEqual(application.to_dict(), self.row)
+
+    def test_invalid_decisions_leave_application_pending(self):
+        application = EventApplication.from_record(self.row)
+        for value in (ApplicationStatus.PENDING, "approved", "Rejected ", "Open", "", None):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                application.decide(value)
+        self.assertEqual(application.to_dict(), self.row)
+
+    def test_terminal_applications_cannot_be_decided_again(self):
+        for status in ("Approved", "Rejected"):
+            row = dict(self.row, status=status)
+            application = EventApplication.from_record(row)
+            for decision in ApplicationStatus:
+                with self.subTest(status=status, decision=decision), self.assertRaises(ValueError):
+                    application.decide(decision)
+            self.assertEqual(application.to_dict(), row)
 
     def test_persisted_timestamp_required(self):
         for value in (None, date.today(), "2026-12-18", 42, datetime(999, 12, 31)):
