@@ -42,6 +42,14 @@ class ExplorationServiceTests(ExplorationFixture):
         self.assertEqual([(e["event_id"], e["available_capacity"]) for e in events],
                          [(2, 4), (1, 1), (5, 1)])
 
+    def test_mixed_status_capacity(self):
+        self.db.execute("INSERT INTO event_applications VALUES (1,'Rejected')")
+        self.assertEqual(self.service.view_event_details(1)["available_capacity"], 1)
+        self.db.execute("INSERT INTO event_applications VALUES (1,'Approved')")
+        self.assertEqual(self.service.view_event_details(1)["available_capacity"], 0)
+        for results in (self.service.browse_events(), self.service.search_events("Park")):
+            self.assertNotIn(1, [event["event_id"] for event in results])
+
     def test_optional_browse_filters(self):
         events = self.service.browse_events("2030-06-02", "east")
         self.assertEqual([e["event_id"] for e in events], [5])
@@ -83,7 +91,7 @@ class ExplorationServiceTests(ExplorationFixture):
         result = self.service.view_event_details(1)
         self.assertEqual(result["available_capacity"], 1)
         self.assertNotIn("organizer_user_id", result)
-        self.assertNotIn("pending_count", result)
+        self.assertNotIn("occupied_count", result)
 
     def test_failure_closes_cursor_and_rolls_back(self):
         db = Mock()

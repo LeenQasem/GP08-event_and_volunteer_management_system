@@ -1,8 +1,8 @@
-# System Architecture — Increments 1 and 2
+# System Architecture — Increments 1–3
 
 ## Scope and technology
 
-The browser client includes the Increment 1 account interface and the Increment 2 event interface in `src/frontend/events.html`, `events.css`, and `events.js`. The [WSGI application](../src/backend/app.py) serves these assets and implements UC01–UC04 with Python and MySQL. React remains a planned client technology. [Local setup](../README.md#running-the-backend-locally) uses the pinned MySQL connector.
+The browser client includes the Increment 1 account interface and the Increment 2 event interface in `src/frontend/events.html`, `events.css`, and `events.js`. The [WSGI application](../src/backend/app.py) serves these assets and implements UC01–UC06 with Python and MySQL. React remains a planned client technology. [Local setup](../README.md#running-the-backend-locally) uses the pinned MySQL connector.
 
 Increment 1 covers accounts, authentication and role management. Increment 2 adds organizer event management (UC03) and public discovery with authenticated volunteer submission (UC04). The Increment 2 browser workflows are integrated and locally verified.
 
@@ -11,7 +11,7 @@ Increment 1 covers accounts, authentication and role management. Increment 2 add
 1. **Presentation / Boundary (static browser UI):** `src/frontend/index.html` provides registration, login/logout, and administrator user-management screens. It calls same-origin JSON API routes with `fetch`; HTTPS is required when deployed beyond local development.
 2. **Control Layer:** `AuthController` handles `register()`, `login()`, and `logout()`. `AdminUserController` handles administrator-only `viewUsers()` and `assignRole()` operations.
 3. **Domain / Entity Layer:** `User` holds `id`, `name`, `email`, `passwordHash`, and one role reference; its helper methods are `verifyPassword()` and `hasRole()`. `Role` defines the three supported roles. `UserSession` represents a user's persisted authentication session.
-4. **Persistence (MySQL):** [run_server.py](../src/backend/run_server.py) opens a connection per API request. Services use prepared statements. [Database documentation](../src/database/README.md) covers the five tables, indexes and reservation transaction.
+4. **Persistence (MySQL):** [run_server.py](../src/backend/run_server.py) opens a connection per API request. Services use prepared statements. [Database documentation](../src/database/README.md) covers the seven tables, indexes and reservation transaction.
 
 ## Registration, roles, and persisted sessions
 
@@ -25,11 +25,13 @@ Public signup cannot grant Administrator or Event Organizer privileges. Use the 
 
 The backend uses parameterized MySQL statements. Deployment still requires verified transport security, appropriate storage access controls and protection of database credentials (NFR-11).
 
-Automated tests exercise input validation, safe database errors, access control and concurrency. See [verification scope](testing.md#increment-2-verification). Performance, audit and operational logging, browser accessibility, backup and recovery require separate evidence.
+Automated tests exercise input validation, safe database errors, access control and concurrency. See [verification scope](testing.md#increment-3-backend-verification). Performance, audit and operational logging, browser accessibility, backup and recovery require separate evidence.
 
-Email Service notifications, including registration verification and application status messages, are deferred to later increments; email is not part of Increment 1 account registration. Provider selection and configuration remain future integration decisions.
+Increment 1 registration and Increment 3 decisions do not send email. The team has yet to confirm delivery requirements and select a provider.
 
 ## Increment 2 API
+
+The reservation examples below describe the original Pending-only increment. For current availability and capacity reductions, see [Increment 3 rules](#participation-rules-and-transactions).
 
 Use same-origin paths from the browser. Send JSON objects with `Content-Type: application/json`. For protected requests, log in through `POST /api/auth/login` with `email` and `password`. Use the returned `access_token` in `Authorization: Bearer <access_token>`. Never include credentials or tokens in URLs or logs. On logout, call `POST /api/auth/logout` with the header and discard the token. The session supplies the actor ID. Never send ownership, status or generated fields.
 
@@ -118,9 +120,59 @@ This section records the Increment 2 design and implementation. The backend API,
 - [SD Increment 2 — Search HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20HL.puml) and [Search LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20LL.puml)
 - [SD Increment 2 — Viewing HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20HL.puml) and [Viewing LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20LL.puml)
 
+## Increment 3 API
+
+The [WSGI routes](../src/backend/app.py) delegate to [controllers](../src/backend/controllers.py). Each controller authenticates the bearer token and enforces the role. Services check the actor again and use prepared SQL on the request connection.
+
+| Workflow | Controller and service | Responsibility |
+|---|---|---|
+| UC05 Application Management | `ApplicationController` and [ApplicationService](../src/backend/application_service.py) | Review owned events, decide applications and list personal statuses. FR-10 submission stays with `EventExplorationController`. |
+| UC06 Participation Management | `TaskController` and [TaskService](../src/backend/task_service.py) | Assign tasks and list personal assignments. |
+| UC06 Participation Management | `AttendanceController` and [AttendanceService](../src/backend/attendance_service.py) | Record attendance, replace hours and return a personal `VolunteerParticipationSummary`. |
+
+Send `Authorization: Bearer <access_token>` on every request. Organizer routes require ownership of the associated event. Only Volunteers can use `/api/me/*`. The session supplies the caller ID. A volunteer ID on an organizer request identifies the participant. IDs are positive unsigned 64-bit integers. These routes reject query parameters, nonempty GET bodies and extra write fields. Send writes as JSON objects.
+
+| FR | Method and path | Role | Exact body example | Success |
+|---|---|---|---|---|
+| FR-11 | `GET /api/events/{event_id}/applications` | Organizer | None | 200 `{"applications":[…]}` with application fields plus `full_name`, oldest first |
+| FR-12 | `PATCH /api/applications/{application_id}/decision` | Organizer | `{"decision":"Approved"}` or `{"decision":"Rejected"}` | 200 application |
+| FR-13 | `GET /api/me/applications` | Volunteer | None | 200 `{"applications":[…]}` with `application_id`, `event_id`, `title`, `event_date`, `status`, `submitted_at`, newest first |
+| FR-14 | `POST /api/events/{event_id}/tasks` | Organizer | `{"volunteer_user_id":8,"task_name":"Setup","task_description":"Arrange chairs"}` | 201 task |
+| FR-15 | `GET /api/me/tasks` | Volunteer | None | 200 `{"tasks":[…]}` with task fields except `volunteer_user_id` |
+| FR-16 | `PUT /api/events/{event_id}/attendance/{volunteer_id}` | Organizer | `{"attendance_status":"Present"}` or `{"attendance_status":"Absent"}` | 200 attendance on create, update or repeat |
+| FR-17 | `PATCH /api/events/{event_id}/attendance/{volunteer_id}/hours` | Organizer | `{"hours":"2.75"}` or `{"hours":2.75}` | 200 attendance plus `total_hours` |
+| FR-18 | `GET /api/me/attendance` | Volunteer | None | 200 `{"attendance_records":[…],"total_hours":"2.75"}` with attendance fields except `volunteer_user_id` |
+
+In the table, `…` denotes list items. The examples below show the full application, task and attendance objects in order. Each write returns a single object.
+
+```json
+[
+  {"application_id":31,"volunteer_user_id":8,"event_id":7,"status":"Approved","submitted_at":"2032-05-01T14:30:00"},
+  {"task_assignment_id":11,"event_id":7,"volunteer_user_id":8,"task_name":"Setup","task_description":"Arrange chairs"},
+  {"attendance_id":12,"event_id":7,"volunteer_user_id":8,"attendance_status":"Present","hours":"2.75"}
+]
+```
+
+Application lists break submission-time ties by application ID in the same direction. Tasks and attendance sort by event ID then record ID ascending. Empty collections return 200 with `[]`. Empty history returns `{"attendance_records":[],"total_hours":"0.00"}`. Dates and timestamps use ISO format. Hours and totals are two-decimal strings.
+
+Errors use `{"error":"message"}`. Expect 400 for invalid input, 401 for missing or invalid sessions, 403 for role or ownership failures and 500 for sanitized persistence failures. Missing events or applications on organizer lookup and missing attendance on FR-17 return 404. FR-12 returns 409 for a non-Pending decision, exhausted approval capacity or a failed conditional update. FR-14, FR-16 and FR-17 return 409 without same-event approval.
+
+### Participation rules and transactions
+
+- **Capacity.** Pending and Approved each occupy one place for browsing, search, details, submission and capacity reductions. Rejection releases the place. A volunteer can apply once per event across all statuses. Only Pending applications can change. Approval requires fewer Approved volunteers than required capacity and converts the reservation in place. Rejection skips the capacity check. The conditional update must affect one owned Pending row.
+- **Eligibility.** Organizers can assign multiple tasks and record participation only for volunteers Approved for that event. Trimmed task fields must be nonblank. Names allow 150 characters and descriptions allow 65,535 UTF-8 bytes.
+- **Independent updates.** FR-16 inserts or updates one row per event and volunteer. New rows default to `0.00` hours. Status changes preserve hours. FR-17 requires that row and replaces only hours, preserving ID and status. JSON fractions parse directly as Decimal. Decimal strings and numbers must be finite, non-negative and fit `DECIMAL(5,2)` (0–999.99, at most two decimal places). Booleans and excess precision are rejected.
+- **Concurrency.** Writers lock the event first, then check current applications. FR-17 locks the shared volunteer row before individual attendance and the locking SUM, serializing cross-event hours writes for that person. Writes commit on success and roll back on failure.
+- **Totals.** `calculate_total_hours` is internal. FR-17 sums the volunteer’s current hours in MySQL. FR-18 sums the exact records from one volunteer-scoped read with Decimal, avoiding a second query that could observe a newer commit. This differs from the [LL sequence](../uml/sequence%20diagrams/SD%20Increment%203%20%28Attendance%20and%20Volunteer%20Hours%29%20LL.puml). Totals are computed on demand and can exceed 999.99.
+
+### Outstanding design and integration work
+
+The team must clarify application email delivery and failure handling ([UC05](use_case_descriptions.md)), hours policy for Absent records and participation after cancellation. Currently all valid stored hours count, including Absent records. Cancellation still blocks new applications. No additional participation restriction applies. The [class diagram](../uml/class%20diagrams/CD%20Increment%203.puml) includes task status and attendance recording time, which the [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%203.puml) and schema omit. Neither field appears in the API.
+
+Database owners should update [reference SQL](../src/database/operations.sql) for cumulative capacity, all-status duplicates and separate FR-16/FR-17 writes. The browser client still covers Increments 1–2. See [backend verification and demo](testing.md#increment-3-backend-verification).
+
 ## Later-increment boundary
 
-- **Increment 3 (`v0.3.0-design` / `v0.3.0`):** Applications, Tasks & Attendance (UC05, UC06; FR-11–FR-18).
 - **Increment 4 (`v0.4.0-design` / `v0.4.0`):** Statistics & Analytics (UC07; FR-19, FR-21).
 
 ## Diagram sources and rendering

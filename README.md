@@ -21,9 +21,9 @@ Name: Layan Abu Salah            StudentId: 20241108
 * **System Architecture Diagrams:** C3 Increment 1, C3 Increment 2, and C3 Increment 3 cover the client-server structure across Increments 1–3.
 * **Use Case Diagrams:** UCD Increment 1, UCD Increment 2, and UCD Increment 3 map Administrator, Event Organizer, and Volunteer interactions across Increments 1–3.
 * **Class Diagrams:** CD Increment 1, [CD Increment 2](uml/class%20diagrams/CD%20Increment%202.puml), and CD Increment 3 document the evolving account, role, event, and volunteer model.
-* **Sequence Diagrams:** [`uml/sequence diagrams/`](uml/sequence%20diagrams/) contains Increment 1 and 2 workflows; Increment 3 modeling is part of `v0.3.0-design`.
-* **Activity Diagrams:** [`uml/activity diagrams/`](uml/activity%20diagrams/) documents authentication and event workflows across Increments 1–2, with Increment 3 modeling in progress.
-* **Entity-Relationship (ER) Diagrams:** [`uml/entity relationship diagrams/`](uml/entity%20relationship%20diagrams/) models the database across Increments 1–2, with Increment 3 design in progress.
+* **Sequence Diagrams:** [`uml/sequence diagrams/`](uml/sequence%20diagrams/) contains high- and low-level workflows through Increment 3.
+* **Activity Diagrams:** [`uml/activity diagrams/`](uml/activity%20diagrams/) covers authentication, events, applications, tasks and attendance.
+* **Entity-Relationship (ER) Diagrams:** [`uml/entity relationship diagrams/`](uml/entity%20relationship%20diagrams/) includes the cumulative [Increment 3 ERD](uml/entity%20relationship%20diagrams/ERD%20Increment%203.puml).
 
 ---
 
@@ -32,7 +32,7 @@ Name: Layan Abu Salah            StudentId: 20241108
 * `/uml` - Editable PlantUML (`.puml`) sources and rendered PNGs in the relevant diagram folders; use case diagrams are under `/uml/use case diagrams/`, with renders in its `rendered/` subfolder. The overall and Increment 2 use case diagrams document the planned design through `v0.2.0-design`; the Increment 3 diagrams document the planned design through `v0.3.0-design`. These are design artifacts and do not claim those features are implemented.
 * `/prompts` - Mandatory task prompt records for AI-assisted increments.
 * `/src/frontend` - Increment 1 authentication and administrator interface (`index.html`) and Increment 2 event management and exploration (`events.html`, `events.css`, `events.js`).
-* `/src/backend` - Python WSGI API, authentication, event management, public exploration, volunteer submissions and automated tests.
+* `/src/backend` - Python WSGI API, authentication, event management, public exploration, applications, tasks, attendance, hours and automated tests.
 * `/src/database` - MySQL schema, role seeds, parameterized SQL examples and transactional smoke checks.
 
 ### Previewing the frontend
@@ -47,7 +47,7 @@ Open <http://localhost:5500/> for the static preview. Use the WSGI server below 
 
 ### Running the backend locally
 
-Use Python 3.12, a running local MySQL 8 server and PowerShell at the repository root. Follow the [database setup](src/database/README.md#setup) first to create the tables and seed roles. Install the pinned connector and start the server in a dedicated shell.
+Use Python 3.12, a running local MySQL 8 server and PowerShell at the repository root. Follow the [database setup](src/database/README.md#setup) first to create the tables and seed roles. For an existing Increment 2 installation, follow the [upgrade sequence](docs/testing.md#database-initialization-and-migration) before running the API. Install the pinned connector and start the server in a dedicated shell.
 
 ```powershell
 python -B -m pip install -r requirements.txt
@@ -68,13 +68,17 @@ try {
 
 [database.py](src/backend/database.py) reads these five settings from the environment, falling back to `src/database/.env` for missing keys. Keep local overrides out of version control. The password is available to the process while it runs. Use a local account with only the application privileges it needs.
 
-Open <http://127.0.0.1:8000/> for the Increment 1 interface, <http://127.0.0.1:8000/events.html> for the Increment 2 event interface, or <http://127.0.0.1:8000/api/events> for the public event list. Stop with Ctrl+C. The launcher's “Increment 1” banner also applies to the current server. See the [event API](docs/architecture.md#increment-2-api) and [test instructions](docs/testing.md#increment-2-verification).
+Open <http://127.0.0.1:8000/> for the Increment 1 interface, <http://127.0.0.1:8000/events.html> for the Increment 2 event interface, or <http://127.0.0.1:8000/api/events> for the public event list. Stop with Ctrl+C. The launcher's “Increment 1” banner also applies to the current server. See the [event API](docs/architecture.md#increment-2-api) and [test instructions](docs/testing.md#running-the-tests).
 
 ---
 
 ## 10.5 Incremental Development
 
-Increment 2 implements FR-05–FR-10 in the backend and database. Organizers create, edit and cancel events. Anyone can browse, search and view details. Authenticated Volunteers can apply once per event. Each Pending application reserves one place. Increment 2 (v0.2.0) is implemented and verified end-to-end across MySQL, the backend API, and the browser UI (events.html, events.css, events.js), while Increment 3 (v0.3.0-design) UML modeling is in progress. See the [development plan](docs/incremental_development_plan.md) and [requirements matrix](docs/traceability_matrix.md).
+Increment 2 implements FR-05–FR-10 in the backend and database. Organizers create, edit and cancel events. Anyone can browse, search and view details. Authenticated Volunteers can apply once per event. Each Pending application reserves one place. Increment 2 (v0.2.0) is implemented and verified end-to-end across MySQL, the backend API, and the browser UI (events.html, events.css, events.js). See the [development plan](docs/incremental_development_plan.md) and [requirements matrix](docs/traceability_matrix.md).
+
+**Increment 3 backend.** UC05 Application Management (FR-11–FR-13) covers organizer decisions and personal status. UC06 Participation Management (FR-14–FR-18) covers tasks, attendance and hours. Pending and Approved applications each occupy one place. Rejection frees the place, but the same volunteer cannot apply again. See the [eight API contracts](docs/architecture.md#increment-3-api), [verification results](docs/testing.md#increment-3-backend-verification) and [UC05/UC06 backend demo](docs/testing.md#backend-demo-for-uc05-and-uc06).
+
+The Increment 3 frontend and browser demo remain outstanding. Backend verification alone does not establish release or production readiness.
 
 ---
 

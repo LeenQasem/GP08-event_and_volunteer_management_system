@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from http import HTTPStatus
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -32,6 +33,8 @@ except ImportError:  # pragma: no cover
 def _json_default(value):
     if isinstance(value, (datetime, date)):
         return value.isoformat()
+    if isinstance(value, Decimal):
+        return str(value)
     raise TypeError(f"unsupported JSON value: {type(value).__name__}")
 
 
@@ -51,7 +54,8 @@ def _event_params(environ, allowed):
 
 
 def create_app(auth_controller, admin_controller, frontend_path=None, event_controller=None,
-               exploration_controller=None):
+               exploration_controller=None, application_controller=None, task_controller=None,
+               attendance_controller=None):
     """Return a WSGI callable suitable for tests and ``wsgiref`` serving."""
     page = Path(frontend_path) if frontend_path else Path(__file__).resolve().parents[1] / "frontend" / "index.html"
 
@@ -70,7 +74,8 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                 filename, content_type = static_assets[path]
                 body = (page.parent / filename).read_bytes()
                 return _respond(start_response, HTTPStatus.OK, body, content_type)
-            payload = _read_json(environ) if method in {"POST", "PATCH", "PUT"} else {}
+            hours_route = method == "PATCH" and path.endswith("/hours")
+            payload = _read_json(environ, hours_route) if method in {"POST", "PATCH", "PUT"} else {}
             token = _bearer(environ)
             if method == "POST" and path == "/api/auth/register":
                 result = auth_controller.register(payload.get("name"), payload.get("email"), payload.get("password"))
@@ -91,6 +96,60 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
             if method == "POST" and path == "/api/admin/users/role":
                 result = admin_controller.assign_role(token, payload.get("user_id"), payload.get("role"))
                 return _respond(start_response, HTTPStatus.OK, result)
+            if method == "PATCH" and application_controller is not None:
+                decision = re.fullmatch(r"/api/applications/([^/]*)/decision", path)
+                if decision:
+                    _event_params(environ, set())
+                    if not re.fullmatch(r"[0-9]{1,20}", decision[1]):
+                        raise ValueError("invalid application_id")
+                    result = application_controller.decide_application(token, int(decision[1]), payload)
+                    return _respond(start_response, HTTPStatus.OK, result)
+            if (method == "PUT" or hours_route) and attendance_controller is not None:
+                suffix = "/hours" if hours_route else ""
+                attendance = re.fullmatch(r"/api/events/([^/]*)/attendance/([^/]*)" + suffix, path)
+                if attendance:
+                    _event_params(environ, set())
+                    if not all(re.fullmatch(r"[0-9]{1,20}", part) for part in attendance.groups()):
+                        raise ValueError("invalid event or volunteer ID")
+                    action = (attendance_controller.record_volunteer_hours if hours_route
+                              else attendance_controller.record_attendance)
+                    result = action(token, int(attendance[1]), int(attendance[2]), payload)
+                    return _respond(start_response, HTTPStatus.OK, result)
+            if method == "GET" and path == "/api/me/attendance" and attendance_controller is not None:
+                _event_params(environ, set())
+                if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+                    raise ValueError("attendance history requests take no body")
+                result = attendance_controller.view_attendance_and_hours(token)
+                return _respond(start_response, HTTPStatus.OK, result)
+            if method == "GET" and path == "/api/me/tasks" and task_controller is not None:
+                _event_params(environ, set())
+                if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+                    raise ValueError("assigned task requests take no body")
+                return _respond(start_response, HTTPStatus.OK, task_controller.view_assigned_tasks(token))
+            if method == "GET" and application_controller is not None:
+                if path == "/api/me/applications":
+                    _event_params(environ, set())
+                    if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+                        raise ValueError("application status requests take no body")
+                    result = application_controller.view_application_statuses(token)
+                    return _respond(start_response, HTTPStatus.OK, result)
+                listing = re.fullmatch(r"/api/events/([^/]*)/applications", path)
+                if listing:
+                    _event_params(environ, set())
+                    if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+                        raise ValueError("application listing requests take no body")
+                    if not re.fullmatch(r"[0-9]{1,20}", listing[1]):
+                        raise ValueError("invalid event_id")
+                    result = application_controller.view_event_applications(token, int(listing[1]))
+                    return _respond(start_response, HTTPStatus.OK, result)
+            if method == "POST" and task_controller is not None:
+                assignment = re.fullmatch(r"/api/events/([^/]*)/tasks", path)
+                if assignment:
+                    _event_params(environ, set())
+                    if not re.fullmatch(r"[0-9]{1,20}", assignment[1]):
+                        raise ValueError("invalid event_id")
+                    result = task_controller.assign_task(token, int(assignment[1]), payload)
+                    return _respond(start_response, HTTPStatus.CREATED, result)
             if method == "POST" and exploration_controller is not None:
                 submission = re.fullmatch(r"/api/events/([^/]*)/applications", path)
                 if submission:
@@ -144,22 +203,30 @@ def create_app_from_connection(connection, frontend_path=None):
     """Wire the existing services/controllers around an injected DB connection."""
     try:
         from .application_service import ApplicationService
-        from .controllers import AdminUserController, AuthController, EventController, EventExplorationController
+        from .attendance_service import AttendanceService
+        from .controllers import (AdminUserController, ApplicationController, AttendanceController, AuthController,
+                                  EventController, EventExplorationController, TaskController)
         from .login_service import LoginService
+        from .task_service import TaskService
         from .registration_service import RegistrationService
         from .user_management_service import UserManagementService
     except ImportError:  # pragma: no cover
         from application_service import ApplicationService
-        from controllers import AdminUserController, AuthController, EventController, EventExplorationController
+        from attendance_service import AttendanceService
+        from controllers import (AdminUserController, ApplicationController, AttendanceController, AuthController,
+                                  EventController, EventExplorationController, TaskController)
         from login_service import LoginService
+        from task_service import TaskService
         from registration_service import RegistrationService
         from user_management_service import UserManagementService
     registration, login = RegistrationService(connection), LoginService(connection)
     auth = AuthController(registration, login, connection)
     admin = AdminUserController(login, UserManagementService(connection))
-    exploration = EventExplorationController(EventExplorationService(connection), login, ApplicationService(connection))
+    applications = ApplicationService(connection)
+    exploration = EventExplorationController(EventExplorationService(connection), login, applications)
     return create_app(auth, admin, frontend_path, EventController(login, EventService(connection)),
-                      exploration)
+                      exploration, ApplicationController(login, applications), TaskController(login, TaskService(connection)),
+                      AttendanceController(login, AttendanceService(connection)))
 
 
 def serve(connection, host="127.0.0.1", port=8000):
@@ -171,7 +238,7 @@ def serve(connection, host="127.0.0.1", port=8000):
         server.serve_forever()
 
 
-def _read_json(environ):
+def _read_json(environ, decimal_numbers=False):
     try:
         length = int(environ.get("CONTENT_LENGTH") or 0)
     except ValueError as error:
@@ -180,8 +247,8 @@ def _read_json(environ):
         raise ValueError("request body is too large")
     raw = environ["wsgi.input"].read(length) if length else b"{}"
     try:
-        value = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        value = json.loads(raw.decode("utf-8"), parse_float=Decimal if decimal_numbers else float)
+    except (UnicodeDecodeError, json.JSONDecodeError, InvalidOperation) as error:
         raise ValueError("request body must be valid JSON") from error
     if not isinstance(value, dict):
         raise ValueError("JSON body must be an object")

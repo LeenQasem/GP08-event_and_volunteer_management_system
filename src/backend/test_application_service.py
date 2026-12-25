@@ -1,12 +1,13 @@
-"""Offline FR-10 tests. No MySQL connection is opened."""
+"""Offline FR-10 through FR-13 tests. No MySQL connection is opened."""
 
 import io
 import json
+import sqlite3
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from threading import Barrier, Lock
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from app import create_app_from_connection
 from application_service import ApplicationService
@@ -34,6 +35,197 @@ def connection(rows):
     return db
 
 
+class ApplicationDecisionTests(unittest.TestCase):
+    owner = user(9, "Event Organizer")
+
+    def test_approval_lock_order_and_conditional_update(self):
+        db = connection([(7,), (9, 1), SAVED, (0,)])
+        result = ApplicationService(db).decide_application(self.owner, 31, "Approved")
+        self.assertEqual(result, dict(RESULT, status="Approved"))
+        lookup, event, application, count, update = db.cursor.return_value.execute.call_args_list
+        self.assertNotIn("FOR UPDATE", lookup.args[0])
+        self.assertIn("FROM events WHERE event_id = ? FOR UPDATE", event.args[0])
+        self.assertIn("AND event_id = ? FOR UPDATE", application.args[0])
+        self.assertIn("status = 'Approved' FOR UPDATE", count.args[0])
+        self.assertIn("a.status = 'Pending'", update.args[0])
+        self.assertIn("e.organizer_user_id = ?", update.args[0])
+        self.assertEqual(update.args[1], ("Approved", 31, 7, 9))
+        db.commit.assert_called_once()
+        db.rollback.assert_not_called()
+
+    def test_rejection_skips_count(self):
+        db = connection([{"event_id": 7}, {"organizer_user_id": 9, "required_capacity": 1}, RESULT])
+        result = ApplicationService(db).decide_application(self.owner, 31, "Rejected")
+        self.assertEqual(result, dict(RESULT, status="Rejected"))
+        self.assertEqual(db.cursor.return_value.execute.call_count, 4)
+        db.commit.assert_called_once()
+
+    def test_failed_decisions_never_update(self):
+        for rows, error in [
+            ([None], EventNotFound), ([(7,), None], EventNotFound),
+            ([(7,), (10, 1)], AuthorizationError), ([(7,), (9, 1), None], EventNotFound),
+            ([(7,), (9, 1), SAVED, (1,)], EventConflict),
+            ([(7,), (9, 1), dict(RESULT, status="Approved")], EventConflict),
+            ([(7,), (9, 1), dict(RESULT, status="Rejected")], EventConflict),
+        ]:
+            with self.subTest(rows=rows):
+                db = connection(rows)
+                with self.assertRaises(error):
+                    ApplicationService(db).decide_application(self.owner, 31, "Approved")
+                self.assertFalse(any(c.args[0].startswith("UPDATE") for c in db.cursor.return_value.execute.call_args_list))
+                db.rollback.assert_called_once()
+                db.commit.assert_not_called()
+
+    def test_unexpected_row_count_rolls_back(self):
+        for affected in (0, 2):
+            db = connection([(7,), (9, 1), SAVED])
+            db.cursor.return_value.rowcount = affected
+            with self.assertRaises(EventConflict):
+                ApplicationService(db).decide_application(self.owner, 31, "Rejected")
+            db.rollback.assert_called_once()
+            db.commit.assert_not_called()
+
+    def test_commit_failure_is_sanitized(self):
+        db = connection([(7,), (9, 1), SAVED])
+        db.commit.side_effect = RuntimeError("private")
+        with self.assertRaises(EventDatabaseError) as caught:
+            ApplicationService(db).decide_application(self.owner, 31, "Rejected")
+        self.assertNotIn("private", str(caught.exception))
+        db.rollback.assert_called_once()
+        db.cursor.return_value.close.assert_called_once()
+
+    def test_service_requires_organizer(self):
+        db = connection([])
+        for actor in (None, user(), user(None, "Event Organizer")):
+            with self.assertRaises(AuthorizationError):
+                ApplicationService(db).decide_application(actor, 31, "Approved")
+        db.cursor.assert_not_called()
+
+    def request(self, payload, role="Event Organizer", identifier="31", token="token",
+                rows=((7,), (9, 1), SAVED, (0,))):
+        db = connection(rows)
+        login = Mock()
+        login.fetchone.return_value = (9, "Test", "test@example.invalid", "fixture", 3, None, None, role)
+        db.cursor.side_effect = [login, db.cursor.return_value]
+        raw = json.dumps(payload).encode()
+        env = {"REQUEST_METHOD": "PATCH", "PATH_INFO": f"/api/applications/{identifier}/decision",
+               "CONTENT_LENGTH": str(len(raw)), "wsgi.input": io.BytesIO(raw)}
+        if token:
+            env["HTTP_AUTHORIZATION"] = "Bearer " + token
+        start = Mock()
+        body = b"".join(create_app_from_connection(db)(env, start))
+        return int(start.call_args.args[0][:3]), json.loads(body)
+
+    def test_route_success_and_errors(self):
+        approve = {"decision": "Approved"}
+        self.assertEqual(self.request(approve), (200, dict(RESULT, status="Approved", submitted_at=STAMP.isoformat())))
+        self.assertEqual(self.request(approve, token=None)[0], 401)
+        self.assertEqual(self.request(approve, role="Volunteer")[0], 403)
+        self.assertEqual(self.request(approve, rows=[(7,), (10, 1)])[0], 403)
+        self.assertEqual(self.request(approve, rows=[None])[0], 404)
+        self.assertEqual(self.request(approve, rows=[(7,), (9, 1), SAVED, (1,)])[0], 409)
+
+    def test_route_invalid_inputs(self):
+        for payload in ({}, {"decision": "Pending"}, {"decision": "approve"}, {"decision": None},
+                        {"decision": "Rejected", "organizer_user_id": 9}):
+            self.assertEqual(self.request(payload)[0], 400)
+        for identifier in ("", "-1", "0", "xyz", str(2**64), "31?x=1"):
+            self.assertEqual(self.request({"decision": "Approved"}, identifier=identifier)[0], 400)
+
+
+class ApplicationStatusTests(unittest.TestCase):
+    def test_statuses_are_isolated_and_newest_first(self):
+        db = sqlite3.connect(":memory:", detect_types=sqlite3.PARSE_DECLTYPES)
+        self.addCleanup(db.close)
+        db.executescript("""
+            CREATE TABLE events (event_id INTEGER, title TEXT, event_date TEXT);
+            CREATE TABLE event_applications (application_id INTEGER, volunteer_user_id INTEGER,
+                event_id INTEGER, status TEXT, submitted_at TIMESTAMP);
+            INSERT INTO events VALUES (7, 'Cleanup', '2027-01-01'), (8, 'Fair', '2027-02-01'),
+                (9, 'Market', '2027-03-01');
+            INSERT INTO event_applications VALUES
+                (31, 8, 7, 'Pending', '2026-12-18 14:30:00'),
+                (32, 8, 8, 'Approved', '2026-12-18 14:30:00'),
+                (33, 8, 9, 'Rejected', '2026-12-17 12:00:00'),
+                (34, 9, 7, 'Approved', '2026-12-19 10:00:00');
+        """)
+        service = ApplicationService(db)
+        with patch.dict(sqlite3.converters, TIMESTAMP=lambda raw: datetime.fromisoformat(raw.decode())):
+            mine = service.view_application_statuses(user(8))
+            other = service.view_application_statuses(user(9))
+        self.assertEqual([(r["application_id"], r["title"], r["status"]) for r in mine],
+                         [(32, "Fair", "Approved"), (31, "Cleanup", "Pending"), (33, "Market", "Rejected")])
+        self.assertEqual([r["application_id"] for r in other], [34])
+
+    def test_requires_persisted_volunteer_before_query(self):
+        db = Mock()
+        for actor in (None, user(None), user(role="Administrator"), user(role="Event Organizer")):
+            with self.assertRaises(AuthorizationError):
+                ApplicationService(db).view_application_statuses(actor)
+        db.cursor.assert_not_called()
+
+    def test_status_query_failure_closes_cursor_and_rolls_back(self):
+        db = Mock()
+        db.cursor.return_value.fetchall.side_effect = RuntimeError("private SQL")
+        with self.assertRaises(EventDatabaseError):
+            ApplicationService(db).view_application_statuses(user())
+        db.rollback.assert_called_once()
+        db.cursor.return_value.close.assert_called_once()
+
+
+class ApplicationListingTests(unittest.TestCase):
+    def test_owned_event_filters_and_orders_all_statuses(self):
+        db = sqlite3.connect(":memory:", detect_types=sqlite3.PARSE_DECLTYPES)
+        self.addCleanup(db.close)
+        db.executescript("""
+            CREATE TABLE events (event_id INTEGER, organizer_user_id INTEGER);
+            CREATE TABLE users (user_id INTEGER, full_name TEXT);
+            CREATE TABLE event_applications (application_id INTEGER, volunteer_user_id INTEGER,
+                event_id INTEGER, status TEXT, submitted_at TIMESTAMP);
+            INSERT INTO events VALUES (7, 4), (9, 4), (10, 5);
+            INSERT INTO users VALUES (8, 'Sam'), (9, 'Ali'), (10, 'Jo');
+            INSERT INTO event_applications VALUES
+                (32, 9, 7, 'Approved', '2026-12-18 14:30:00'),
+                (31, 8, 7, 'Pending', '2026-12-18 14:30:00'),
+                (33, 10, 7, 'Rejected', '2026-12-17 14:30:00'),
+                (34, 8, 9, 'Pending', '2026-12-18 14:30:00'),
+                (35, 8, 10, 'Pending', '2026-12-18 14:30:00');
+        """)
+        # Match the MySQL driver's datetime values without SQLite's deprecated converter.
+        with patch.dict(sqlite3.converters, TIMESTAMP=lambda raw: datetime.fromisoformat(raw.decode())):
+            results = ApplicationService(db).view_event_applications(user(4, "Event Organizer"), 7)
+        self.assertEqual([(r["application_id"], r["status"], r["full_name"]) for r in results],
+                         [(33, "Rejected", "Jo"), (31, "Pending", "Sam"), (32, "Approved", "Ali")])
+        self.assertEqual(results[1], dict(RESULT, full_name="Sam"))
+
+    def test_invalid_actor_or_id_does_not_query_database(self):
+        db = Mock()
+        service = ApplicationService(db)
+        for actor in (None, user(), user(None, "Event Organizer"), user(role="Administrator")):
+            with self.assertRaises(AuthorizationError):
+                service.view_event_applications(actor, 7)
+        for value in (None, 0, -1, True, "7", 7.5, 2**64):
+            with self.assertRaises(InvalidEventData):
+                service.view_event_applications(user(4, "Event Organizer"), value)
+        db.cursor.assert_not_called()
+
+    def test_missing_and_foreign_events_stop_before_listing(self):
+        for event, error in [(None, EventNotFound), ((5,), AuthorizationError)]:
+            db = connection([event])
+            with self.assertRaises(error):
+                ApplicationService(db).view_event_applications(user(4, "Event Organizer"), 7)
+            db.cursor.return_value.execute.assert_called_once()
+            db.cursor.return_value.close.assert_called_once()
+
+    def test_listing_failure_rolls_back_and_closes_cursor(self):
+        db = connection([(4,)])
+        db.cursor.return_value.fetchall.side_effect = RuntimeError("private")
+        with self.assertRaisesRegex(EventDatabaseError, "applications could not be retrieved"):
+            ApplicationService(db).view_event_applications(user(4, "Event Organizer"), 7)
+        db.rollback.assert_called_once()
+        db.cursor.return_value.close.assert_called_once()
+
+
 class ApplicationServiceTests(unittest.TestCase):
     def setUp(self):
         self.db = connection([("Open", 3), (2, 0), SAVED])
@@ -45,7 +237,7 @@ class ApplicationServiceTests(unittest.TestCase):
         lock, count, insert, read = self.cursor.execute.call_args_list
         self.assertIn("FROM events WHERE event_id = ? FOR UPDATE", lock.args[0])
         self.assertEqual(lock.args[1], (7,))
-        self.assertIn("status = 'Pending' FOR UPDATE", count.args[0])
+        self.assertIn("status IN ('Pending', 'Approved')", count.args[0])
         self.assertEqual(count.args[1], (8, 7))
         self.assertIn("INSERT INTO event_applications", insert.args[0])
         self.assertNotIn("submitted_at", insert.args[0])
@@ -152,7 +344,7 @@ class ApplicationServiceTests(unittest.TestCase):
                     self.assertIn("FOR UPDATE", sql)
                     self.assertTrue(lock.acquire(timeout=5))
                     cursor.fetchone.return_value = ("Open", 1)
-                elif "COUNT(*)" in sql:
+                elif "AS consumed_capacity" in sql:
                     cursor.fetchone.return_value = (len(committed), 0)
                 elif "INSERT INTO" in sql:
                     self.assertEqual(params, (volunteer, 7))
@@ -253,5 +445,5 @@ class ApplicationRouteTests(unittest.TestCase):
         self.assertEqual(self.request(failure=ValueError("private SQL")),
                          (500, {"error": "application could not be submitted"}))
 
-    def test_no_application_listing(self):
-        self.assertEqual(self.request(method="GET")[0], 404)
+    def test_volunteers_cannot_list_applications(self):
+        self.assertEqual(self.request(method="GET")[0], 403)

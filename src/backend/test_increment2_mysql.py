@@ -14,15 +14,18 @@ from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 from threading import Barrier
+from unittest.mock import patch
 from uuid import uuid4
 
 import mysql.connector
 
 if __package__:
+    from . import attendance_service
     from .app import create_app_from_connection
     from .bootstrap_admin import create_initial_admin
     from .database import Connection
 else:
+    import attendance_service
     from app import create_app_from_connection
     from bootstrap_admin import create_initial_admin
     from database import Connection
@@ -148,8 +151,11 @@ class Increment2MySQL(unittest.TestCase):
     def test_schema(self):
         tables = self.rows("SELECT table_name, engine FROM information_schema.tables "
                            "WHERE table_schema=DATABASE()")
-        self.assertEqual(dict(tables), {name: "InnoDB" for name in
-                         ("roles", "users", "user_sessions", "events", "event_applications")})
+        engines = dict(tables)
+        for name in ("roles", "users", "user_sessions", "events", "event_applications"):
+            with self.subTest(table=name):
+                self.assertIn(name, engines)
+                self.assertEqual(engines[name], "InnoDB")
         self.assertEqual(self.rows("SELECT column_name FROM information_schema.statistics "
                                    "WHERE table_schema=DATABASE() AND table_name='event_applications' "
                                    "AND index_name='uq_applications_volunteer_event' AND non_unique=0 "
@@ -281,6 +287,370 @@ class Increment2MySQL(unittest.TestCase):
             (session1, code1), (session2, code2) = [f.result(timeout=30) for f in futures]
         self.assertNotEqual(session1, session2)
         return code1, code2
+
+    def submit_for_decision(self):
+        _, token = self.account()
+        application = self.api("POST", self.apply, 201, token)
+        return token, f"applications/{application['application_id']}/decision"
+
+    def test_decisions_preserve_capacity_and_uniqueness(self):
+        self.event(2)
+        first, approve = self.submit_for_decision()
+        second, reject = self.submit_for_decision()
+        _, other = self.account(organizer=True)
+        _, third = self.account()
+        self.api("PATCH", approve, 403, other, {"decision": "Approved"})
+        result = self.api("PATCH", approve, 200, self.organizer, {"decision": "Approved"})
+        self.assertEqual(result["status"], "Approved")
+        self.api("PATCH", approve, 409, self.organizer, {"decision": "Rejected"})
+        self.visible(False)
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 0)
+        self.api("POST", self.apply, 409, third)
+        self.api("PATCH", self.path, 409, self.organizer, {"required_capacity": 1})
+        self.api("PATCH", reject, 200, self.organizer, {"decision": "Rejected"})
+        self.visible(True)
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 1)
+        for token, status in ((first, "Approved"), (second, "Rejected")):
+            history = self.api("GET", "me/applications", 200, token)["applications"]
+            self.assertEqual([a["status"] for a in history], [status])
+            self.api("POST", self.apply, 409, token)
+        self.api("POST", self.apply, 201, third)
+        self.visible(False)
+
+    def test_race_approvals_at_limit(self):
+        self.event(2)
+        _, left = self.submit_for_decision()
+        _, right = self.submit_for_decision()
+        # Seed an oversubscribed event to exercise the independent approval limit.
+        with self.connection() as db, closing(db.cursor()) as cur:
+            cur.execute("UPDATE events SET required_capacity=1 WHERE event_id=?", (self.eid,))
+            db.commit()
+        def approve(path):
+            return ("PATCH", path, self.organizer, {"decision": "Approved"})
+
+        codes = self.race(approve(left), approve(right))
+        self.assertCountEqual(codes, [200, 409])
+        remaining = right if codes[0] == 200 else left
+        self.assertEqual(self.state(), ("Open", 1, 1))
+        self.api("PATCH", remaining, 200, self.organizer, {"decision": "Rejected"})
+        self.assertEqual(self.rows("SELECT status FROM event_applications WHERE event_id=? ORDER BY status",
+                                   (self.eid,)), [("Approved",), ("Rejected",)])
+        self.visible(False)
+
+    def test_race_decisions_on_same_application(self):
+        self.event(1)
+        _, path = self.submit_for_decision()
+        codes = self.race(("PATCH", path, self.organizer, {"decision": "Approved"}),
+                          ("PATCH", path, self.organizer, {"decision": "Rejected"}))
+        self.assertCountEqual(codes, [200, 409])
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], int(codes[1] == 200))
+
+    def test_tasks_require_same_event_approval_and_allow_multiple(self):
+        self.event(1)
+        uid, token = self.account()
+        task = dict(volunteer_user_id=uid, task_name=" Welcome ", task_description="Greet guests")
+        path = self.path + "/tasks"
+        self.api("POST", path, 409, self.organizer, task)
+        app = self.api("POST", self.apply, 201, token)
+        self.api("POST", path, 409, self.organizer, task)
+        self.api("PATCH", f"applications/{app['application_id']}/decision", 200,
+                 self.organizer, {"decision": "Approved"})
+        _, other = self.account(organizer=True)
+        self.api("POST", path, 403, other, task)
+        self.api("POST", path, 403, token, task)
+        second = self.api("POST", "events", 201, self.organizer, dict(self.fields, title="Another event"))
+        other_path = f"events/{second['event_id']}"
+        self.api("POST", other_path + "/tasks", 409, self.organizer, task)
+        rejected = self.api("POST", other_path + "/applications", 201, token)
+        self.api("PATCH", f"applications/{rejected['application_id']}/decision", 200,
+                 self.organizer, {"decision": "Rejected"})
+        self.api("POST", other_path + "/tasks", 409, self.organizer, task)
+        ids = []
+        for _ in range(2):
+            saved = self.api("POST", path, 201, self.organizer, task)
+            ids.append(saved["task_assignment_id"])
+            self.assertEqual(saved, dict(task, task_name="Welcome", task_assignment_id=ids[-1], event_id=self.eid))
+        self.assertNotEqual(*ids)
+        self.assertEqual(self.rows("SELECT task_assignment_id, event_id, task_name, task_description "
+                                   "FROM task_assignments WHERE volunteer_user_id=? ORDER BY task_assignment_id",
+                                   (uid,)), [(key, self.eid, "Welcome", "Greet guests") for key in sorted(ids)])
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 0)
+
+    def test_my_tasks_are_private_and_ordered_across_events(self):
+        self.event(2)
+        first = self.eid
+        second = self.api("POST", "events", 201, self.organizer, dict(self.fields, title="Second"))["event_id"]
+        uid, token = self.account()
+        other_id, other = self.account()
+        self.assertEqual(self.api("GET", "me/tasks", 200, token), {"tasks": []})
+
+        def assign(event_id, volunteer_id, session, names):
+            app = self.api("POST", f"events/{event_id}/applications", 201, session)
+            self.api("PATCH", f"applications/{app['application_id']}/decision", 200,
+                     self.organizer, {"decision": "Approved"})
+            tasks = []
+            for name in names:
+                saved = self.api("POST", f"events/{event_id}/tasks", 201, self.organizer,
+                                 dict(volunteer_user_id=volunteer_id, task_name=name, task_description="Details"))
+                tasks.append(dict(task_assignment_id=saved["task_assignment_id"], event_id=event_id,
+                                  task_name=name, task_description="Details"))
+            return tasks
+
+        later = assign(second, uid, token, ["Cleanup"])
+        private = assign(first, other_id, other, ["Check-in"])
+        earlier = assign(first, uid, token, ["Welcome", "Setup"])
+        self.assertEqual(self.api("GET", "me/tasks", 200, token), {"tasks": earlier + later})
+        self.assertEqual(self.api("GET", "me/tasks", 200, other), {"tasks": private})
+        self.api("GET", "me/tasks", 403, self.organizer)
+        self.api("GET", f"me/tasks?volunteer_user_id={other_id}", 400, token)
+        self.api("GET", "me/tasks", 400, token, {"volunteer_user_id": other_id})
+
+    def test_race_approval_and_task_assignment(self):
+        self.event(1)
+        uid, token = self.account()
+        app = self.api("POST", self.apply, 201, token)
+        decision = f"applications/{app['application_id']}/decision"
+        task = dict(volunteer_user_id=uid, task_name="Setup", task_description="Arrange chairs")
+        approval, assignment = self.race(("PATCH", decision, self.organizer, {"decision": "Approved"}),
+                                         ("POST", self.path + "/tasks", self.organizer, task))
+        self.assertEqual(approval, 200)
+        self.assertIn(assignment, (201, 409))
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM task_assignments WHERE event_id=?", (self.eid,)),
+                         [(int(assignment == 201),)])
+
+    def attendance_fixture(self):
+        self.event()
+        uid, token = self.account()
+        app = self.api("POST", self.apply, 201, token)
+        self.api("PATCH", f"applications/{app['application_id']}/decision", 200,
+                 self.organizer, {"decision": "Approved"})
+        return uid, token, f"{self.path}/attendance/{uid}"
+
+    def test_attendance_preserves_hours_and_rolls_back(self):
+        uid, token, path = self.attendance_fixture()
+        present = {"attendance_status": "Present"}
+        absent = {"attendance_status": "Absent"}
+        _, other = self.account(organizer=True)
+        self.api("PUT", path, 403, other, present)
+        self.api("PUT", path, 403, token, present)
+        second = self.api("POST", "events", 201, self.organizer, dict(self.fields, title="Second"))
+        base = f"events/{second['event_id']}"
+        other_path = f"{base}/attendance/{uid}"
+        self.api("PUT", other_path, 409, self.organizer, present)
+        app = self.api("POST", base + "/applications", 201, token)
+        self.api("PUT", other_path, 409, self.organizer, present)
+        self.api("PATCH", f"applications/{app['application_id']}/decision", 200,
+                 self.organizer, {"decision": "Rejected"})
+        self.api("PUT", other_path, 409, self.organizer, present)
+        self.assertEqual(self.rows("SELECT attendance_id FROM attendance WHERE volunteer_user_id=?", (uid,)), [])
+
+        saved = self.api("PUT", path, 200, self.organizer, present)
+        self.assertEqual(saved, dict(present, attendance_id=saved["attendance_id"], event_id=self.eid,
+                                     volunteer_user_id=uid, hours="0.00"))
+        self.assertEqual(self.api("PUT", path, 200, self.organizer, present), saved)
+        # Seed existing hours without introducing an hours API.
+        with self.connection() as db, closing(db.cursor()) as cur:
+            cur.execute("UPDATE attendance SET hours=3.25 WHERE attendance_id=?", (saved["attendance_id"],))
+            db.commit()
+        updated = self.api("PUT", path, 200, self.organizer, absent)
+        self.assertEqual(updated, dict(saved, attendance_status="Absent", hours="3.25"))
+        with self.connection() as db, patch.object(db, "commit", side_effect=RuntimeError("private")):
+            code, _ = request(db, "PUT", path, self.organizer, present)
+            self.assertEqual(code, 500)
+            with closing(db.cursor()) as cur:
+                cur.execute("SELECT attendance_status, hours FROM attendance WHERE volunteer_user_id=?", (uid,))
+                self.assertEqual(cur.fetchall(), [("Absent", 3.25)])
+
+    def test_race_attendance_on_same_volunteer(self):
+        uid, _, path = self.attendance_fixture()
+        codes = self.race(("PUT", path, self.organizer, {"attendance_status": "Present"}),
+                          ("PUT", path, self.organizer, {"attendance_status": "Absent"}))
+        self.assertEqual(codes, (200, 200))
+        rows = self.rows("SELECT attendance_status, hours FROM attendance "
+                         "WHERE event_id=? AND volunteer_user_id=?", (self.eid, uid))
+        self.assertIn(rows, [[("Present", 0)], [("Absent", 0)]])
+
+    def test_hours_replace_across_events_and_rollback(self):
+        uid, token, path = self.attendance_fixture()
+        hours_path = path + "/hours"
+        self.api("PATCH", hours_path, 404, self.organizer, {"hours": 1})
+        first = self.api("PUT", path, 200, self.organizer, {"attendance_status": "Absent"})
+        for value, expected in [(0, "0.00"), (1.25, "1.25"), ("999.99", "999.99"), (999.99, "999.99")]:
+            result = self.api("PATCH", hours_path, 200, self.organizer, {"hours": value})
+            self.assertEqual(result, dict(first, hours=expected, total_hours=expected))
+        self.api("PATCH", hours_path, 403, token, {"hours": 1})
+        _, other = self.account(organizer=True)
+        self.api("PATCH", hours_path, 403, other, {"hours": 1})
+        second = self.api("POST", "events", 201, self.organizer, dict(self.fields, title="Second"))
+        base = f"events/{second['event_id']}"
+        attendance = f"{base}/attendance/{uid}"
+        target = attendance + "/hours"
+        self.api("PATCH", target, 409, self.organizer, {"hours": 1})
+        app = self.api("POST", base + "/applications", 201, token)
+        self.api("PATCH", target, 409, self.organizer, {"hours": 1})
+        self.api("PATCH", f"applications/{app['application_id']}/decision", 200,
+                 self.organizer, {"decision": "Approved"})
+        saved = self.api("PUT", attendance, 200, self.organizer, {"attendance_status": "Present"})
+        result = self.api("PATCH", target, 200, self.organizer, {"hours": "2.50"})
+        self.assertEqual(result, dict(saved, hours="2.50", total_hours="1002.49"))
+        with self.connection() as db, patch.object(db, "commit", side_effect=RuntimeError("private")):
+            code, _ = request(db, "PATCH", target, self.organizer, {"hours": 4})
+            self.assertEqual(code, 500)
+            with closing(db.cursor()) as cur:
+                cur.execute("SELECT hours FROM attendance WHERE attendance_id=?", (saved["attendance_id"],))
+                self.assertEqual(str(cur.fetchone()[0]), "2.50")
+
+    def test_race_attendance_and_hours(self):
+        uid, _, path = self.attendance_fixture()
+        saved = self.api("PUT", path, 200, self.organizer, {"attendance_status": "Present"})
+        codes = self.race(("PUT", path, self.organizer, {"attendance_status": "Absent"}),
+                          ("PATCH", path + "/hours", self.organizer, {"hours": "3.75"}))
+        self.assertEqual(codes, (200, 200))
+        self.assertEqual(self.rows("SELECT attendance_id, attendance_status, hours FROM attendance "
+                                   "WHERE event_id=? AND volunteer_user_id=?", (self.eid, uid)),
+                         [(saved["attendance_id"], "Absent", 3.75)])
+
+    def test_race_hours_same_volunteer_different_organizers(self):
+        uid, token, first = self.attendance_fixture()
+        self.api("PUT", first, 200, self.organizer, {"attendance_status": "Present"})
+        _, other = self.account(organizer=True)
+        event = self.api("POST", "events", 201, other, dict(self.fields, title="Second"))
+        base = f"events/{event['event_id']}"
+        app = self.api("POST", base + "/applications", 201, token)
+        self.api("PATCH", f"applications/{app['application_id']}/decision", 200, other, {"decision": "Approved"})
+        second = f"{base}/attendance/{uid}"
+        self.api("PUT", second, 200, other, {"attendance_status": "Present"})
+
+        start = Barrier(2, timeout=8)
+        original = attendance_service._lock_approved
+
+        def synchronized(*args):
+            # Both organizers hold their distinct event and approval locks before
+            # competing for the same volunteer. All locks are real InnoDB locks.
+            original(*args)
+            start.wait()
+
+        def update(path, organizer, hours):
+            with self.connection() as db, patch.object(db, "rollback", wraps=db.rollback) as rollback:
+                code, body = request(db, "PATCH", path + "/hours", organizer, {"hours": hours})
+                return code, body.get("total_hours"), rollback.call_count
+
+        with patch.object(attendance_service, "_lock_approved", synchronized), ThreadPoolExecutor(2) as pool:
+            left = pool.submit(update, first, self.organizer, "2.25")
+            right = pool.submit(update, second, other, "3.50")
+            results = left.result(timeout=20), right.result(timeout=20)
+
+        rows = self.rows("SELECT hours FROM attendance WHERE volunteer_user_id=? ORDER BY event_id", (uid,))
+        self.assertIn(results, [((200, "2.25", 0), (200, "5.75", 0)), ((200, "5.75", 0), (200, "3.50", 0))])
+        self.assertEqual([str(row[0]) for row in rows], ["2.25", "3.50"])
+        with self.connection() as db:
+            self.assertEqual(str(attendance_service.AttendanceService(db).calculate_total_hours(uid)), "5.75")
+
+    def test_my_attendance_is_private_and_ordered_across_events(self):
+        uid, token, path = self.attendance_fixture()
+        self.assertEqual(self.api("GET", "me/attendance", 200, token),
+                         {"attendance_records": [], "total_hours": "0.00"})
+        other_id, other = self.account()
+        second = self.api("POST", "events", 201, self.organizer, dict(self.fields, title="Second"))
+
+        def approve(event_id, session):
+            app = self.api("POST", f"events/{event_id}/applications", 201, session)
+            self.api("PATCH", f"applications/{app['application_id']}/decision", 200, self.organizer,
+                     {"decision": "Approved"})
+
+        def record(target, status, hours):
+            saved = self.api("PUT", target, 200, self.organizer, {"attendance_status": status})
+            self.api("PATCH", target + "/hours", 200, self.organizer, {"hours": hours})
+            return dict(attendance_id=saved["attendance_id"], event_id=saved["event_id"],
+                        attendance_status=status, hours=hours)
+
+        approve(second["event_id"], token)
+        approve(self.eid, other)
+        later = record(f"events/{second['event_id']}/attendance/{uid}", "Absent", "2.50")
+        private = record(f"{self.path}/attendance/{other_id}", "Present", "4.75")
+        earlier = record(path, "Present", "999.99")
+        self.assertEqual(self.api("GET", "me/attendance", 200, token),
+                         {"attendance_records": [earlier, later], "total_hours": "1002.49"})
+        self.assertEqual(self.api("GET", "me/attendance", 200, other),
+                         {"attendance_records": [private], "total_hours": "4.75"})
+        self.api("GET", "me/attendance", 403, self.organizer)
+        self.api("GET", f"me/attendance?volunteer_user_id={other_id}", 400, token)
+        self.api("GET", "me/attendance", 400, token, {"user_id": other_id})
+
+    def test_attendance_snapshot_survives_concurrent_hours_commit(self):
+        _, token, path = self.attendance_fixture()
+        self.api("PUT", path, 200, self.organizer, {"attendance_status": "Present"})
+        original = attendance_service.AttendanceService.calculate_total_hours
+
+        def commit_between_read_and_total(service, volunteer_id, **kwargs):
+            # A separate MySQL connection commits after history was fetched.
+            if "records" in kwargs:
+                self.api("PATCH", path + "/hours", 200, self.organizer, {"hours": "7.25"})
+            return original(service, volunteer_id, **kwargs)
+
+        with patch.object(attendance_service.AttendanceService, "calculate_total_hours", commit_between_read_and_total):
+            before = self.api("GET", "me/attendance", 200, token)
+        after = self.api("GET", "me/attendance", 200, token)
+        for response, expected in ((before, "0.00"), (after, "7.25")):
+            self.assertEqual(response["attendance_records"][0]["hours"], expected)
+            self.assertEqual(response["total_hours"], expected)
+
+    def test_increment3_application_to_participation(self):
+        # Drive UC05 and UC06 using the IDs published by the previous API responses.
+        self.event(2)
+        self.api("PATCH", self.path, 200, self.organizer, {"location": "North gate"})
+        first, volunteer = self.account()
+        second, rejected = self.account()
+        for token in (volunteer, rejected):
+            self.api("POST", self.apply, 201, token)
+
+        _, other = self.account(organizer=True)
+        self.api("GET", self.apply, 403, other)
+        pending = self.api("GET", self.apply, 200, self.organizer)["applications"]
+        self.assertEqual([(a["volunteer_user_id"], a["status"]) for a in pending],
+                         [(first, "Pending"), (second, "Pending")])
+        for application, decision, token in zip(pending, ("Approved", "Rejected"), (volunteer, rejected)):
+            path = f"applications/{application['application_id']}/decision"
+            saved = self.api("PATCH", path, 200, self.organizer, {"decision": decision})
+            mine = self.api("GET", "me/applications", 200, token)["applications"]
+            self.assertEqual([(a["application_id"], a["status"]) for a in mine],
+                             [(saved["application_id"], decision)])
+
+        reviewed = self.api("GET", self.apply, 200, self.organizer)["applications"]
+        self.assertEqual([a["status"] for a in reviewed], ["Approved", "Rejected"])
+        uid = reviewed[0]["volunteer_user_id"]
+        task = self.api("POST", self.path + "/tasks", 201, self.organizer,
+                        dict(volunteer_user_id=uid, task_name="Welcome", task_description="Check guests in"))
+        self.assertEqual(self.api("GET", "me/tasks", 200, volunteer)["tasks"],
+                         [{k: v for k, v in task.items() if k != "volunteer_user_id"}])
+
+        path = f"{self.path}/attendance/{uid}"
+        attendance = self.api("PUT", path, 200, self.organizer, {"attendance_status": "Present"})
+        recorded = self.api("PATCH", path + "/hours", 200, self.organizer, {"hours": "2.75"})
+        self.assertEqual(recorded, dict(attendance, hours="2.75", total_hours="2.75"))
+        history = self.api("GET", "me/attendance", 200, volunteer)
+        self.assertEqual(history, {"attendance_records": [
+            dict(attendance_id=attendance["attendance_id"], event_id=self.eid,
+                 attendance_status="Present", hours="2.75")], "total_hours": "2.75"})
+        self.assertEqual(self.api("GET", "me/tasks", 200, rejected)["tasks"], [])
+        self.assertEqual(self.api("GET", "me/attendance", 200, rejected),
+                         {"attendance_records": [], "total_hours": "0.00"})
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 1)
+
+    def test_increment3_foreign_keys_reject_orphans(self):
+        self.event()
+        uid, _ = self.account()
+        statements = (
+            "INSERT INTO task_assignments (event_id, volunteer_user_id, task_name, task_description) "
+            "VALUES (?, ?, 'Setup', 'Arrange chairs')",
+            "INSERT INTO attendance (event_id, volunteer_user_id, attendance_status) VALUES (?, ?, 'Present')",
+        )
+        for sql in statements:
+            for pair in ((0, uid), (self.eid, 0)):
+                with self.subTest(sql=sql, pair=pair), self.connection() as db, closing(db.cursor()) as cur:
+                    with self.assertRaises(mysql.connector.IntegrityError) as failure:
+                        cur.execute(sql, pair)
+                    self.assertEqual(failure.exception.errno, 1452)
 
     def test_race_last_place(self):
         self.event(1)

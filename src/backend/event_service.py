@@ -39,8 +39,8 @@ _UPDATE = """UPDATE events SET title = ?, description = ?, event_date = ?,
     WHERE event_id = ? AND organizer_user_id = ? AND status = 'Open'"""
 _CANCEL = """UPDATE events SET status = 'Cancelled'
     WHERE event_id = ? AND organizer_user_id = ? AND status = 'Open'"""
-_PENDING = """SELECT COUNT(*) AS pending_count FROM event_applications
-    WHERE event_id = ? AND status = 'Pending' FOR UPDATE"""
+_OCCUPIED = """SELECT COUNT(*) AS occupied_count FROM event_applications
+    WHERE event_id = ? AND status IN ('Pending', 'Approved') FOR UPDATE"""
 
 
 def _details(payload, existing=None):
@@ -126,11 +126,11 @@ class EventService:
                 raise InvalidEventData(str(error)) from error
             if event.required_capacity < previous_capacity:
                 # Locking reads see submissions committed after the token lookup.
-                cursor.execute(_PENDING, (event_id,))
+                cursor.execute(_OCCUPIED, (event_id,))
                 row = cursor.fetchone()
-                reserved = row["pending_count"] if isinstance(row, dict) else row[0]
+                reserved = row["occupied_count"] if isinstance(row, dict) else row[0]
                 if event.required_capacity < reserved:
-                    raise EventConflict("capacity cannot be below the number of Pending applications")
+                    raise EventConflict("capacity cannot be below the number of occupied places")
             cursor.execute(_UPDATE, (*_params(event), event_id, actor.user_id))
             return event.to_dict()
 

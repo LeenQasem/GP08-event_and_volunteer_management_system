@@ -5,7 +5,7 @@
 **Instructor:** Samer ElKababji  
 **Case study:** Event & Volunteer Management System
 
-> Increment 1 (`v0.1.0`) and Increment 2 (`v0.2.0`) browser workflows are implemented and verified against the Python WSGI JSON API and MySQL. Later increments and production deployment remain planned. Version labels refer to roadmap checkpoints.
+> Increment 1 (`v0.1.0`) and Increment 2 (`v0.2.0`) browser workflows are implemented and verified against the Python WSGI JSON API and MySQL. The Increment 3 backend has passed API and MySQL tests. Its frontend, browser demo and production verification remain outstanding. Version labels refer to roadmap checkpoints.
 
 ## 1. Project Overview
 
@@ -19,7 +19,7 @@ The intended final outcome is a role-aware web system that supports the workflow
 
 ### Scope
 
-The backend covers account management, event management, public exploration and volunteer submissions. The browser client covers Increment 1 in `src/frontend/index.html` and Increment 2 in `src/frontend/events.html`, `events.css` and `events.js`. These standalone HTML/CSS/JavaScript pages provide responsive role-specific interfaces from 320px: Organizers manage events (FR-05–FR-06), while Volunteers and Visitors explore events and Volunteers apply (FR-07–FR-10). Navigation from `index.html` opens the event UI with the shared session token; `app.py` serves the assets alongside the Python WSGI JSON API. React remains a planned stack item and a React application scaffold is not present. Application decisions, tasks, attendance, hours and reporting remain planned.
+The backend covers account management, event management, public exploration and volunteer submissions. The browser client covers Increment 1 in `src/frontend/index.html` and Increment 2 in `src/frontend/events.html`, `events.css` and `events.js`. These standalone HTML/CSS/JavaScript pages provide responsive role-specific interfaces from 320px: Organizers manage events (FR-05–FR-06), while Volunteers and Visitors explore events and Volunteers apply (FR-07–FR-10). Navigation from `index.html` opens the event UI with the shared session token; `app.py` serves the assets alongside the Python WSGI JSON API. React remains a planned stack item and a React application scaffold is not present. The API also supports application decisions, tasks, attendance and hours. Statistics remain planned.
 
 The intended stack documented in the project is HTML/CSS/JavaScript with a React frontend, Python backend, MySQL database, Git/GitHub, and PlantUML. The current `src/frontend/index.html` is a standalone HTML demo; a React application scaffold is not present.
 
@@ -33,8 +33,8 @@ The requirements source of truth is [`requirements.md`](requirements.md), which 
 |---|---|---|---|
 | Accounts and access | FR-01–FR-04, FR-20 | Register, log in/out, manage roles and accounts, enforce role-based access | Increment 1 implemented in source; test outcomes recorded in the AI log and test modules |
 | Events and exploration | FR-05–FR-10 | Create/edit/cancel, browse/search/view, apply | Implemented and verified across MySQL, Python backend API, and browser UI (`events.html`) |
-| Applications | FR-11–FR-13 | View applications, approve/reject, check status | Planned, Increment 3 |
-| Tasks and participation | FR-14–FR-18 | Assign/view tasks, record attendance, calculate/view hours | Planned, Increment 3 |
+| Applications | FR-11–FR-13 | View applications, approve/reject, check status | Increment 3 backend verified |
+| Tasks and participation | FR-14–FR-18 | Assign/view tasks, record attendance, calculate/view hours | Increment 3 backend verified |
 | Statistics | FR-19, FR-21 | Event-level and platform-level statistics | Planned, Increment 4 |
 
 ### Non-functional requirements
@@ -63,7 +63,7 @@ The source's external-interface section also contains stale NFR references; this
 
 ### Business rules
 
-Registration assigns Volunteer. Administrators manage role assignments. Organizers can edit or cancel only their own events. Each Pending application reserves one place. Volunteers may apply once to an Open event with remaining capacity. Cancellation preserves submissions. Approval, task assignment and attendance rules belong to later work.
+Registration assigns Volunteer. Administrators manage role assignments. Organizers can edit or cancel only their own events. Each Pending application reserves one place. Volunteers may apply once to an Open event with remaining capacity. Cancellation preserves submissions. Approval keeps the reservation and rejection releases it. All statuses prevent reapplication. Tasks, attendance and hours require same-event approval and organizer ownership.
 
 ## 3. System Architecture
 
@@ -143,28 +143,28 @@ The plan separates **design checkpoints** (`-design`) from **working releases**.
 
 | Increment | Design checkpoint | Planned working capability and deliverables | Evidence/status in this checkout |
 |---|---|---|---|
-| 1 | `v0.1.0-design`: UC01/UC02, account/authentication/RBAC design | `v0.1.0`: registration, login/logout, role/access control and user management; working code, tests, demo | Backend Python modules, HTML demo, tests, MySQL Increment 1 SQL exist. Git tag `v0.1.0-design` exists. No `v0.1.0` tag is listed. |
+| 1 | `v0.1.0-design`: UC01/UC02, account/authentication/RBAC design | `v0.1.0`: registration, login/logout, role/access control and user management; working code, tests, demo | Backend Python modules, HTML demo, tests, MySQL Increment 1 SQL exist. Git tag `v0.1.0-design` exists. The `v0.1.0` tag is present. |
 | 2 | `v0.2.0-design`: UC03/UC04, event management and exploration UML/ERD | `v0.2.0`: event create/edit/cancel, browse/search/details/apply, tests/demo | Fully integrated across MySQL (`schema.sql`, `utf8mb4_unicode_ci`), Python services/routes (`app.py` API and static asset serving), and browser UI (`events.html`, `events.css`, `events.js`); automated and local browser verification completed. |
-| 3 | `v0.3.0-design`: UC05/UC06, application/task/attendance UML and ERD | `v0.3.0`: decisions, assignments, attendance/hours, tests/demo | Planned; implementation/design deliverables not present. |
+| 3 | `v0.3.0-design`: UC05/UC06, application/task/attendance UML and ERD | `v0.3.0`: decisions, assignments, attendance/hours, tests/demo | Design and backend verified. Browser integration and demonstration pending. |
 | 4 | `v0.4.0-design`: UC07 metrics design | `v0.4.0`: event and platform reporting, tests/demo | Planned; implementation/design deliverables not present. |
 
-The plan additionally specifies `v1.0.0` final integration of all four increments, full testing, demo, deployment/configuration documentation, and reviewed traceability. Repository evidence includes the `v0.1.0-design` tag and design/code/test artifacts; the `v0.1.0` working capability is documented and represented by source but has no listed tag. Current Git history has no later working-release tag. The plan's acceptance criteria are targets, not all verified outcomes.
+The plan additionally specifies `v1.0.0` final integration of all four increments, full testing, demo, deployment/configuration documentation, and reviewed traceability. Local tags cover design and working checkpoints through `v0.2.0`. The plan's acceptance criteria are targets, not all verified outcomes.
 
 ## 6. Implementation
 
 ### Implemented structure
 
-The [backend](../src/backend/) retains account services and adds `event_service.py`, `event_exploration_service.py` and `application_service.py`. `app.py` serves the Increment 2 static assets and exposes the REST API. The [frontend](../src/frontend/events.html), `events.css` and `events.js` provide responsive (320px+) role-specific Organizer management (FR-05–FR-06) and Volunteer/Visitor exploration and Volunteer application (FR-07–FR-10). The UI is linked from `index.html` and carries the shared session token for authenticated workflows. The [API reference](architecture.md#increment-2-api) describes requests, responses and access requirements.
+The [backend](../src/backend/) retains account services and adds `event_service.py`, `event_exploration_service.py` and `application_service.py`. `app.py` serves the Increment 2 static assets and exposes the REST API. The [frontend](../src/frontend/events.html), `events.css` and `events.js` provide responsive (320px+) role-specific Organizer management (FR-05–FR-06) and Volunteer/Visitor exploration and Volunteer application (FR-07–FR-10). The UI is linked from `index.html` and carries the shared session token for authenticated workflows. The [event API](architecture.md#increment-2-api) remains available. Increment 3 extends `application_service.py` and adds `task_service.py` and `attendance_service.py`.
 
 WSGI routes delegate to controllers. Services validate actors, apply domain rules and execute parameterized SQL on the request connection.
 
 ### Implemented versus planned
 
-FR-05–FR-10 are integrated across the database, backend API and browser UI. FR-11–FR-19 and FR-21 remain planned for Increment 3 and Increment 4; production deployment verification also remains open.
+FR-05–FR-10 are integrated across the database, backend API and browser UI. The [Increment 3 API](architecture.md#increment-3-api) implements UC05 Application Management (FR-11–FR-13) and UC06 Participation Management (FR-14–FR-18). FR-19 and FR-21 remain planned for Increment 4.
 
 ## 7. Database Design and Implementation
 
-The [MySQL schema](../src/database/schema.sql) defines five tables in `event_volunteer_management`.
+The [MySQL schema](../src/database/schema.sql) defines seven tables in `event_volunteer_management`.
 
 | Entity/table | Purpose and relationships | Key constraints |
 |---|---|---|
@@ -172,13 +172,15 @@ The [MySQL schema](../src/database/schema.sql) defines five tables in `event_vol
 | `users` | Account identity, password hash, role, timestamps | Primary key, unique email, required role FK, non-empty checks; role deletion restricted |
 | `user_sessions` | Persisted session digest and lifecycle timestamps; each session belongs to a user | Primary key, unique 64-character token hash, expiry/revocation checks, indexed lookups; deleting user cascades to sessions |
 | `events` | Organizer-owned event, date, location, positive capacity and Open or Cancelled status. | One organizer per event. |
-| `event_applications` | Pending volunteer reservation with a database-generated submission time. | Unique volunteer/event pair. |
+| `event_applications` | Pending, Approved or Rejected application with submission time. | Unique volunteer/event pair. |
+| `task_assignments` | Task name and description. | Multiple assignments per event and volunteer. |
+| `attendance` | Present or Absent with independent Decimal hours. | Unique event/volunteer pair. Default 0.00, non-negative. |
 
 The schema uses the `utf8mb4_unicode_ci` collation for compatibility across MySQL 8.0+ and MariaDB/XAMPP.
 
 InnoDB and `utf8mb4` are used. Schema comments specify MySQL 8.0.16+ for enforced CHECK constraints. [`seed.sql`](../src/database/seed.sql) inserts the three role values. [`operations.sql`](../src/database/operations.sql) documents parameterized registration, lookup, account update, role assignment, deletion, session validation/revocation, and cleanup queries. Password hashing belongs to the application, not SQL. `models.py` uses salted scrypt password hashing and constant-time comparison and stores only a session token digest in the model/schema path.
 
-The [database guide](../src/database/README.md) documents both smoke scripts, relationships, indexes and the locking protocol. Setup creates missing tables and does not migrate existing definitions.
+The [database guide](../src/database/README.md) documents three smoke scripts, relationships and indexes. The [verified upgrade](testing.md#database-initialization-and-migration) applied the cumulative schema and status migration, preserving accounts, sessions, events and applications.
 
 ## 8. Testing and Validation
 
@@ -187,7 +189,8 @@ The [database guide](../src/database/README.md) documents both smoke scripts, re
 - **Unit/service tests:** `test_models.py`, `test_registration_service.py`, `test_login_service.py`, `test_user_management_service.py`, and `test_rbac.py` exercise model validation/hash/session helpers, registration/login, account operations, and authorization.
 - **Controller/API tests:** `test_controllers.py` and `test_api_routes.py` cover controller behavior and WSGI routes/responses.
 - **Increment 2:** Model, service, controller and route tests cover organizer writes, discovery and applications. The live suite exercises MySQL persistence, rollback, uniqueness and three races using independent connections.
-- **Recorded results:** [136 distinct automated tests passed](testing.md#increment-2-verification) across offline and live MySQL suites. Manual local browser end-to-end verification is also complete for Organizer event management (FR-05–FR-06) and Volunteer/Visitor exploration and Volunteer application (FR-07–FR-10). Production deployment and cross-browser compatibility checks remain future validation work.
+- **Historical Increment 2 results:** The [original run](ai_development_log.md#increment-log) passed 136 tests. The [later compatibility run](testing.md#increment-2-verification) passed 139 (127 offline and 12 live). Manual local browser end-to-end verification is also complete for Organizer event management (FR-05–FR-06) and Volunteer/Visitor exploration and Volunteer application (FR-07–FR-10). Production deployment and cross-browser compatibility checks remain future validation work.
+- **Increment 3:** [245 distinct automated checks passed](testing.md#increment-3-backend-verification) across the cumulative suite (218 offline and 27 isolated MySQL). Eight separate smoke-script executions passed. The [backend demo](testing.md#backend-demo-for-uc05-and-uc06) connects both use cases.
 
 Test-to-requirement links are maintained in [traceability_matrix.md](traceability_matrix.md). Existing Increment 1 tests relate primarily to FR-01–FR-04 and FR-20, with authentication/RBAC and model behavior. Required critical workflow coverage under NFR-21 still includes unimplemented later-increment workflows. NFR-01 performance, NFR-02 backups, NFR-03 recovery, NFR-08 scaling, NFR-11 TLS, NFR-16 responsiveness, NFR-23 browser support, and NFR-24 portability require their relevant measured or operational evidence; they are not proven by current unit-test outcomes.
 
@@ -203,15 +206,15 @@ The user approved the Pending reservation policy and later requested alignment w
 
 The traceability matrix links each functional requirement to a use case/design element, increment/version, implementation module, test, and status. The use-case descriptions connect scenarios to FR IDs; UML communicates actor flows, interaction order, model responsibilities, and persistence; code and SQL provide implementation evidence; tests verify selected behaviors. NFR entries associate requirements with design/test/deployment evidence still required.
 
-The [matrix](traceability_matrix.md) maps FR-01–FR-04 and FR-20 to Increment 1, and FR-05–FR-10 to Increment 2 services and tests. FR-11–FR-19 and FR-21 remain planned. Individual test results provide partial evidence for related nonfunctional requirements.
+The [matrix](traceability_matrix.md) maps FR-01–FR-04 and FR-20 to Increment 1, and FR-05–FR-10 to Increment 2 services and tests. UC05 covers FR-11–FR-13 and UC06 covers FR-14–FR-18 in the backend. UC07 remains planned. Individual test results provide partial evidence for related nonfunctional requirements.
 
 Review status is recorded per task in the AI development log.
 
 ## 11. Limitations and Future Work
 
-- Complete Increment 3 application, task, attendance, and hours design, schema, services, and authorization/capacity tests.
+- Connect the Increment 3 frontend and demonstrate UC05/UC06 in the browser, including denied requests and validation errors.
 - Complete Increment 4 analytics design, scoped metrics, implementation, and tests; integrate all increments and demonstrate primary role journeys for `v1.0.0`.
-- Preserve the original diagrams and document the approved capacity rule and locking protocol alongside them.
+- Resolve the [open design questions](architecture.md#outstanding-design-and-integration-work) and synchronize database reference SQL.
 - Correct stale paths and requirement IDs in architecture/deployment/database/traceability/use-case documentation. Use NFR-02 (backup), NFR-03 (recovery), NFR-08 (horizontal scaling), NFR-11 (TLS), NFR-16 (responsiveness), NFR-23 (browser compatibility), and NFR-24 (portability) according to the requirements source.
 - Configure and verify production connectivity, hosting, TLS, logging, email and backup/restore procedures.
 - Verify UI framework/technology against the React target; assess browser support, accessibility/usability, and field-level feedback. The standalone Increment 2 pages implement responsive layouts from 320px.
@@ -220,7 +223,7 @@ Review status is recorded per task in the AI development log.
 
 ## 12. Conclusion
 
-Increment 2 (`v0.2.0`) is fully integrated across the MySQL database, Python backend API and browser frontend. Evidence covers FR-05–FR-10, including concurrent changes to reservations and completed local browser verification of organizer and volunteer journeys. Full-system acceptance still depends on Increment 3 and Increment 4 workflows and operational testing.
+Increment 2 (`v0.2.0`) is fully integrated across the MySQL database, Python backend API and browser frontend. Evidence covers FR-05–FR-10, including concurrent changes to reservations and completed local browser verification of organizer and volunteer journeys. Increment 3 backend tests verified the participation journey and concurrent updates. Full-system acceptance still requires the Increment 3 browser workflows, Increment 4 and operational testing.
 
 ## References
 

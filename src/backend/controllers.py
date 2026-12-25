@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from decimal import Decimal
+
 try:
     from .login_service import LoginService
     from .rbac import AuthorizationError, UserRole, authenticate_and_require_admin, authenticate_and_require_role
@@ -133,4 +136,68 @@ class EventExplorationController:
         return self.application_service.apply_for_event(volunteer, event_id)
 
 
-__all__ = ["AdminUserController", "AuthController", "EventController", "EventExplorationController"]
+class ApplicationController:
+    def __init__(self, login_service, application_service):
+        self.login_service = login_service
+        self.application_service = application_service
+
+    def view_event_applications(self, token, event_id):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        return {"applications": self.application_service.view_event_applications(organizer, event_id)}
+
+    def decide_application(self, token, application_id, payload):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        if set(payload) != {"decision"}:
+            raise ValueError("expected only decision")
+        return self.application_service.decide_application(organizer, application_id, payload["decision"])
+
+    def view_application_statuses(self, token):
+        volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)
+        return {"applications": self.application_service.view_application_statuses(volunteer)}
+
+
+class TaskController:
+    def __init__(self, login_service, task_service):
+        self.login_service = login_service
+        self.task_service = task_service
+
+    def assign_task(self, token, event_id, payload):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        if set(payload) != {"volunteer_user_id", "task_name", "task_description"}:
+            raise ValueError("expected volunteer_user_id, task_name and task_description")
+        return self.task_service.assign_task(organizer, event_id, **payload)
+
+    def view_assigned_tasks(self, token):
+        volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)
+        return {"tasks": self.task_service.view_assigned_tasks(volunteer)}
+
+
+class AttendanceController:
+    def __init__(self, login_service, attendance_service):
+        self.login_service = login_service
+        self.attendance_service = attendance_service
+
+    def record_attendance(self, token, event_id, volunteer_id, payload):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        if set(payload) != {"attendance_status"}:
+            raise ValueError("expected only attendance_status")
+        return self.attendance_service.record_attendance(
+            organizer, event_id, volunteer_id, payload["attendance_status"])
+
+    def record_volunteer_hours(self, token, event_id, volunteer_id, payload):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        if set(payload) != {"hours"}:
+            raise ValueError("expected only hours")
+        hours = payload["hours"]
+        if type(hours) is int or (isinstance(hours, str) and re.fullmatch(r"[0-9]+(?:[.][0-9]+)?", hours)):
+            hours = Decimal(hours)
+        if not isinstance(hours, Decimal):
+            raise ValueError("hours must be a decimal number")
+        return self.attendance_service.record_volunteer_hours(organizer, event_id, volunteer_id, hours)
+
+    def view_attendance_and_hours(self, token):
+        volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)
+        return self.attendance_service.view_attendance_and_hours(volunteer)
+
+
+__all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController", "TaskController", "AttendanceController"]
