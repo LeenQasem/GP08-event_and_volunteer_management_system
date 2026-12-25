@@ -1,4 +1,4 @@
-"""FR-14 task assignment on the request's non-autocommit connection."""
+"""FR-14 assignment and FR-15 task retrieval on the request's non-autocommit connection."""
 
 from contextlib import closing, suppress
 from dataclasses import replace
@@ -59,3 +59,28 @@ class TaskService:
             if isinstance(error, (AuthorizationError, InvalidEventData, EventNotFound, EventConflict)):
                 raise
             raise EventDatabaseError("task could not be assigned") from error
+
+    def view_assigned_tasks(self, actor):
+        volunteer = require_role(actor, UserRole.VOLUNTEER)
+        if volunteer.user_id is None:
+            raise AuthorizationError("authentication is required")
+
+        columns = ("task_assignment_id", "event_id", "task_name", "task_description")
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                cursor.execute("""SELECT task_assignment_id, event_id, task_name, task_description
+                    FROM task_assignments
+                    WHERE volunteer_user_id = ?
+                    ORDER BY event_id, task_assignment_id""", (volunteer.user_id,))
+                tasks = []
+                for row in cursor.fetchall():
+                    if not isinstance(row, dict):
+                        row = dict(zip(columns, row))
+                    task = Task.from_record(dict(row, volunteer_user_id=volunteer.user_id))
+                    details = task.to_dict()
+                    tasks.append({key: details[key] for key in columns})
+                return tasks
+        except Exception as error:
+            with suppress(Exception):
+                self._connection.rollback()
+            raise EventDatabaseError("assigned tasks could not be retrieved") from error

@@ -373,6 +373,35 @@ class Increment2MySQL(unittest.TestCase):
                                    (uid,)), [(key, self.eid, "Welcome", "Greet guests") for key in sorted(ids)])
         self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 0)
 
+    def test_my_tasks_are_private_and_ordered_across_events(self):
+        self.event(2)
+        first = self.eid
+        second = self.api("POST", "events", 201, self.organizer, dict(self.fields, title="Second"))["event_id"]
+        uid, token = self.account()
+        other_id, other = self.account()
+        self.assertEqual(self.api("GET", "me/tasks", 200, token), {"tasks": []})
+
+        def assign(event_id, volunteer_id, session, names):
+            app = self.api("POST", f"events/{event_id}/applications", 201, session)
+            self.api("PATCH", f"applications/{app['application_id']}/decision", 200,
+                     self.organizer, {"decision": "Approved"})
+            tasks = []
+            for name in names:
+                saved = self.api("POST", f"events/{event_id}/tasks", 201, self.organizer,
+                                 dict(volunteer_user_id=volunteer_id, task_name=name, task_description="Details"))
+                tasks.append(dict(task_assignment_id=saved["task_assignment_id"], event_id=event_id,
+                                  task_name=name, task_description="Details"))
+            return tasks
+
+        later = assign(second, uid, token, ["Cleanup"])
+        private = assign(first, other_id, other, ["Check-in"])
+        earlier = assign(first, uid, token, ["Welcome", "Setup"])
+        self.assertEqual(self.api("GET", "me/tasks", 200, token), {"tasks": earlier + later})
+        self.assertEqual(self.api("GET", "me/tasks", 200, other), {"tasks": private})
+        self.api("GET", "me/tasks", 403, self.organizer)
+        self.api("GET", f"me/tasks?volunteer_user_id={other_id}", 400, token)
+        self.api("GET", "me/tasks", 400, token, {"volunteer_user_id": other_id})
+
     def test_race_approval_and_task_assignment(self):
         self.event(1)
         uid, token = self.account()

@@ -99,6 +99,11 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                         raise ValueError("invalid application_id")
                     result = application_controller.decide_application(token, int(decision[1]), payload)
                     return _respond(start_response, HTTPStatus.OK, result)
+            if method == "GET" and path == "/api/me/tasks" and task_controller is not None:
+                _event_params(environ, set())
+                if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+                    raise ValueError("assigned task requests take no body")
+                return _respond(start_response, HTTPStatus.OK, task_controller.view_assigned_tasks(token))
             if method == "GET" and application_controller is not None:
                 if path == "/api/me/applications":
                     _event_params(environ, set())

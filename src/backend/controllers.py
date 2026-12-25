@@ -164,5 +164,9 @@ class TaskController:
             raise ValueError("expected volunteer_user_id, task_name and task_description")
         return self.task_service.assign_task(organizer, event_id, **payload)
 
+    def view_assigned_tasks(self, token):
+        volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)
+        return {"tasks": self.task_service.view_assigned_tasks(volunteer)}
+
 
 __all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController", "TaskController"]

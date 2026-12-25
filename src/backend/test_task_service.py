@@ -1,5 +1,6 @@
-"""Offline FR-14 service, controller and WSGI tests."""
+"""Offline FR-14 and FR-15 service, controller and WSGI tests."""
 
+import sqlite3
 import unittest
 from unittest.mock import Mock
 
@@ -129,3 +130,71 @@ class TaskRouteTests(unittest.TestCase):
         code, result = self.post(db=db)
         self.assertEqual(code, 500)
         self.assertNotIn("private", str(result))
+
+
+class AssignedTaskTests(unittest.TestCase):
+    def test_only_own_assignments_in_event_and_assignment_order(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.executescript("""
+            CREATE TABLE task_assignments (task_assignment_id INTEGER, event_id INTEGER,
+                volunteer_user_id INTEGER, task_name TEXT, task_description TEXT);
+            INSERT INTO task_assignments VALUES
+                (11, 7, 8, 'Setup', 'Arrange chairs'), (12, 7, 9, 'Private', 'Other volunteer'),
+                (13, 6, 8, 'Welcome', 'Greet guests'), (14, 6, 8, 'Cleanup', 'Collect litter');
+        """)
+        service = TaskService(db)
+        tasks = service.view_assigned_tasks(actor("Volunteer", 8))
+        self.assertEqual([(t["event_id"], t["task_assignment_id"]) for t in tasks], [(6, 13), (6, 14), (7, 11)])
+        self.assertEqual(service.view_assigned_tasks(actor("Volunteer", 10)), [])
+
+    def test_service_requires_persisted_volunteer(self):
+        db = Mock()
+        for user in (None, actor(), actor("Administrator"), actor("Volunteer", None)):
+            with self.assertRaises(AuthorizationError):
+                TaskService(db).view_assigned_tasks(user)
+        db.cursor.assert_not_called()
+
+    def get(self, db, role="Volunteer", token="token", path="me/tasks", data=None):
+        login = Mock()
+        login.fetchone.return_value = None if token == "invalid" else (
+            8, "Test", "test@example.invalid", "fixture", 3, None, None, role)
+        db.cursor.side_effect = [login, db.cursor.return_value]
+        return request(db, "GET", path, token, data)
+
+    def test_session_id_and_response_fields(self):
+        db = Mock()
+        cursor = db.cursor.return_value
+        row = {key: value for key, value in RESULT.items() if key != "volunteer_user_id"}
+        cursor.fetchall.return_value = [row]
+        self.assertEqual(self.get(db), (200, {"tasks": [row]}))
+        self.assertEqual(cursor.execute.call_args.args[1], (8,))
+        cursor.close.assert_called_once()
+        db.commit.assert_not_called()
+
+    def test_empty_list(self):
+        db = Mock()
+        db.cursor.return_value.fetchall.return_value = []
+        self.assertEqual(self.get(db), (200, {"tasks": []}))
+
+    def test_invalid_session_and_wrong_roles(self):
+        for options, status in [({"token": None}, 401), ({"token": "invalid"}, 401),
+                                ({"role": "Event Organizer"}, 403), ({"role": "Administrator"}, 403)]:
+            db = Mock()
+            self.assertEqual(self.get(db, **options)[0], status)
+            db.cursor.return_value.execute.assert_not_called()
+
+    def test_identity_overrides_rejected(self):
+        for field in ("volunteer_user_id", "user_id", "volunteer_id"):
+            self.assertEqual(self.get(Mock(), path=f"me/tasks?{field}=9")[0], 400)
+            self.assertEqual(self.get(Mock(), data={field: 9})[0], 400)
+
+    def test_read_failure_is_sanitized(self):
+        db = Mock()
+        cursor = db.cursor.return_value
+        cursor.fetchall.side_effect = RuntimeError("private")
+        code, body = self.get(db)
+        self.assertEqual(code, 500)
+        self.assertNotIn("private", str(body))
+        cursor.close.assert_called_once()
+        db.rollback.assert_called_once()
