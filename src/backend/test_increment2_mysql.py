@@ -546,6 +546,55 @@ class Increment2MySQL(unittest.TestCase):
         with self.connection() as db:
             self.assertEqual(str(attendance_service.AttendanceService(db).calculate_total_hours(uid)), "5.75")
 
+    def test_my_attendance_is_private_and_ordered_across_events(self):
+        uid, token, path = self.attendance_fixture()
+        self.assertEqual(self.api("GET", "me/attendance", 200, token),
+                         {"attendance_records": [], "total_hours": "0.00"})
+        other_id, other = self.account()
+        second = self.api("POST", "events", 201, self.organizer, dict(self.fields, title="Second"))
+
+        def approve(event_id, session):
+            app = self.api("POST", f"events/{event_id}/applications", 201, session)
+            self.api("PATCH", f"applications/{app['application_id']}/decision", 200, self.organizer,
+                     {"decision": "Approved"})
+
+        def record(target, status, hours):
+            saved = self.api("PUT", target, 200, self.organizer, {"attendance_status": status})
+            self.api("PATCH", target + "/hours", 200, self.organizer, {"hours": hours})
+            return dict(attendance_id=saved["attendance_id"], event_id=saved["event_id"],
+                        attendance_status=status, hours=hours)
+
+        approve(second["event_id"], token)
+        approve(self.eid, other)
+        later = record(f"events/{second['event_id']}/attendance/{uid}", "Absent", "2.50")
+        private = record(f"{self.path}/attendance/{other_id}", "Present", "4.75")
+        earlier = record(path, "Present", "999.99")
+        self.assertEqual(self.api("GET", "me/attendance", 200, token),
+                         {"attendance_records": [earlier, later], "total_hours": "1002.49"})
+        self.assertEqual(self.api("GET", "me/attendance", 200, other),
+                         {"attendance_records": [private], "total_hours": "4.75"})
+        self.api("GET", "me/attendance", 403, self.organizer)
+        self.api("GET", f"me/attendance?volunteer_user_id={other_id}", 400, token)
+        self.api("GET", "me/attendance", 400, token, {"user_id": other_id})
+
+    def test_attendance_snapshot_survives_concurrent_hours_commit(self):
+        _, token, path = self.attendance_fixture()
+        self.api("PUT", path, 200, self.organizer, {"attendance_status": "Present"})
+        original = attendance_service.AttendanceService.calculate_total_hours
+
+        def commit_between_read_and_total(service, volunteer_id, **kwargs):
+            # A separate MySQL connection commits after history was fetched.
+            if "records" in kwargs:
+                self.api("PATCH", path + "/hours", 200, self.organizer, {"hours": "7.25"})
+            return original(service, volunteer_id, **kwargs)
+
+        with patch.object(attendance_service.AttendanceService, "calculate_total_hours", commit_between_read_and_total):
+            before = self.api("GET", "me/attendance", 200, token)
+        after = self.api("GET", "me/attendance", 200, token)
+        for response, expected in ((before, "0.00"), (after, "7.25")):
+            self.assertEqual(response["attendance_records"][0]["hours"], expected)
+            self.assertEqual(response["total_hours"], expected)
+
     def test_race_last_place(self):
         self.event(1)
         _, first = self.account()

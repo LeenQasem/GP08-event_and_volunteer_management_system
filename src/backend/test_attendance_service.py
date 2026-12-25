@@ -1,4 +1,4 @@
-"""Offline FR-16 and FR-17 service and WSGI tests."""
+"""Offline FR-16 through FR-18 service and WSGI tests."""
 
 import io
 import json
@@ -233,4 +233,72 @@ class VolunteerHoursTests(unittest.TestCase):
             code, body = self.patch(b'{"hours":1}', db=db)
             self.assertEqual(code, 500)
             self.assertNotIn("private", str(body))
+            db.rollback.assert_called_once()
+
+
+class AttendanceHistoryTests(unittest.TestCase):
+    def get(self, db, token="token", role="Volunteer", path="me/attendance", data=None):
+        login = Mock()
+        login.fetchone.return_value = None if token == "invalid" else (
+            8, "Test", "test@example.invalid", "fixture", 3, None, None, role)
+        db.cursor.side_effect = [login, db.cursor.return_value]
+        return request(db, "GET", path, token, data)
+
+    def test_session_scoped_projection_and_exact_total(self):
+        db = Mock()
+        cursor = db.cursor.return_value
+        cursor.fetchall.return_value = [
+            (11, 7, "Present", Decimal("999.99")),
+            dict(attendance_id=10, event_id=9, attendance_status="Absent", hours=Decimal("0.1")),
+        ]
+        self.assertEqual(self.get(db), (200, {
+            "attendance_records": [
+                dict(attendance_id=11, event_id=7, attendance_status="Present", hours="999.99"),
+                dict(attendance_id=10, event_id=9, attendance_status="Absent", hours="0.10"),
+            ],
+            "total_hours": "1000.09",
+        }))
+        cursor.execute.assert_called_once()
+        sql, params = cursor.execute.call_args.args
+        self.assertIn("WHERE volunteer_user_id = ?", sql)
+        self.assertEqual(params, (8,))
+        self.assertIn("ORDER BY event_id, attendance_id", sql)
+        self.assertNotIn("FOR UPDATE", sql)
+        cursor.close.assert_called_once()
+        db.commit.assert_not_called()
+
+    def test_empty_snapshot_does_not_query_again(self):
+        db = Mock()
+        db.cursor.return_value.fetchall.return_value = []
+        self.assertEqual(self.get(db), (200, {"attendance_records": [], "total_hours": "0.00"}))
+        db.cursor.return_value.execute.assert_called_once()
+
+    def test_service_requires_persisted_volunteer(self):
+        db = Mock()
+        for user in (None, actor(), actor("Administrator"), actor("Volunteer", None)):
+            with self.assertRaises(AuthorizationError):
+                AttendanceService(db).view_attendance_and_hours(user)
+        db.cursor.assert_not_called()
+
+    def test_invalid_session_or_wrong_role(self):
+        for options, code in [({"token": None}, 401), ({"token": "invalid"}, 401),
+                              ({"role": "Event Organizer"}, 403), ({"role": "Administrator"}, 403)]:
+            db = Mock()
+            self.assertEqual(self.get(db, **options)[0], code)
+            db.cursor.return_value.execute.assert_not_called()
+
+    def test_identity_overrides(self):
+        for field in ("volunteer_id", "volunteer_user_id", "user_id"):
+            self.assertEqual(self.get(Mock(), path=f"me/attendance?{field}=9")[0], 400)
+            self.assertEqual(self.get(Mock(), data={field: 9})[0], 400)
+
+    def test_database_errors_are_sanitized(self):
+        for stage in ("execute", "fetchall"):
+            db = Mock()
+            cursor = db.cursor.return_value
+            getattr(cursor, stage).side_effect = RuntimeError("private")
+            code, body = self.get(db)
+            self.assertEqual(code, 500)
+            self.assertNotIn("private", str(body))
+            cursor.close.assert_called_once()
             db.rollback.assert_called_once()

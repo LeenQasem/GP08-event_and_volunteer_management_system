@@ -195,5 +195,9 @@ class AttendanceController:
             raise ValueError("hours must be a decimal number")
         return self.attendance_service.record_volunteer_hours(organizer, event_id, volunteer_id, hours)
 
+    def view_attendance_and_hours(self, token):
+        volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)
+        return self.attendance_service.view_attendance_and_hours(volunteer)
+
 
 __all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController", "TaskController", "AttendanceController"]

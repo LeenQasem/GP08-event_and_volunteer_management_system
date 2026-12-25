@@ -1,15 +1,15 @@
-"""FR-16 attendance and FR-17 volunteer hours on the request's non-autocommit connection."""
+"""FR-16 through FR-18 attendance and volunteer hours on the request's non-autocommit connection."""
 
 from contextlib import closing, suppress
 from decimal import Decimal
 
 if __package__:
     from .event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData
-    from .models import ApplicationStatus, Attendance, AttendanceStatus
+    from .models import ApplicationStatus, Attendance, AttendanceStatus, VolunteerParticipationSummary
     from .rbac import AuthorizationError, UserRole, require_role
 else:
     from event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData
-    from models import ApplicationStatus, Attendance, AttendanceStatus
+    from models import ApplicationStatus, Attendance, AttendanceStatus, VolunteerParticipationSummary
     from rbac import AuthorizationError, UserRole, require_role
 
 
@@ -125,8 +125,11 @@ class AttendanceService:
                 raise
             raise EventDatabaseError("volunteer hours could not be recorded") from error
 
-    def calculate_total_hours(self, volunteer_id):
+    def calculate_total_hours(self, volunteer_id, *, records=None):
         _validate_id(volunteer_id)
+        if records is not None:
+            # FR-18 must sum the exact history returned, even if a writer commits during this read.
+            return sum((record.hours_worked for record in records), Decimal("0.00"))
         try:
             with closing(self._connection.cursor()) as cursor:
                 # A locking read sees current hours even after an earlier authentication snapshot.
@@ -137,3 +140,31 @@ class AttendanceService:
                 return Decimal(total).quantize(Decimal("0.01"))
         except Exception as error:
             raise EventDatabaseError("volunteer hours could not be calculated") from error
+
+    def view_attendance_and_hours(self, actor):
+        volunteer = require_role(actor, UserRole.VOLUNTEER)
+        if volunteer.user_id is None:
+            raise AuthorizationError("authentication is required")
+
+        columns = ("attendance_id", "event_id", "attendance_status", "hours")
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                cursor.execute("""SELECT attendance_id, event_id, attendance_status, hours
+                    FROM attendance WHERE volunteer_user_id = ?
+                    ORDER BY event_id, attendance_id""", (volunteer.user_id,))
+                records = []
+                for row in cursor.fetchall():
+                    if not isinstance(row, dict):
+                        row = dict(zip(columns, row))
+                    records.append(Attendance.from_record(dict(row, volunteer_user_id=volunteer.user_id)))
+
+            total = self.calculate_total_hours(volunteer.user_id, records=records)
+            result = VolunteerParticipationSummary(tuple(records), total).to_dict()
+            for record in result["attendance_records"]:
+                del record["volunteer_user_id"]
+                record["hours"] = record["hours"].quantize(Decimal("0.01"))
+            return result
+        except Exception as error:
+            with suppress(Exception):
+                self._connection.rollback()
+            raise EventDatabaseError("attendance history could not be retrieved") from error

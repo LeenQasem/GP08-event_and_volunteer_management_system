@@ -115,6 +115,12 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                               else attendance_controller.record_attendance)
                     result = action(token, int(attendance[1]), int(attendance[2]), payload)
                     return _respond(start_response, HTTPStatus.OK, result)
+            if method == "GET" and path == "/api/me/attendance" and attendance_controller is not None:
+                _event_params(environ, set())
+                if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+                    raise ValueError("attendance history requests take no body")
+                result = attendance_controller.view_attendance_and_hours(token)
+                return _respond(start_response, HTTPStatus.OK, result)
             if method == "GET" and path == "/api/me/tasks" and task_controller is not None:
                 _event_params(environ, set())
                 if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
