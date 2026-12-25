@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -194,6 +195,9 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
         except (RegistrationError, LoginError, UserManagementError, RuntimeError) as error:
             return _respond(start_response, HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(error)})
         except Exception:
+            logging.getLogger(__name__).exception(
+                "Unhandled request error for %s %s", method, path
+            )
             return _respond(start_response, HTTPStatus.INTERNAL_SERVER_ERROR, {"error": "Request could not be completed"})
 
     return app
