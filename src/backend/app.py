@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import date, datetime
+from decimal import Decimal
 from http import HTTPStatus
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -32,6 +33,8 @@ except ImportError:  # pragma: no cover
 def _json_default(value):
     if isinstance(value, (datetime, date)):
         return value.isoformat()
+    if isinstance(value, Decimal):
+        return str(value)
     raise TypeError(f"unsupported JSON value: {type(value).__name__}")
 
 
@@ -51,7 +54,8 @@ def _event_params(environ, allowed):
 
 
 def create_app(auth_controller, admin_controller, frontend_path=None, event_controller=None,
-               exploration_controller=None, application_controller=None, task_controller=None):
+               exploration_controller=None, application_controller=None, task_controller=None,
+               attendance_controller=None):
     """Return a WSGI callable suitable for tests and ``wsgiref`` serving."""
     page = Path(frontend_path) if frontend_path else Path(__file__).resolve().parents[1] / "frontend" / "index.html"
 
@@ -98,6 +102,15 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                     if not re.fullmatch(r"[0-9]{1,20}", decision[1]):
                         raise ValueError("invalid application_id")
                     result = application_controller.decide_application(token, int(decision[1]), payload)
+                    return _respond(start_response, HTTPStatus.OK, result)
+            if method == "PUT" and attendance_controller is not None:
+                attendance = re.fullmatch(r"/api/events/([^/]*)/attendance/([^/]*)", path)
+                if attendance:
+                    _event_params(environ, set())
+                    if not all(re.fullmatch(r"[0-9]{1,20}", part) for part in attendance.groups()):
+                        raise ValueError("invalid event or volunteer ID")
+                    result = attendance_controller.record_attendance(
+                        token, int(attendance[1]), int(attendance[2]), payload)
                     return _respond(start_response, HTTPStatus.OK, result)
             if method == "GET" and path == "/api/me/tasks" and task_controller is not None:
                 _event_params(environ, set())
@@ -179,7 +192,8 @@ def create_app_from_connection(connection, frontend_path=None):
     """Wire the existing services/controllers around an injected DB connection."""
     try:
         from .application_service import ApplicationService
-        from .controllers import (AdminUserController, ApplicationController, AuthController,
+        from .attendance_service import AttendanceService
+        from .controllers import (AdminUserController, ApplicationController, AttendanceController, AuthController,
                                   EventController, EventExplorationController, TaskController)
         from .login_service import LoginService
         from .task_service import TaskService
@@ -187,7 +201,8 @@ def create_app_from_connection(connection, frontend_path=None):
         from .user_management_service import UserManagementService
     except ImportError:  # pragma: no cover
         from application_service import ApplicationService
-        from controllers import (AdminUserController, ApplicationController, AuthController,
+        from attendance_service import AttendanceService
+        from controllers import (AdminUserController, ApplicationController, AttendanceController, AuthController,
                                   EventController, EventExplorationController, TaskController)
         from login_service import LoginService
         from task_service import TaskService
@@ -199,7 +214,8 @@ def create_app_from_connection(connection, frontend_path=None):
     applications = ApplicationService(connection)
     exploration = EventExplorationController(EventExplorationService(connection), login, applications)
     return create_app(auth, admin, frontend_path, EventController(login, EventService(connection)),
-                      exploration, ApplicationController(login, applications), TaskController(login, TaskService(connection)))
+                      exploration, ApplicationController(login, applications), TaskController(login, TaskService(connection)),
+                      AttendanceController(login, AttendanceService(connection)))
 
 
 def serve(connection, host="127.0.0.1", port=8000):

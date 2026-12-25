@@ -169,4 +169,17 @@ class TaskController:
         return {"tasks": self.task_service.view_assigned_tasks(volunteer)}
 
 
-__all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController", "TaskController"]
+class AttendanceController:
+    def __init__(self, login_service, attendance_service):
+        self.login_service = login_service
+        self.attendance_service = attendance_service
+
+    def record_attendance(self, token, event_id, volunteer_id, payload):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        if set(payload) != {"attendance_status"}:
+            raise ValueError("expected only attendance_status")
+        return self.attendance_service.record_attendance(
+            organizer, event_id, volunteer_id, payload["attendance_status"])
+
+
+__all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController", "TaskController", "AttendanceController"]

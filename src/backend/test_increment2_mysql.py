@@ -14,6 +14,7 @@ from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 from threading import Barrier
+from unittest.mock import patch
 from uuid import uuid4
 
 import mysql.connector
@@ -414,6 +415,58 @@ class Increment2MySQL(unittest.TestCase):
         self.assertIn(assignment, (201, 409))
         self.assertEqual(self.rows("SELECT COUNT(*) FROM task_assignments WHERE event_id=?", (self.eid,)),
                          [(int(assignment == 201),)])
+
+    def attendance_fixture(self):
+        self.event()
+        uid, token = self.account()
+        app = self.api("POST", self.apply, 201, token)
+        self.api("PATCH", f"applications/{app['application_id']}/decision", 200,
+                 self.organizer, {"decision": "Approved"})
+        return uid, token, f"{self.path}/attendance/{uid}"
+
+    def test_attendance_preserves_hours_and_rolls_back(self):
+        uid, token, path = self.attendance_fixture()
+        present = {"attendance_status": "Present"}
+        absent = {"attendance_status": "Absent"}
+        _, other = self.account(organizer=True)
+        self.api("PUT", path, 403, other, present)
+        self.api("PUT", path, 403, token, present)
+        second = self.api("POST", "events", 201, self.organizer, dict(self.fields, title="Second"))
+        base = f"events/{second['event_id']}"
+        other_path = f"{base}/attendance/{uid}"
+        self.api("PUT", other_path, 409, self.organizer, present)
+        app = self.api("POST", base + "/applications", 201, token)
+        self.api("PUT", other_path, 409, self.organizer, present)
+        self.api("PATCH", f"applications/{app['application_id']}/decision", 200,
+                 self.organizer, {"decision": "Rejected"})
+        self.api("PUT", other_path, 409, self.organizer, present)
+        self.assertEqual(self.rows("SELECT attendance_id FROM attendance WHERE volunteer_user_id=?", (uid,)), [])
+
+        saved = self.api("PUT", path, 200, self.organizer, present)
+        self.assertEqual(saved, dict(present, attendance_id=saved["attendance_id"], event_id=self.eid,
+                                     volunteer_user_id=uid, hours="0.00"))
+        self.assertEqual(self.api("PUT", path, 200, self.organizer, present), saved)
+        # Seed existing hours without introducing an hours API.
+        with self.connection() as db, closing(db.cursor()) as cur:
+            cur.execute("UPDATE attendance SET hours=3.25 WHERE attendance_id=?", (saved["attendance_id"],))
+            db.commit()
+        updated = self.api("PUT", path, 200, self.organizer, absent)
+        self.assertEqual(updated, dict(saved, attendance_status="Absent", hours="3.25"))
+        with self.connection() as db, patch.object(db, "commit", side_effect=RuntimeError("private")):
+            code, _ = request(db, "PUT", path, self.organizer, present)
+            self.assertEqual(code, 500)
+            with closing(db.cursor()) as cur:
+                cur.execute("SELECT attendance_status, hours FROM attendance WHERE volunteer_user_id=?", (uid,))
+                self.assertEqual(cur.fetchall(), [("Absent", 3.25)])
+
+    def test_race_attendance_on_same_volunteer(self):
+        uid, _, path = self.attendance_fixture()
+        codes = self.race(("PUT", path, self.organizer, {"attendance_status": "Present"}),
+                          ("PUT", path, self.organizer, {"attendance_status": "Absent"}))
+        self.assertEqual(codes, (200, 200))
+        rows = self.rows("SELECT attendance_status, hours FROM attendance "
+                         "WHERE event_id=? AND volunteer_user_id=?", (self.eid, uid))
+        self.assertIn(rows, [[("Present", 0)], [("Absent", 0)]])
 
     def test_race_last_place(self):
         self.event(1)
