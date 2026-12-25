@@ -21,10 +21,11 @@
     target.dataset.kind = kind;
   }
 
-  function safeEventMessage(status, backendMessage = '') {
+  function safeEventMessage(status, backendMessage = '', path = '') {
     const detail = String(backendMessage).toLowerCase();
     if (status === 401) return 'Your session has ended. Sign in again to continue.';
     if (status === 403) return 'Your account does not have permission to perform this action.';
+    if (status === 404 && path === '/api/organizer/events') return 'Organizer events could not be loaded. Restart the backend server and try again.';
     if (status === 404) return 'This event could not be found.';
     if (status === 409 && detail.includes('already applied')) return 'You have already applied for this event.';
     if (status === 409 && detail.includes('full')) return 'This event has no places remaining.';
@@ -43,7 +44,7 @@
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       if (response.status >= 500) throw new Error('The server could not complete your request. Please try again.');
-      const error = new Error(safeEventMessage(response.status, data.error));
+      const error = new Error(safeEventMessage(response.status, data.error, path));
       error.status = response.status;
       throw error;
     }
@@ -267,7 +268,9 @@
   async function refreshOrganizerDetails(id) {
     try {
       const detail = await api(`/api/events/${encodeURIComponent(id)}`);
-      organizerEvents = sortOrganizerEvents(organizerEvents.map(item => eventId(item) === Number(id) ? { ...item, ...detail } : item));
+      organizerEvents = sortOrganizerEvents(organizerEvents.map(item => eventId(item) === Number(id)
+        ? { ...item, ...detail, pending_count: detail.occupied_count ?? item.pending_count }
+        : item));
       renderOrganizerEvents();
       refreshManagedEventOptions();
     } catch { /* The create or edit succeeded; keep the saved response available. */ }
