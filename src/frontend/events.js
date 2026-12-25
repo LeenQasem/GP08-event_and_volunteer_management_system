@@ -69,6 +69,9 @@
     managedApplications = [];
     managedTasks.length = 0;
     attendanceByVolunteer.clear();
+    $('managed-applications').replaceChildren(Object.assign(document.createElement('div'), { className: 'empty-state', textContent: 'Select an event to load applications.' }));
+    $('managed-tasks').replaceChildren(Object.assign(document.createElement('div'), { className: 'empty-state', textContent: 'Select an event to load assigned tasks.' }));
+    $('managed-attendance').replaceChildren(Object.assign(document.createElement('div'), { className: 'empty-state', textContent: 'Select an event to load eligible volunteers.' }));
     appliedIds = new Set();
     applicationStatuses = new Map();
     applicationRequest += 1;
