@@ -218,7 +218,7 @@ Review status is recorded per task in the AI development log.
 - Migrate the standalone HTML/CSS/JavaScript frontend to React if that remains the selected target; assess browser support, accessibility/usability, and field-level feedback. The current pages implement responsive layouts from 320px.
 - Configure and verify production connectivity, hosting, TLS, logging, email and backup/restore procedures. These deployment and operations features are not established by local development verification.
 - Extend validation to security, load, portability, recovery, and cross-browser compatibility scenarios.
-- Obtain student review of AI-assisted changes and update the AI log.
+- Obtain student review for future Increment 4 (`v0.4.0`) and `v1.0.0` AI-assisted changes.
 
 ## 12. Conclusion
 
