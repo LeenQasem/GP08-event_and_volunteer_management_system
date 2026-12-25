@@ -91,6 +91,14 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
             if method == "POST" and path == "/api/admin/users/role":
                 result = admin_controller.assign_role(token, payload.get("user_id"), payload.get("role"))
                 return _respond(start_response, HTTPStatus.OK, result)
+            if method == "PATCH" and application_controller is not None:
+                decision = re.fullmatch(r"/api/applications/([^/]*)/decision", path)
+                if decision:
+                    _event_params(environ, set())
+                    if not re.fullmatch(r"[0-9]{1,20}", decision[1]):
+                        raise ValueError("invalid application_id")
+                    result = application_controller.decide_application(token, int(decision[1]), payload)
+                    return _respond(start_response, HTTPStatus.OK, result)
             if method == "GET" and application_controller is not None:
                 if path == "/api/me/applications":
                     _event_params(environ, set())

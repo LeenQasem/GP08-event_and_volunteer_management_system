@@ -12,11 +12,11 @@ else:
 
 
 _COLUMNS = ("event_id", "title", "description", "event_date", "location",
-            "required_capacity", "status", "organizer_user_id", "pending_count")
+            "required_capacity", "status", "organizer_user_id", "occupied_count")
 _SELECT = """SELECT e.event_id, e.title, e.description, e.event_date, e.location,
        e.required_capacity, e.status, e.organizer_user_id,
        (SELECT COUNT(*) FROM event_applications AS a
-        WHERE a.event_id = e.event_id AND a.status = 'Pending') AS pending_count
+        WHERE a.event_id = e.event_id AND a.status IN ('Pending', 'Approved')) AS occupied_count
 FROM events AS e"""
 _DETAILS = _SELECT + " WHERE e.event_id = ?"
 _AVAILABLE = f"""SELECT * FROM (
@@ -26,7 +26,7 @@ _AVAILABLE = f"""SELECT * FROM (
       AND (? IS NULL OR LOCATE(?, e.location) > 0)
       AND (LOCATE(?, e.title) > 0 OR LOCATE(?, e.description) > 0)
 ) AS candidates
-WHERE pending_count < required_capacity
+WHERE occupied_count < required_capacity
 ORDER BY event_date, event_id"""
 
 
@@ -41,7 +41,7 @@ def _public_event(row):
     event = Event.from_record(record)
     result = event.to_dict()
     del result["organizer_user_id"]
-    remaining = max(0, event.required_capacity - record["pending_count"])
+    remaining = max(0, event.required_capacity - record["occupied_count"])
     result["available_capacity"] = remaining if event.is_open_for_applications() else 0
     return result
 

@@ -142,6 +142,12 @@ class ApplicationController:
         organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
         return {"applications": self.application_service.view_event_applications(organizer, event_id)}
 
+    def decide_application(self, token, application_id, payload):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        if set(payload) != {"decision"}:
+            raise ValueError("expected only decision")
+        return self.application_service.decide_application(organizer, application_id, payload["decision"])
+
     def view_application_statuses(self, token):
         volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)
         return {"applications": self.application_service.view_application_statuses(volunteer)}

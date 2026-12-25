@@ -285,6 +285,63 @@ class Increment2MySQL(unittest.TestCase):
         self.assertNotEqual(session1, session2)
         return code1, code2
 
+    def submit_for_decision(self):
+        _, token = self.account()
+        application = self.api("POST", self.apply, 201, token)
+        return token, f"applications/{application['application_id']}/decision"
+
+    def test_decisions_preserve_capacity_and_uniqueness(self):
+        self.event(2)
+        first, approve = self.submit_for_decision()
+        second, reject = self.submit_for_decision()
+        _, other = self.account(organizer=True)
+        _, third = self.account()
+        self.api("PATCH", approve, 403, other, {"decision": "Approved"})
+        result = self.api("PATCH", approve, 200, self.organizer, {"decision": "Approved"})
+        self.assertEqual(result["status"], "Approved")
+        self.api("PATCH", approve, 409, self.organizer, {"decision": "Rejected"})
+        self.visible(False)
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 0)
+        self.api("POST", self.apply, 409, third)
+        self.api("PATCH", self.path, 409, self.organizer, {"required_capacity": 1})
+        self.api("PATCH", reject, 200, self.organizer, {"decision": "Rejected"})
+        self.visible(True)
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 1)
+        for token, status in ((first, "Approved"), (second, "Rejected")):
+            history = self.api("GET", "me/applications", 200, token)["applications"]
+            self.assertEqual([a["status"] for a in history], [status])
+            self.api("POST", self.apply, 409, token)
+        self.api("POST", self.apply, 201, third)
+        self.visible(False)
+
+    def test_race_approvals_at_limit(self):
+        self.event(2)
+        _, left = self.submit_for_decision()
+        _, right = self.submit_for_decision()
+        # Seed an oversubscribed event to exercise the independent approval limit.
+        with self.connection() as db, closing(db.cursor()) as cur:
+            cur.execute("UPDATE events SET required_capacity=1 WHERE event_id=?", (self.eid,))
+            db.commit()
+        def approve(path):
+            return ("PATCH", path, self.organizer, {"decision": "Approved"})
+
+        codes = self.race(approve(left), approve(right))
+        self.assertCountEqual(codes, [200, 409])
+        remaining = right if codes[0] == 200 else left
+        self.assertEqual(self.state(), ("Open", 1, 1))
+        self.api("PATCH", remaining, 200, self.organizer, {"decision": "Rejected"})
+        self.assertEqual(self.rows("SELECT status FROM event_applications WHERE event_id=? ORDER BY status",
+                                   (self.eid,)), [("Approved",), ("Rejected",)])
+        self.visible(False)
+
+    def test_race_decisions_on_same_application(self):
+        self.event(1)
+        _, path = self.submit_for_decision()
+        codes = self.race(("PATCH", path, self.organizer, {"decision": "Approved"}),
+                          ("PATCH", path, self.organizer, {"decision": "Rejected"}))
+        self.assertCountEqual(codes, [200, 409])
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], int(codes[1] == 200))
+
     def test_race_last_place(self):
         self.event(1)
         _, first = self.account()
