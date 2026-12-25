@@ -51,7 +51,7 @@ def _event_params(environ, allowed):
 
 
 def create_app(auth_controller, admin_controller, frontend_path=None, event_controller=None,
-               exploration_controller=None, application_controller=None):
+               exploration_controller=None, application_controller=None, task_controller=None):
     """Return a WSGI callable suitable for tests and ``wsgiref`` serving."""
     page = Path(frontend_path) if frontend_path else Path(__file__).resolve().parents[1] / "frontend" / "index.html"
 
@@ -113,6 +113,14 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                         raise ValueError("invalid event_id")
                     result = application_controller.view_event_applications(token, int(listing[1]))
                     return _respond(start_response, HTTPStatus.OK, result)
+            if method == "POST" and task_controller is not None:
+                assignment = re.fullmatch(r"/api/events/([^/]*)/tasks", path)
+                if assignment:
+                    _event_params(environ, set())
+                    if not re.fullmatch(r"[0-9]{1,20}", assignment[1]):
+                        raise ValueError("invalid event_id")
+                    result = task_controller.assign_task(token, int(assignment[1]), payload)
+                    return _respond(start_response, HTTPStatus.CREATED, result)
             if method == "POST" and exploration_controller is not None:
                 submission = re.fullmatch(r"/api/events/([^/]*)/applications", path)
                 if submission:
@@ -167,15 +175,17 @@ def create_app_from_connection(connection, frontend_path=None):
     try:
         from .application_service import ApplicationService
         from .controllers import (AdminUserController, ApplicationController, AuthController,
-                                  EventController, EventExplorationController)
+                                  EventController, EventExplorationController, TaskController)
         from .login_service import LoginService
+        from .task_service import TaskService
         from .registration_service import RegistrationService
         from .user_management_service import UserManagementService
     except ImportError:  # pragma: no cover
         from application_service import ApplicationService
         from controllers import (AdminUserController, ApplicationController, AuthController,
-                                  EventController, EventExplorationController)
+                                  EventController, EventExplorationController, TaskController)
         from login_service import LoginService
+        from task_service import TaskService
         from registration_service import RegistrationService
         from user_management_service import UserManagementService
     registration, login = RegistrationService(connection), LoginService(connection)
@@ -184,7 +194,7 @@ def create_app_from_connection(connection, frontend_path=None):
     applications = ApplicationService(connection)
     exploration = EventExplorationController(EventExplorationService(connection), login, applications)
     return create_app(auth, admin, frontend_path, EventController(login, EventService(connection)),
-                      exploration, ApplicationController(login, applications))
+                      exploration, ApplicationController(login, applications), TaskController(login, TaskService(connection)))
 
 
 def serve(connection, host="127.0.0.1", port=8000):

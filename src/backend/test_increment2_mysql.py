@@ -342,6 +342,50 @@ class Increment2MySQL(unittest.TestCase):
         self.assertCountEqual(codes, [200, 409])
         self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], int(codes[1] == 200))
 
+    def test_tasks_require_same_event_approval_and_allow_multiple(self):
+        self.event(1)
+        uid, token = self.account()
+        task = dict(volunteer_user_id=uid, task_name=" Welcome ", task_description="Greet guests")
+        path = self.path + "/tasks"
+        self.api("POST", path, 409, self.organizer, task)
+        app = self.api("POST", self.apply, 201, token)
+        self.api("POST", path, 409, self.organizer, task)
+        self.api("PATCH", f"applications/{app['application_id']}/decision", 200,
+                 self.organizer, {"decision": "Approved"})
+        _, other = self.account(organizer=True)
+        self.api("POST", path, 403, other, task)
+        self.api("POST", path, 403, token, task)
+        second = self.api("POST", "events", 201, self.organizer, dict(self.fields, title="Another event"))
+        other_path = f"events/{second['event_id']}"
+        self.api("POST", other_path + "/tasks", 409, self.organizer, task)
+        rejected = self.api("POST", other_path + "/applications", 201, token)
+        self.api("PATCH", f"applications/{rejected['application_id']}/decision", 200,
+                 self.organizer, {"decision": "Rejected"})
+        self.api("POST", other_path + "/tasks", 409, self.organizer, task)
+        ids = []
+        for _ in range(2):
+            saved = self.api("POST", path, 201, self.organizer, task)
+            ids.append(saved["task_assignment_id"])
+            self.assertEqual(saved, dict(task, task_name="Welcome", task_assignment_id=ids[-1], event_id=self.eid))
+        self.assertNotEqual(*ids)
+        self.assertEqual(self.rows("SELECT task_assignment_id, event_id, task_name, task_description "
+                                   "FROM task_assignments WHERE volunteer_user_id=? ORDER BY task_assignment_id",
+                                   (uid,)), [(key, self.eid, "Welcome", "Greet guests") for key in sorted(ids)])
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 0)
+
+    def test_race_approval_and_task_assignment(self):
+        self.event(1)
+        uid, token = self.account()
+        app = self.api("POST", self.apply, 201, token)
+        decision = f"applications/{app['application_id']}/decision"
+        task = dict(volunteer_user_id=uid, task_name="Setup", task_description="Arrange chairs")
+        approval, assignment = self.race(("PATCH", decision, self.organizer, {"decision": "Approved"}),
+                                         ("POST", self.path + "/tasks", self.organizer, task))
+        self.assertEqual(approval, 200)
+        self.assertIn(assignment, (201, 409))
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM task_assignments WHERE event_id=?", (self.eid,)),
+                         [(int(assignment == 201),)])
+
     def test_race_last_place(self):
         self.event(1)
         _, first = self.account()

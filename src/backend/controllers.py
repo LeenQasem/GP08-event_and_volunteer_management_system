@@ -153,4 +153,16 @@ class ApplicationController:
         return {"applications": self.application_service.view_application_statuses(volunteer)}
 
 
-__all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController"]
+class TaskController:
+    def __init__(self, login_service, task_service):
+        self.login_service = login_service
+        self.task_service = task_service
+
+    def assign_task(self, token, event_id, payload):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        if set(payload) != {"volunteer_user_id", "task_name", "task_description"}:
+            raise ValueError("expected volunteer_user_id, task_name and task_description")
+        return self.task_service.assign_task(organizer, event_id, **payload)
+
+
+__all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController", "TaskController"]
