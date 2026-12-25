@@ -32,8 +32,8 @@
     </section>
 
     <section class="panel glass-surface" id="organizer-panel" hidden aria-labelledby="organizer-title">
-      <div class="section-heading"><div><p class="eyebrow">Organizer workspace</p><h2 id="organizer-title">Manage your events</h2><p class="section-copy">Create events and manage events created during this page session.</p></div></div>
-      <p class="notice" id="organizer-list-note" role="status">The API does not currently expose an organizer event-list route. Events created during this page session are shown here; older events cannot be loaded.</p>
+      <div class="section-heading"><div><p class="eyebrow">Organizer workspace</p><h2 id="organizer-title">Manage your events</h2><p class="section-copy">Create and manage all events associated with your account.</p></div></div>
+      <p class="notice" id="organizer-list-note" role="status" aria-live="polite"></p>
       <form class="event-form" id="event-form" novalidate>
         <div class="field full"><label for="event-title">Title</label><input id="event-title" maxlength="150" required aria-describedby="event-title-error"><p class="field-error" id="event-title-error"></p></div>
         <div class="field full"><label for="event-description">Description</label><textarea id="event-description" maxlength="65535" required aria-describedby="event-description-error"></textarea><p class="field-error" id="event-description-error"></p></div>
@@ -45,7 +45,7 @@
       <p class="notice" id="organizer-notice" role="status" aria-live="polite"></p>
       <div class="event-list" id="organizer-events" aria-live="polite"></div>
       <div class="increment-workspace" id="organizer-workspace">
-        <div class="section-heading"><div><p class="eyebrow">Applications, tasks &amp; attendance</p><h2>Volunteer coordination</h2><p class="section-copy">Choose an event created during this page session to manage its applicants and approved volunteers.</p></div></div>
+        <div class="section-heading"><div><p class="eyebrow">Applications, tasks &amp; attendance</p><h2>Volunteer coordination</h2><p class="section-copy">Choose one of your events to manage its applicants and approved volunteers.</p></div></div>
         <div class="field"><label for="managed-event">Event</label><select id="managed-event"><option value="">Create an event first</option></select></div>
         <p class="notice" id="management-note" role="status" aria-live="polite"></p>
         <div class="workspace-grid">

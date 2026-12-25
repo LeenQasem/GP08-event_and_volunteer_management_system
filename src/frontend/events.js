@@ -8,6 +8,7 @@
   let user = null;
   let availableEvents = [];
   let organizerEvents = [];
+  let organizerRequest = 0;
   let editingId = null;
   let appliedIds = new Set();
   let applicationStatuses = new Map();
@@ -62,15 +63,22 @@
     $('session-name').textContent = user ? `Welcome, ${user.full_name || 'community member'}` : 'Browse available events';
     $('page-subtitle').textContent = roleName() === 'Event Organizer' ? 'Create and manage events, or explore what the community is offering.' : roleName() === 'Volunteer' ? 'Discover open events and apply to volunteer.' : 'Browse open events and find a way to contribute.';
     $('organizer-panel').hidden = roleName() !== 'Event Organizer';
-    $('organizer-list-note').textContent = 'The API does not currently provide an organizer event-list route. Events created during this page session appear below; older events cannot be loaded.';
+    organizerRequest += 1;
     organizerEvents = [];
+    selectedManagedEvent = '';
+    managedApplications = [];
+    managedTasks.length = 0;
+    attendanceByVolunteer.clear();
     appliedIds = new Set();
     applicationStatuses = new Map();
     applicationRequest += 1;
     applicationSync = roleName() === 'Volunteer' ? 'loading' : 'not-volunteer';
     renderOrganizerEvents();
+    refreshManagedEventOptions();
     renderAvailableEvents();
     if (roleName() === 'Volunteer') loadAppliedEventIds();
+    else if (roleName() === 'Event Organizer') loadOrganizerEvents();
+    else notice($('organizer-list-note'), 'Sign in as an Event Organizer to load your events.');
   }
 
   function eventId(item) { return Number(item.event_id); }
@@ -158,9 +166,37 @@
   function renderOrganizerEvents() {
     const target = $('organizer-events'); target.replaceChildren();
     if (!organizerEvents.length) {
-      const empty = document.createElement('div'); empty.className = 'empty-state'; empty.textContent = 'Events created during this page session will appear here.'; target.append(empty); return;
+      const empty = document.createElement('div'); empty.className = 'empty-state'; empty.textContent = 'You have not created any events yet.'; target.append(empty); return;
     }
     organizerEvents.forEach(item => target.append(makeCard(item, true)));
+  }
+
+  function sortOrganizerEvents(events) {
+    return [...events].sort((left, right) => String(left.event_date || '').localeCompare(String(right.event_date || '')) || eventId(left) - eventId(right));
+  }
+
+  async function loadOrganizerEvents() {
+    const request = ++organizerRequest;
+    const requestToken = token;
+    $('organizer-events').innerHTML = '<div class="empty-state">Loading your events…</div>';
+    notice($('organizer-list-note'), 'Loading your events…');
+    refreshManagedEventOptions();
+    try {
+      const data = await api('/api/organizer/events');
+      if (request !== organizerRequest || requestToken !== token || roleName() !== 'Event Organizer') return;
+      organizerEvents = sortOrganizerEvents(Array.isArray(data.events) ? data.events : []);
+      renderOrganizerEvents();
+      refreshManagedEventOptions();
+      notice($('organizer-list-note'), organizerEvents.length
+        ? `${organizerEvents.length} event(s) loaded.`
+        : 'You have not created any events yet.');
+    } catch (error) {
+      if (request !== organizerRequest || requestToken !== token || roleName() !== 'Event Organizer') return;
+      organizerEvents = [];
+      renderOrganizerEvents();
+      refreshManagedEventOptions();
+      notice($('organizer-list-note'), error.message, 'error');
+    }
   }
 
   async function loadEvents(filters = {}) {
@@ -214,9 +250,9 @@
       const path = wasEditing ? `/api/events/${encodeURIComponent(editingId)}` : '/api/events';
       const result = await api(path, { method: wasEditing ? 'PATCH' : 'POST', body: JSON.stringify(payload) });
       const saved = result.event || result;
-      organizerEvents = wasEditing
+      organizerEvents = sortOrganizerEvents(wasEditing
         ? organizerEvents.map(item => eventId(item) === editingId ? { ...item, ...saved } : item)
-        : [saved, ...organizerEvents];
+        : [...organizerEvents, saved]);
       refreshManagedEventOptions();
       notice($('organizer-notice'), wasEditing ? 'Event updated.' : 'Event created.', 'success');
       $('event-form').reset(); editingId = null; $('event-submit').querySelector('span').textContent = 'Create event'; $('event-edit-cancel').hidden = true; renderOrganizerEvents();
@@ -228,8 +264,9 @@
   async function refreshOrganizerDetails(id) {
     try {
       const detail = await api(`/api/events/${encodeURIComponent(id)}`);
-      organizerEvents = organizerEvents.map(item => eventId(item) === Number(id) ? { ...item, ...detail } : item);
+      organizerEvents = sortOrganizerEvents(organizerEvents.map(item => eventId(item) === Number(id) ? { ...item, ...detail } : item));
       renderOrganizerEvents();
+      refreshManagedEventOptions();
     } catch { /* The create or edit succeeded; keep the saved response available. */ }
   }
 
@@ -246,8 +283,9 @@
     if (!window.confirm('Cancel this event? Cancelled events cannot accept new applications.')) return;
     try {
       const result = await api(`/api/events/${encodeURIComponent(eventId(item))}/cancel`, { method: 'PATCH', body: '{}' });
-      organizerEvents = organizerEvents.map(event => eventId(event) === eventId(item) ? { ...event, ...(result.event || result) } : event);
+      organizerEvents = sortOrganizerEvents(organizerEvents.map(event => eventId(event) === eventId(item) ? { ...event, ...(result.event || result) } : event));
       renderOrganizerEvents();
+      refreshManagedEventOptions();
       notice($('organizer-notice'), 'Event cancelled. It can no longer accept applications.', 'success');
     } catch (error) { notice($('organizer-notice'), error.message, 'error'); }
   }

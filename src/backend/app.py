@@ -174,6 +174,12 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                     result = exploration_controller.view_event_details(int(detail[1]))
                     return _respond(start_response, HTTPStatus.OK, result)
             if event_controller is not None:
+                if method == "GET" and path == "/api/organizer/events":
+                    _event_params(environ, set())
+                    if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+                        raise ValueError("organizer event requests take no body")
+                    return _respond(start_response, HTTPStatus.OK,
+                                    event_controller.view_organizer_events(token))
                 if method == "POST" and path == "/api/events":
                     result = event_controller.create_event(token, payload)
                     return _respond(start_response, HTTPStatus.CREATED, result)
