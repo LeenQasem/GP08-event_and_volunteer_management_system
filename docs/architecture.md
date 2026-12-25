@@ -2,9 +2,9 @@
 
 ## Scope and technology
 
-The browser client includes the Increment 1 account interface and the Increment 2 event interface in `src/frontend/events.html`, `events.css`, and `events.js`. The [WSGI application](../src/backend/app.py) serves these assets and implements UC01–UC06 with Python and MySQL. React remains a planned client technology. [Local setup](../README.md#running-the-backend-locally) uses the pinned MySQL connector.
+The browser client includes the Increment 1 account interface and the Increment 2–3 event and participation workflows in `src/frontend/events.html`, `events.css`, and `events.js`. The [WSGI application](../src/backend/app.py) serves these assets and implements UC01–UC06 with Python and MySQL. React remains a planned client technology. [Local setup](../README.md#running-the-backend-locally) uses the pinned MySQL connector.
 
-Increment 1 covers accounts, authentication and role management. Increment 2 adds organizer event management (UC03) and public discovery with authenticated volunteer submission (UC04). The Increment 2 browser workflows are integrated and locally verified.
+Increment 1 covers accounts, authentication and role management. Increment 2 adds organizer event management (UC03) and public discovery with authenticated volunteer submission (UC04). Increment 3 adds application decisions/status, task assignment/views, attendance/hours, and persistent organizer event loading. Increments 1–3 are integrated across the database, WSGI API and standalone browser client. Increment 4 statistics, React migration and production deployment remain planned.
 
 ## Simplified architectural structure
 
@@ -126,14 +126,18 @@ The [WSGI routes](../src/backend/app.py) delegate to [controllers](../src/backen
 
 | Workflow | Controller and service | Responsibility |
 |---|---|---|
+| Organizer event loading | `EventController` and [EventService](../src/backend/event_service.py) | `GET /api/organizer/events` returns the authenticated organizer's Open and Cancelled events ordered by event date and event ID. The service filters by session-derived `organizer_user_id`. |
 | UC05 Application Management | `ApplicationController` and [ApplicationService](../src/backend/application_service.py) | Review owned events, decide applications and list personal statuses. FR-10 submission stays with `EventExplorationController`. |
 | UC06 Participation Management | `TaskController` and [TaskService](../src/backend/task_service.py) | Assign tasks and list personal assignments. |
 | UC06 Participation Management | `AttendanceController` and [AttendanceService](../src/backend/attendance_service.py) | Record attendance, replace hours and return a personal `VolunteerParticipationSummary`. |
 
-Send `Authorization: Bearer <access_token>` on every request. Organizer routes require ownership of the associated event. Only Volunteers can use `/api/me/*`. The session supplies the caller ID. A volunteer ID on an organizer request identifies the participant. IDs are positive unsigned 64-bit integers. These routes reject query parameters, nonempty GET bodies and extra write fields. Send writes as JSON objects.
+The [browser event page](../src/frontend/events.html) and its [JavaScript controller](../src/frontend/events.js) request `GET /api/organizer/events` when an Organizer loads the page or changes the active session. They render the returned events in **Manage your events** and in the **Volunteer coordination** selector; create, edit and cancel responses keep the displayed list synchronized. The same page renders the Increment 3 Volunteer Workspace from the three `/api/me/*` reads and the Organizer Volunteer Coordination workflows for application decisions, task assignment, attendance and hours.
+
+Send `Authorization: Bearer <access_token>` on every request. Organizer routes require the Event Organizer role; event-specific operations also verify ownership. Only Volunteers can use `/api/me/*`. The session supplies the caller ID. A volunteer ID on an organizer request identifies the participant. IDs are positive unsigned 64-bit integers. These routes reject query parameters, nonempty GET bodies and extra write fields. Send writes as JSON objects.
 
 | FR | Method and path | Role | Exact body example | Success |
 |---|---|---|---|---|
+| FR-05/FR-06 support | `GET /api/organizer/events` | Event Organizer | None | 200 `{"events":[…]}` with all owned Open and Cancelled events, ordered by date then ID |
 | FR-11 | `GET /api/events/{event_id}/applications` | Organizer | None | 200 `{"applications":[…]}` with application fields plus `full_name`, oldest first |
 | FR-12 | `PATCH /api/applications/{application_id}/decision` | Organizer | `{"decision":"Approved"}` or `{"decision":"Rejected"}` | 200 application |
 | FR-13 | `GET /api/me/applications` | Volunteer | None | 200 `{"applications":[…]}` with `application_id`, `event_id`, `title`, `event_date`, `status`, `submitted_at`, newest first |
@@ -169,7 +173,7 @@ Errors use `{"error":"message"}`. Expect 400 for invalid input, 401 for missing 
 
 The team must clarify application email delivery and failure handling ([UC05](use_case_descriptions.md)), hours policy for Absent records and participation after cancellation. Currently all valid stored hours count, including Absent records. Cancellation still blocks new applications. No additional participation restriction applies. The [class diagram](../uml/class%20diagrams/CD%20Increment%203.puml) includes task status and attendance recording time, which the [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%203.puml) and schema omit. Neither field appears in the API.
 
-Database owners should update [reference SQL](../src/database/operations.sql) for cumulative capacity, all-status duplicates and separate FR-16/FR-17 writes. The browser client still covers Increments 1–2. See [backend verification and demo](testing.md#increment-3-backend-verification).
+Database owners should update [reference SQL](../src/database/operations.sql) for cumulative capacity, all-status duplicates and separate FR-16/FR-17 writes. The Increment 3 browser workflows are implemented; the static frontend remains separate from the planned React target. See [verification](testing.md#increment-3-backend-verification).
 
 ## Later-increment boundary
 

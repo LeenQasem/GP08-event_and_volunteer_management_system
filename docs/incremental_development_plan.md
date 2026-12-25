@@ -2,7 +2,7 @@
 
 ## Four-Increment Roadmap
 
-The roadmap separates design milestones (`-design`) from working releases. UC01–UC02 cover accounts and access, UC03–UC04 cover event management and exploration, UC05–UC06 cover participation workflows, and UC07 covers statistics. Version labels identify plan checkpoints. Increment 2 (`v0.2.0`) backend, database, and frontend integration is implemented and verified.
+The roadmap separates design milestones (`-design`) from working releases. UC01–UC02 cover accounts and access, UC03–UC04 cover event management and exploration, UC05–UC06 cover participation workflows, and UC07 covers statistics. Version labels identify plan checkpoints. Increments 1–3 are integrated and verified across the database, Python WSGI API and browser frontend. Increment 4 statistics remain planned.
 
 | Version | Type | Capability / Scope | Deliverable / Evidence | Requirements / Design Links |
 |---|---|---|---|---|
@@ -11,7 +11,7 @@ The roadmap separates design milestones (`-design`) from working releases. UC01�
 | v0.2.0-design | Design | Event Management & Exploration (UC03, UC04) | [Class diagram](../uml/class%20diagrams/CD%20Increment%202.puml) and [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml) | [Use cases](use_case_descriptions.md), [implementation differences](architecture.md#increment-2-design-differences) |
 | v0.2.0 | Working | Event Management & Exploration (UC03, UC04) | Backend API, MySQL persistence, and browser UI (`events.html`, `events.css`, `events.js`) implemented and verified; tests and local browser demo complete | [FR-05–FR-10](traceability_matrix.md), [API and implementation](architecture.md#increment-2-api), [test evidence](testing.md#increment-2-verification) |
 | v0.3.0-design | Design | Applications, Tasks & Attendance (UC05, UC06) | Updated UML and tasks/attendance ERD | [FR-11–FR-18](requirements.md); planned diagrams: `uml/increment3/use_case.puml`, `uml/increment3/class_diagram.puml`, `uml/increment3/erd.puml`, `uml/increment3/sequence_*.puml` |
-| v0.3.0 | Working | Applications, Tasks & Attendance (UC05, UC06) | Approval/task/hours code, tests, demo | [FR-11–FR-18](requirements.md); planned modules: Application and Attendance; tests: `tests/applications/`, `tests/attendance/` |
+| v0.3.0 | Working | Applications, Tasks & Attendance (UC05, UC06) | MySQL migration, WSGI API, Volunteer Workspace, Organizer Volunteer Coordination workflows and persistent organizer event loading; tests and browser verification | [FR-11–FR-18](requirements.md); [API](architecture.md#increment-3-api); [verification](testing.md#increment-3-backend-verification) |
 | v0.4.0-design | Design | Statistics & Analytics (UC07) | Updated metrics UML | [FR-19, FR-21](requirements.md); planned diagrams: `uml/increment4/use_case.puml`, `uml/increment4/class_diagram.puml`, `uml/increment4/sequence_*.puml` |
 | v0.4.0 | Working | Statistics & Analytics (UC07) | Reporting/statistics code, tests, demo | [FR-19, FR-21](requirements.md); planned module: Analytics; tests: `tests/analytics/` |
 | v1.0.0 | Final Integration | Full Event & Volunteer Management System | Integrated code, full test suite, release demo | [FR-01–FR-21](requirements.md); all modules; `tests/e2e/` |
@@ -93,13 +93,13 @@ The roadmap separates design milestones (`-design`) from working releases. UC01�
 
 **Main Question:** Can organizers process applications, assign eligible volunteers, and record participation accurately?
 
-**Tools:** React, Python, MySQL, Git/GitHub, Python standard-library `unittest` runner.
+**Tools:** HTML/CSS/JavaScript browser client, Python WSGI, MySQL Connector/Python, MySQL and Python standard-library `unittest` runner.
 
 **Acceptance Criteria:**
 
-- Application decisions, task assignment, attendance, and hours implement FR-11–FR-18.
-- `tests/applications/` and `tests/attendance/` cover authorization, capacity, eligibility, and non-negative hour calculations.
-- Demo covers UC05/UC06 and their validation/error paths.
+- Application decisions/status, task assignment/views, attendance and hours implement FR-11–FR-18 across MySQL, the WSGI API and browser UI.
+- `src/backend/test_application_service.py`, `test_task_service.py`, `test_attendance_service.py`, `test_api_routes.py` and `test_increment2_mysql.py` cover authorization, capacity, eligibility, and hour calculations.
+- Browser workflows cover the Volunteer Workspace and Organizer Volunteer Coordination, including validation and API error responses. `GET /api/organizer/events` loads saved events across sessions.
 
 ### v0.4.0-design — Statistics & Analytics design
 
