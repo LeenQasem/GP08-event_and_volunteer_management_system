@@ -93,7 +93,7 @@ class ApplicationStatusRouteTests(unittest.TestCase):
 
 class ApplicationListingRouteTests(unittest.TestCase):
     def request(self, event_id="7", token="valid", role="Event Organizer",
-                event=(4,), rows=(), query="", failure=None):
+                event=(4,), rows=(), query="", failure=None, body=b""):
         db, login, listing = Mock(), Mock(), Mock()
         db.cursor.side_effect = [login, listing]
         login.fetchone.return_value = None if token == "invalid" else (
@@ -102,7 +102,7 @@ class ApplicationListingRouteTests(unittest.TestCase):
         listing.fetchall.return_value = rows
         listing.execute.side_effect = failure
         environ = {"REQUEST_METHOD": "GET", "PATH_INFO": f"/api/events/{event_id}/applications",
-                   "QUERY_STRING": query, "wsgi.input": io.BytesIO()}
+                   "QUERY_STRING": query, "CONTENT_LENGTH": str(len(body)), "wsgi.input": io.BytesIO(body)}
         if token:
             environ["HTTP_AUTHORIZATION"] = "Bearer " + token
         start = Mock()
@@ -128,6 +128,11 @@ class ApplicationListingRouteTests(unittest.TestCase):
             self.assertEqual(self.request(role=role)[0], 403)
         self.assertEqual(self.request(event=(5,))[0], 403)
         self.assertEqual(self.request(event=None)[0], 404)
+
+    def test_rejects_nonempty_listing_body(self):
+        for body in (b'{}', b'{"organizer_user_id":9}'):
+            with self.subTest(body=body):
+                self.assertEqual(self.request(body=body)[0], 400)
 
     def test_invalid_id_and_organizer_override(self):
         for value in ("", "abc", "-1", "0", str(2**64), "1" * 21):

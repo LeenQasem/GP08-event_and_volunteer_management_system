@@ -136,6 +136,8 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                 listing = re.fullmatch(r"/api/events/([^/]*)/applications", path)
                 if listing:
                     _event_params(environ, set())
+                    if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+                        raise ValueError("application listing requests take no body")
                     if not re.fullmatch(r"[0-9]{1,20}", listing[1]):
                         raise ValueError("invalid event_id")
                     result = application_controller.view_event_applications(token, int(listing[1]))

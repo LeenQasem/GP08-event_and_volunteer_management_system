@@ -595,6 +595,63 @@ class Increment2MySQL(unittest.TestCase):
             self.assertEqual(response["attendance_records"][0]["hours"], expected)
             self.assertEqual(response["total_hours"], expected)
 
+    def test_increment3_application_to_participation(self):
+        # Drive UC05 and UC06 using the IDs published by the previous API responses.
+        self.event(2)
+        self.api("PATCH", self.path, 200, self.organizer, {"location": "North gate"})
+        first, volunteer = self.account()
+        second, rejected = self.account()
+        for token in (volunteer, rejected):
+            self.api("POST", self.apply, 201, token)
+
+        _, other = self.account(organizer=True)
+        self.api("GET", self.apply, 403, other)
+        pending = self.api("GET", self.apply, 200, self.organizer)["applications"]
+        self.assertEqual([(a["volunteer_user_id"], a["status"]) for a in pending],
+                         [(first, "Pending"), (second, "Pending")])
+        for application, decision, token in zip(pending, ("Approved", "Rejected"), (volunteer, rejected)):
+            path = f"applications/{application['application_id']}/decision"
+            saved = self.api("PATCH", path, 200, self.organizer, {"decision": decision})
+            mine = self.api("GET", "me/applications", 200, token)["applications"]
+            self.assertEqual([(a["application_id"], a["status"]) for a in mine],
+                             [(saved["application_id"], decision)])
+
+        reviewed = self.api("GET", self.apply, 200, self.organizer)["applications"]
+        self.assertEqual([a["status"] for a in reviewed], ["Approved", "Rejected"])
+        uid = reviewed[0]["volunteer_user_id"]
+        task = self.api("POST", self.path + "/tasks", 201, self.organizer,
+                        dict(volunteer_user_id=uid, task_name="Welcome", task_description="Check guests in"))
+        self.assertEqual(self.api("GET", "me/tasks", 200, volunteer)["tasks"],
+                         [{k: v for k, v in task.items() if k != "volunteer_user_id"}])
+
+        path = f"{self.path}/attendance/{uid}"
+        attendance = self.api("PUT", path, 200, self.organizer, {"attendance_status": "Present"})
+        recorded = self.api("PATCH", path + "/hours", 200, self.organizer, {"hours": "2.75"})
+        self.assertEqual(recorded, dict(attendance, hours="2.75", total_hours="2.75"))
+        history = self.api("GET", "me/attendance", 200, volunteer)
+        self.assertEqual(history, {"attendance_records": [
+            dict(attendance_id=attendance["attendance_id"], event_id=self.eid,
+                 attendance_status="Present", hours="2.75")], "total_hours": "2.75"})
+        self.assertEqual(self.api("GET", "me/tasks", 200, rejected)["tasks"], [])
+        self.assertEqual(self.api("GET", "me/attendance", 200, rejected),
+                         {"attendance_records": [], "total_hours": "0.00"})
+        self.assertEqual(self.api("GET", self.path, 200)["available_capacity"], 1)
+
+    def test_increment3_foreign_keys_reject_orphans(self):
+        self.event()
+        uid, _ = self.account()
+        statements = (
+            "INSERT INTO task_assignments (event_id, volunteer_user_id, task_name, task_description) "
+            "VALUES (?, ?, 'Setup', 'Arrange chairs')",
+            "INSERT INTO attendance (event_id, volunteer_user_id, attendance_status) VALUES (?, ?, 'Present')",
+        )
+        for sql in statements:
+            for pair in ((0, uid), (self.eid, 0)):
+                with self.subTest(sql=sql, pair=pair), self.connection() as db, closing(db.cursor()) as cur:
+                    with self.assertRaises(mysql.connector.IntegrityError) as failure:
+                        cur.execute(sql, pair)
+                    self.assertEqual(failure.exception.errno, 1452)
+
     def test_race_last_place(self):
         self.event(1)
         _, first = self.account()
