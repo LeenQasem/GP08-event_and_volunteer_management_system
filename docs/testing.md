@@ -1,25 +1,32 @@
 # Testing
 
-## Increment 2 verification
+## Increment 3 backend verification
 
-The recorded runs used Python `unittest` and isolated MySQL 8.0.46 instances. Counts below are distinct tests across separate runs.
+Final backend runs for the changes committed as `0b39d56` used Python 3.12 and isolated MySQL 8.0.46. The counts include previous increments. Discovery and the two opt-in runs cover **245 distinct passing tests**, with zero failures or errors.
 
-| Suite | Passed | Evidence |
-|---|---:|---|
-| Offline | 127 | 54 original tests, 1 [role tuple regression](../src/backend/test_user_management_service.py), 5 connector tests, 14 event model, 18 organizer, 15 exploration and 20 submission tests |
-| Existing live check | 1 | [Prepared read and seeded Volunteer role](../src/backend/test_database.py) |
-| Increment 2 live | 11 | [MySQL integration suite](../src/backend/test_increment2_mysql.py), including promotion through both administrator endpoints and unauthorized attempts |
-| **Total** | **139** | Repeated executions counted once |
+| Run | Passed | Time | Coverage |
+|---|---:|---:|---|
+| Offline discovery | 218 | 3.081 s | 245 discovered, 27 opt-in skips. Includes FR-11 rejection of nonempty GET bodies, role and ownership checks, identity overrides, Decimal validation and sanitized database failures. |
+| [WSGI/MySQL suite](../src/backend/test_increment2_mysql.py) | 26 | 39.977 s | Registration through participation, isolation, constraints, rollback and concurrency |
+| [MySQLCheck](../src/backend/test_database.py) | 1 | 0.116 s | Prepared read and seeded Volunteer role |
 
-The offline suite includes in-memory SQLite exploration fixtures and a simulated contention test. The 11 integration tests call the WSGI application and actual services using MySQL. They cover schema and role checks, registration, login, logout, ownership, all seven event routes, generated IDs and timestamps, persistence, duplicate protection, cancellation and rollback. A duplicate submission also verifies rollback of an uncommitted change before connection cleanup.
+Separate connections tested last-place submissions, capacity reductions, cancellation, competing approvals, conflicting decisions and approval racing task assignment. Concurrent attendance writes left one record. Racing status and hours updates preserved both changes. The two-organizer regression stored 2.25 and 3.50 hours for the same volunteer on different events and returned a final total of 5.75. Injected commit failures rolled back attendance and hours changes.
 
-The isolated suite creates its first administrator with the bootstrap helper. Organizer fixtures start as registered Volunteers. Both `PATCH /api/admin/users/{user_id}/role` and `POST /api/admin/users/role` returned 200 with the requested role. A separate connection confirmed persistence. Each promoted user signed in and created an event (201) with the correct owner. Missing or invalid sessions returned 401 and non-administrators received 403 on both routes. The target remained a Volunteer after denied attempts.
+The FR-18 snapshot test committed 7.25 hours through another connection after the first history read. The first response showed 0.00 for both record and total. The next showed 7.25 for both. These checks exercise the WSGI API and MySQL. Browser integration, deployment and production load remain unverified for Increment 3.
 
-Three races use separate InnoDB connections and a barrier to align requests. MySQL enforces locking. Two applicants for one place produce one 201 and one 409. A reduction competing with submission must leave the count within capacity. Cancellation must leave the event cancelled and retain any submission that committed first. The tests check final database state with bounded connection, lock and worker waits.
+### Database initialization and migration
 
-These results cover backend behavior. Browser integration, network-level HTTP, production load, comprehensive security testing, backups and recovery still need separate verification. See [requirements coverage](traceability_matrix.md).
+Use a disposable MySQL server for verification. The [database scripts](../src/database/) select `event_volunteer_management` explicitly. The historical migration and smoke runs below were separate from the 245 tests.
 
-### Running the tests
+| Starting point | Verified sequence | Smoke scripts passed |
+|---|---|---|
+| Fresh Increment 3 | Run `schema.sql`, then `seed.sql` as in [setup](../src/database/README.md#setup). Verify seven tables and three roles. | Increments 1, 2 and 3 |
+| Historical Increment 2 | Initialize with `schema.sql` from `ef570da`, seed roles and create accounts, sessions, an event and a Pending application. Save row snapshots. | Increments 1 and 2 |
+| Upgrade from Increment 2 | Apply current `schema.sql` to add missing tables, then run [increment_3_migration.sql](../src/database/increment_3_migration.sql) once to replace the Pending-only check. Compare complete rows. | Increments 1, 2 and 3 |
+
+All **eight** [smoke-script executions](../src/database/README.md#running-the-smoke-checks) passed and fixture rollback was verified. The upgrade preserved 3 roles, 3 users, 3 sessions, 1 event and 1 application exactly. Existing organizer and volunteer sessions then approved and retrieved the migrated application. Checks covered application and attendance uniqueness, foreign keys, event and application status constraints and non-negative hours. The backend validates Present and Absent.
+
+## Running the tests
 
 Install [dependencies](../requirements.txt) with `python -B -m pip install -r requirements.txt` at the repository root. Run these PowerShell examples in a dedicated terminal. The first block changes into the directory used by the remaining examples.
 
@@ -30,7 +37,7 @@ $env:RUN_INCREMENT2_MYSQL = "0"
 python -B -m unittest discover -v
 ```
 
-Offline discovery includes 139 tests and skips the 12 opt-in checks. To run the single read-only check, configure the five [DB settings](../README.md#running-the-backend-locally) for a seeded local database in this shell.
+For Increment 3, discovery finds 245 tests and skips 27 opt-in checks. To run the single read-only check, configure the five [DB settings](../README.md#running-the-backend-locally) for a seeded local database in this shell.
 
 ```powershell
 $env:RUN_MYSQL_CHECK = "1"
@@ -41,7 +48,7 @@ try {
 }
 ```
 
-For the 11 integration tests, use a dedicated local MySQL account allowed to create a database, tables, indexes and foreign keys and read/write fixture rows. The suite connects to `127.0.0.1` with separate test settings. Each run creates and retains a new `gp08_i2_test_<random ID>` schema. It skips the project database selection statements, seeds roles and creates fresh accounts. No running WSGI server or existing project schema is required.
+For the 26 integration tests, use a dedicated local MySQL account allowed to create a database, tables, indexes and foreign keys and read/write fixture rows. The suite connects to `127.0.0.1` with separate test settings. Each run creates and retains a new `gp08_i2_test_<random ID>` schema. It skips the project database selection statements, seeds roles and creates fresh accounts. No running WSGI server or existing project schema is required.
 
 ```powershell
 $env:RUN_INCREMENT2_MYSQL = "1"
@@ -57,6 +64,39 @@ try {
     Remove-Variable secret
 }
 ```
+
+### Backend demo for UC05 and UC06
+
+Use the isolated integration setup above. To run just the demo, replace the full integration command inside its `try` block with the following command. The test creates fixtures and checks responses directly through WSGI.
+
+```powershell
+python -B -m unittest -v test_increment2_mysql.Increment2MySQL.test_increment3_application_to_participation
+```
+
+To walk through the same [API contracts](architecture.md#increment-3-api) on a disposable [local server](../README.md#running-the-backend-locally), use separate bearer tokens for each account.
+
+1. Register users, promote an organizer through the administrator API and sign in again. Create a two-place event, edit its location and submit one application from each of two Volunteers using `POST /api/events/{event_id}/applications` with `{}`.
+2. **UC05.** List applications as the owner. Another organizer should receive 403. Use the returned application IDs to approve one and reject the other. Check each personal status and one available place. A second decision should return 409.
+3. **UC06.** Use the approved volunteer ID to assign a task. Verify the personal task list. Record Present attendance, PATCH 2.75 hours and check that the personal history and total both show `"2.75"`. The rejected volunteer should have empty lists and `"0.00"` total. Assigning them a task should return 409.
+
+## Increment 2 verification
+
+The later Increment 2 compatibility run used Python `unittest` and isolated MySQL 8.0.46 instances. The [AI development log](ai_development_log.md#increment-log) also records the earlier 136-test baseline. Counts below are distinct tests across separate runs.
+
+| Suite | Passed | Evidence |
+|---|---:|---|
+| Offline | 127 | 54 original tests, 1 [role tuple regression](../src/backend/test_user_management_service.py), 5 connector tests, 14 event model, 18 organizer, 15 exploration and 20 submission tests |
+| Existing live check | 1 | [Prepared read and seeded Volunteer role](../src/backend/test_database.py) |
+| Increment 2 live | 11 | [MySQL integration suite](../src/backend/test_increment2_mysql.py), including promotion through both administrator endpoints and unauthorized attempts |
+| **Total** | **139** | Repeated executions counted once |
+
+The offline suite includes in-memory SQLite exploration fixtures and a simulated contention test. The 11 integration tests call the WSGI application and actual services using MySQL. They cover schema and role checks, registration, login, logout, ownership, all seven event routes, generated IDs and timestamps, persistence, duplicate protection, cancellation and rollback. A duplicate submission also verifies rollback of an uncommitted change before connection cleanup.
+
+The isolated suite creates its first administrator with the bootstrap helper. Organizer fixtures start as registered Volunteers. Both `PATCH /api/admin/users/{user_id}/role` and `POST /api/admin/users/role` returned 200 with the requested role. A separate connection confirmed persistence. Each promoted user signed in and created an event (201) with the correct owner. Missing or invalid sessions returned 401 and non-administrators received 403 on both routes. The target remained a Volunteer after denied attempts.
+
+Three races use separate InnoDB connections and a barrier to align requests. MySQL enforces locking. Two applicants for one place produce one 201 and one 409. A reduction competing with submission must leave the count within capacity. Cancellation must leave the event cancelled and retain any submission that committed first. The tests check final database state with bounded connection, lock and worker waits.
+
+These results cover backend behavior. Browser integration, network-level HTTP, production load, comprehensive security testing, backups and recovery still need separate verification. See [requirements coverage](traceability_matrix.md).
 
 ## Increment 1 Test Plan
 
