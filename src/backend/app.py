@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from http import HTTPStatus
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -74,7 +74,8 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                 filename, content_type = static_assets[path]
                 body = (page.parent / filename).read_bytes()
                 return _respond(start_response, HTTPStatus.OK, body, content_type)
-            payload = _read_json(environ) if method in {"POST", "PATCH", "PUT"} else {}
+            hours_route = method == "PATCH" and path.endswith("/hours")
+            payload = _read_json(environ, hours_route) if method in {"POST", "PATCH", "PUT"} else {}
             token = _bearer(environ)
             if method == "POST" and path == "/api/auth/register":
                 result = auth_controller.register(payload.get("name"), payload.get("email"), payload.get("password"))
@@ -103,14 +104,16 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                         raise ValueError("invalid application_id")
                     result = application_controller.decide_application(token, int(decision[1]), payload)
                     return _respond(start_response, HTTPStatus.OK, result)
-            if method == "PUT" and attendance_controller is not None:
-                attendance = re.fullmatch(r"/api/events/([^/]*)/attendance/([^/]*)", path)
+            if (method == "PUT" or hours_route) and attendance_controller is not None:
+                suffix = "/hours" if hours_route else ""
+                attendance = re.fullmatch(r"/api/events/([^/]*)/attendance/([^/]*)" + suffix, path)
                 if attendance:
                     _event_params(environ, set())
                     if not all(re.fullmatch(r"[0-9]{1,20}", part) for part in attendance.groups()):
                         raise ValueError("invalid event or volunteer ID")
-                    result = attendance_controller.record_attendance(
-                        token, int(attendance[1]), int(attendance[2]), payload)
+                    action = (attendance_controller.record_volunteer_hours if hours_route
+                              else attendance_controller.record_attendance)
+                    result = action(token, int(attendance[1]), int(attendance[2]), payload)
                     return _respond(start_response, HTTPStatus.OK, result)
             if method == "GET" and path == "/api/me/tasks" and task_controller is not None:
                 _event_params(environ, set())
@@ -227,7 +230,7 @@ def serve(connection, host="127.0.0.1", port=8000):
         server.serve_forever()
 
 
-def _read_json(environ):
+def _read_json(environ, decimal_numbers=False):
     try:
         length = int(environ.get("CONTENT_LENGTH") or 0)
     except ValueError as error:
@@ -236,8 +239,8 @@ def _read_json(environ):
         raise ValueError("request body is too large")
     raw = environ["wsgi.input"].read(length) if length else b"{}"
     try:
-        value = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        value = json.loads(raw.decode("utf-8"), parse_float=Decimal if decimal_numbers else float)
+    except (UnicodeDecodeError, json.JSONDecodeError, InvalidOperation) as error:
         raise ValueError("request body must be valid JSON") from error
     if not isinstance(value, dict):
         raise ValueError("JSON body must be an object")

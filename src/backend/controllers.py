@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from decimal import Decimal
+
 try:
     from .login_service import LoginService
     from .rbac import AuthorizationError, UserRole, authenticate_and_require_admin, authenticate_and_require_role
@@ -180,6 +183,17 @@ class AttendanceController:
             raise ValueError("expected only attendance_status")
         return self.attendance_service.record_attendance(
             organizer, event_id, volunteer_id, payload["attendance_status"])
+
+    def record_volunteer_hours(self, token, event_id, volunteer_id, payload):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        if set(payload) != {"hours"}:
+            raise ValueError("expected only hours")
+        hours = payload["hours"]
+        if type(hours) is int or (isinstance(hours, str) and re.fullmatch(r"[0-9]+(?:[.][0-9]+)?", hours)):
+            hours = Decimal(hours)
+        if not isinstance(hours, Decimal):
+            raise ValueError("hours must be a decimal number")
+        return self.attendance_service.record_volunteer_hours(organizer, event_id, volunteer_id, hours)
 
 
 __all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController", "TaskController", "AttendanceController"]

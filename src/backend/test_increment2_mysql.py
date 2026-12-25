@@ -20,10 +20,12 @@ from uuid import uuid4
 import mysql.connector
 
 if __package__:
+    from . import attendance_service
     from .app import create_app_from_connection
     from .bootstrap_admin import create_initial_admin
     from .database import Connection
 else:
+    import attendance_service
     from app import create_app_from_connection
     from bootstrap_admin import create_initial_admin
     from database import Connection
@@ -467,6 +469,82 @@ class Increment2MySQL(unittest.TestCase):
         rows = self.rows("SELECT attendance_status, hours FROM attendance "
                          "WHERE event_id=? AND volunteer_user_id=?", (self.eid, uid))
         self.assertIn(rows, [[("Present", 0)], [("Absent", 0)]])
+
+    def test_hours_replace_across_events_and_rollback(self):
+        uid, token, path = self.attendance_fixture()
+        hours_path = path + "/hours"
+        self.api("PATCH", hours_path, 404, self.organizer, {"hours": 1})
+        first = self.api("PUT", path, 200, self.organizer, {"attendance_status": "Absent"})
+        for value, expected in [(0, "0.00"), (1.25, "1.25"), ("999.99", "999.99"), (999.99, "999.99")]:
+            result = self.api("PATCH", hours_path, 200, self.organizer, {"hours": value})
+            self.assertEqual(result, dict(first, hours=expected, total_hours=expected))
+        self.api("PATCH", hours_path, 403, token, {"hours": 1})
+        _, other = self.account(organizer=True)
+        self.api("PATCH", hours_path, 403, other, {"hours": 1})
+        second = self.api("POST", "events", 201, self.organizer, dict(self.fields, title="Second"))
+        base = f"events/{second['event_id']}"
+        attendance = f"{base}/attendance/{uid}"
+        target = attendance + "/hours"
+        self.api("PATCH", target, 409, self.organizer, {"hours": 1})
+        app = self.api("POST", base + "/applications", 201, token)
+        self.api("PATCH", target, 409, self.organizer, {"hours": 1})
+        self.api("PATCH", f"applications/{app['application_id']}/decision", 200,
+                 self.organizer, {"decision": "Approved"})
+        saved = self.api("PUT", attendance, 200, self.organizer, {"attendance_status": "Present"})
+        result = self.api("PATCH", target, 200, self.organizer, {"hours": "2.50"})
+        self.assertEqual(result, dict(saved, hours="2.50", total_hours="1002.49"))
+        with self.connection() as db, patch.object(db, "commit", side_effect=RuntimeError("private")):
+            code, _ = request(db, "PATCH", target, self.organizer, {"hours": 4})
+            self.assertEqual(code, 500)
+            with closing(db.cursor()) as cur:
+                cur.execute("SELECT hours FROM attendance WHERE attendance_id=?", (saved["attendance_id"],))
+                self.assertEqual(str(cur.fetchone()[0]), "2.50")
+
+    def test_race_attendance_and_hours(self):
+        uid, _, path = self.attendance_fixture()
+        saved = self.api("PUT", path, 200, self.organizer, {"attendance_status": "Present"})
+        codes = self.race(("PUT", path, self.organizer, {"attendance_status": "Absent"}),
+                          ("PATCH", path + "/hours", self.organizer, {"hours": "3.75"}))
+        self.assertEqual(codes, (200, 200))
+        self.assertEqual(self.rows("SELECT attendance_id, attendance_status, hours FROM attendance "
+                                   "WHERE event_id=? AND volunteer_user_id=?", (self.eid, uid)),
+                         [(saved["attendance_id"], "Absent", 3.75)])
+
+    def test_race_hours_same_volunteer_different_organizers(self):
+        uid, token, first = self.attendance_fixture()
+        self.api("PUT", first, 200, self.organizer, {"attendance_status": "Present"})
+        _, other = self.account(organizer=True)
+        event = self.api("POST", "events", 201, other, dict(self.fields, title="Second"))
+        base = f"events/{event['event_id']}"
+        app = self.api("POST", base + "/applications", 201, token)
+        self.api("PATCH", f"applications/{app['application_id']}/decision", 200, other, {"decision": "Approved"})
+        second = f"{base}/attendance/{uid}"
+        self.api("PUT", second, 200, other, {"attendance_status": "Present"})
+
+        start = Barrier(2, timeout=8)
+        original = attendance_service._lock_approved
+
+        def synchronized(*args):
+            # Both organizers hold their distinct event and approval locks before
+            # competing for the same volunteer. All locks are real InnoDB locks.
+            original(*args)
+            start.wait()
+
+        def update(path, organizer, hours):
+            with self.connection() as db, patch.object(db, "rollback", wraps=db.rollback) as rollback:
+                code, body = request(db, "PATCH", path + "/hours", organizer, {"hours": hours})
+                return code, body.get("total_hours"), rollback.call_count
+
+        with patch.object(attendance_service, "_lock_approved", synchronized), ThreadPoolExecutor(2) as pool:
+            left = pool.submit(update, first, self.organizer, "2.25")
+            right = pool.submit(update, second, other, "3.50")
+            results = left.result(timeout=20), right.result(timeout=20)
+
+        rows = self.rows("SELECT hours FROM attendance WHERE volunteer_user_id=? ORDER BY event_id", (uid,))
+        self.assertIn(results, [((200, "2.25", 0), (200, "5.75", 0)), ((200, "5.75", 0), (200, "3.50", 0))])
+        self.assertEqual([str(row[0]) for row in rows], ["2.25", "3.50"])
+        with self.connection() as db:
+            self.assertEqual(str(attendance_service.AttendanceService(db).calculate_total_hours(uid)), "5.75")
 
     def test_race_last_place(self):
         self.event(1)
