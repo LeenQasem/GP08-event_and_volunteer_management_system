@@ -41,6 +41,20 @@ class EventServiceTests(unittest.TestCase):
         self.db.commit.assert_called_once()
         self.cursor.close.assert_called_once()
 
+    def test_lists_all_owned_events_in_date_order(self):
+        cancelled = (*ROW[:6], "Cancelled", 3, 1)
+        opened = (*ROW[:6], "Open", 3, 0)
+        self.cursor.fetchall.return_value = [cancelled, opened]
+        result = self.service.list_organizer_events(actor())
+        sql, params = self.cursor.execute.call_args.args
+        self.assertIn("WHERE e.organizer_user_id = ?", sql)
+        self.assertIn("ORDER BY e.event_date, e.event_id", sql)
+        self.assertEqual(params, (3,))
+        self.assertEqual([item["status"] for item in result], ["Cancelled", "Open"])
+        self.assertEqual(result[0]["available_capacity"], 0)
+        self.assertEqual(result[1]["available_capacity"], 5)
+        self.db.commit.assert_called_once()
+
     def test_invalid_creation_never_writes(self):
         for patch in ({"title": " "}, {"event_date": "2029-02-29"}, {"event_date": "20300601"},
                       {"required_capacity": True}, {"required_capacity": 0}, {"location": None},
@@ -152,6 +166,13 @@ class EventControllerTests(unittest.TestCase):
         self.service.cancel_event.assert_called_once_with(user, 7)
         self.assertEqual(self.login.authenticate_token.call_count, 3)
 
+    def test_lists_events_for_authenticated_organizer(self):
+        user = actor()
+        self.login.authenticate_token.return_value = user
+        self.service.list_organizer_events.return_value = [{"event_id": 7}]
+        self.assertEqual(self.controller.view_organizer_events("token"), {"events": [{"event_id": 7}]})
+        self.service.list_organizer_events.assert_called_once_with(user)
+
     def test_missing_expired_or_wrong_role(self):
         for token, user in ((None, None), ("expired", None), ("other", actor("Volunteer"))):
             self.login.authenticate_token.return_value = user
@@ -211,3 +232,37 @@ class EventRouteTests(unittest.TestCase):
         self.assertEqual(self.request("PATCH", "/7/cancel", event=(*ROW[:-1], 4))[0], 403)
         self.assertEqual(self.request("PATCH", "/7", DETAILS, event=(*ROW[:6], "Cancelled", 3))[0], 409)
         self.assertEqual(self.request("PATCH", "/7", {"required_capacity": 2}, pending=3)[0], 409)
+
+
+class OrganizerEventListRouteTests(unittest.TestCase):
+    def request(self, token="valid", role="Event Organizer", rows=()):
+        db, login, listing = Mock(), Mock(), Mock()
+        db.cursor.side_effect = [login, listing]
+        login.fetchone.return_value = None if token == "invalid" else (
+            3, "Organizer", "owner@example.invalid", "fixture", 2, None, None, role)
+        listing.fetchall.return_value = rows
+        environ = {"REQUEST_METHOD": "GET", "PATH_INFO": "/api/organizer/events",
+                   "QUERY_STRING": "", "CONTENT_LENGTH": "0", "wsgi.input": io.BytesIO(b"")}
+        if token:
+            environ["HTTP_AUTHORIZATION"] = "Bearer " + token
+        start = Mock()
+        response = b"".join(create_app_from_connection(db)(environ, start))
+        return int(start.call_args.args[0][:3]), json.loads(response), listing
+
+    def test_returns_owned_open_and_cancelled_events_in_order(self):
+        rows = [
+            (7, "First", "Details", date(2030, 6, 1), "Amman", 5, "Cancelled", 3, 1),
+            (8, "Second", "Details", date(2030, 6, 2), "Irbid", 4, "Open", 3, 2),
+        ]
+        code, result, listing = self.request(rows=rows)
+        self.assertEqual(code, 200)
+        self.assertEqual([item["event_id"] for item in result["events"]], [7, 8])
+        self.assertEqual([item["status"] for item in result["events"]], ["Cancelled", "Open"])
+        self.assertEqual(listing.execute.call_args.args[1], (3,))
+        self.assertIn("WHERE e.organizer_user_id = ?", listing.execute.call_args.args[0])
+
+    def test_requires_authenticated_organizer(self):
+        self.assertEqual(self.request(token=None)[0], 401)
+        self.assertEqual(self.request(token="invalid")[0], 401)
+        self.assertEqual(self.request(role="Volunteer")[0], 403)
+        self.assertEqual(self.request(role="Administrator")[0], 403)

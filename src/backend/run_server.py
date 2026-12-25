@@ -1,4 +1,4 @@
-"""Run the local Increment 1 WSGI server with a connection per API request."""
+"""Run the local API server with a database connection per request."""
 
 from contextlib import closing
 from http import HTTPStatus
@@ -31,5 +31,5 @@ if __name__ == "__main__":
     except DatabaseError as error:
         raise SystemExit(str(error)) from None
     with make_server("127.0.0.1", 8000, application) as server:
-        print("Increment 1 listening at http://127.0.0.1:8000/")
+        print("Event & Volunteer Management API listening at http://127.0.0.1:8000/")
         server.serve_forever()

@@ -41,6 +41,13 @@ _CANCEL = """UPDATE events SET status = 'Cancelled'
     WHERE event_id = ? AND organizer_user_id = ? AND status = 'Open'"""
 _OCCUPIED = """SELECT COUNT(*) AS occupied_count FROM event_applications
     WHERE event_id = ? AND status IN ('Pending', 'Approved') FOR UPDATE"""
+_ORGANIZER_EVENTS = """SELECT e.event_id, e.title, e.description, e.event_date, e.location,
+    e.required_capacity, e.status, e.organizer_user_id,
+    (SELECT COUNT(*) FROM event_applications AS a
+     WHERE a.event_id = e.event_id AND a.status IN ('Pending', 'Approved')) AS pending_count
+    FROM events AS e
+    WHERE e.organizer_user_id = ?
+    ORDER BY e.event_date, e.event_id"""
 
 
 def _details(payload, existing=None):
@@ -100,6 +107,23 @@ class EventService:
                 raise EventDatabaseError("missing event ID")
             event.event_id = cursor.lastrowid
             return event.to_dict()
+
+    def list_organizer_events(self, actor):
+        with self._transaction(actor) as cursor:
+            cursor.execute(_ORGANIZER_EVENTS, (actor.user_id,))
+            columns = (*_COLUMNS, "pending_count")
+            events = []
+            for row in cursor.fetchall():
+                record = row if isinstance(row, dict) else dict(zip(columns, row))
+                event = Event.from_record(record)
+                result = event.to_dict()
+                result["pending_count"] = record["pending_count"]
+                result["available_capacity"] = (
+                    max(0, event.required_capacity - record["pending_count"])
+                    if event.is_open_for_applications() else 0
+                )
+                events.append(result)
+            return events
 
     @staticmethod
     def _owned_event(cursor, actor, event_id):

@@ -19,6 +19,8 @@
       </a>
       <nav class="top-actions" aria-label="Account navigation">
         <span class="role-pill" id="session-role" hidden></span>
+        <a class="nav-button" id="organizer-nav" href="#organizer-workspace" hidden>Volunteer coordination</a>
+        <a class="nav-button" id="volunteer-nav" href="#volunteer-workspace" hidden>My participation</a>
         <a class="nav-button" href="/">Account &amp; administration</a>
         <button class="nav-button" id="sign-out" type="button" hidden>Sign out</button>
       </nav>
@@ -30,8 +32,8 @@
     </section>
 
     <section class="panel glass-surface" id="organizer-panel" hidden aria-labelledby="organizer-title">
-      <div class="section-heading"><div><p class="eyebrow">Organizer workspace</p><h2 id="organizer-title">Manage your events</h2><p class="section-copy">Create events and manage events created during this page session.</p></div></div>
-      <p class="notice" id="organizer-list-note" role="status">The API does not currently expose an organizer event-list route. Events created during this page session are shown here; older events cannot be loaded.</p>
+      <div class="section-heading"><div><p class="eyebrow">Organizer workspace</p><h2 id="organizer-title">Manage your events</h2><p class="section-copy">Create and manage all events associated with your account.</p></div></div>
+      <p class="notice" id="organizer-list-note" role="status" aria-live="polite"></p>
       <form class="event-form" id="event-form" novalidate>
         <div class="field full"><label for="event-title">Title</label><input id="event-title" maxlength="150" required aria-describedby="event-title-error"><p class="field-error" id="event-title-error"></p></div>
         <div class="field full"><label for="event-description">Description</label><textarea id="event-description" maxlength="65535" required aria-describedby="event-description-error"></textarea><p class="field-error" id="event-description-error"></p></div>
@@ -42,6 +44,34 @@
       </form>
       <p class="notice" id="organizer-notice" role="status" aria-live="polite"></p>
       <div class="event-list" id="organizer-events" aria-live="polite"></div>
+      <div class="increment-workspace" id="organizer-workspace">
+        <div class="section-heading"><div><p class="eyebrow">Applications, tasks &amp; attendance</p><h2>Volunteer coordination</h2><p class="section-copy">Choose one of your events to manage its applicants and approved volunteers.</p></div></div>
+        <div class="field"><label for="managed-event">Event</label><select id="managed-event"><option value="">Create an event first</option></select></div>
+        <p class="notice" id="management-note" role="status" aria-live="polite"></p>
+        <div class="workspace-grid">
+          <section class="workspace-card" aria-labelledby="applications-title"><h3 id="applications-title">Applications</h3><div class="event-list" id="managed-applications"><div class="empty-state">Select an event to load applications.</div></div></section>
+          <section class="workspace-card" aria-labelledby="tasks-title"><h3 id="tasks-title">Assign a task</h3>
+            <form id="task-form" class="event-form" novalidate>
+              <div class="field full"><label for="task-volunteer">Approved volunteer</label><select id="task-volunteer" required disabled><option value="">Select an event first</option></select></div>
+              <div class="field full"><label for="task-name">Task name</label><input id="task-name" maxlength="150" required></div>
+              <div class="field full"><label for="task-description">Task description</label><textarea id="task-description" maxlength="65535" required></textarea></div>
+              <div class="form-actions full"><button class="primary-button" type="submit" id="task-submit" disabled>Assign task</button></div>
+            </form>
+            <div class="event-list" id="managed-tasks"><div class="empty-state">Approved volunteers and assigned tasks appear here.</div></div>
+          </section>
+          <section class="workspace-card attendance-card" aria-labelledby="attendance-title"><h3 id="attendance-title">Attendance &amp; hours</h3><div class="event-list" id="managed-attendance"><div class="empty-state">Select an event to load eligible volunteers.</div></div></section>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel glass-surface" id="volunteer-workspace" hidden aria-labelledby="volunteer-title">
+      <div class="section-heading"><div><p class="eyebrow">Volunteer workspace</p><h2 id="volunteer-title">Your participation</h2><p class="section-copy">Review your applications, assigned tasks, attendance and recorded hours.</p></div><button class="secondary-button" id="refresh-volunteer" type="button">Refresh</button></div>
+      <p class="notice" id="volunteer-note" role="status" aria-live="polite"></p>
+      <div class="workspace-grid volunteer-grid">
+        <section class="workspace-card" aria-labelledby="my-applications-title"><h3 id="my-applications-title">My applications</h3><div class="event-list" id="my-applications"></div></section>
+        <section class="workspace-card" aria-labelledby="my-tasks-title"><h3 id="my-tasks-title">My assigned tasks</h3><div class="event-list" id="my-tasks"></div></section>
+        <section class="workspace-card attendance-card" aria-labelledby="my-attendance-title"><h3 id="my-attendance-title">My attendance &amp; hours</h3><p class="total-hours" id="total-hours"></p><div class="event-list" id="my-attendance"></div></section>
+      </div>
     </section>
 
     <section class="panel glass-surface" aria-labelledby="explore-title">
