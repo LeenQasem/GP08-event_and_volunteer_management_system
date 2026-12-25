@@ -3,7 +3,7 @@
 USE event_volunteer_management;
 
 ALTER TABLE event_applications
-    DROP CHECK chk_applications_status,
+    DROP CONSTRAINT chk_applications_status,
     ADD CONSTRAINT chk_applications_status CHECK (
         CAST(status AS BINARY) IN ('Pending', 'Approved', 'Rejected')
     );
