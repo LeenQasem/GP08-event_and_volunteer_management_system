@@ -12,7 +12,7 @@ The roadmap separates design milestones (`-design`) from working releases. UC01�
 | v0.2.0 | Working | Event Management & Exploration (UC03, UC04) | Backend API, MySQL persistence, and browser UI (`events.html`, `events.css`, `events.js`) implemented and verified; tests and local browser demo complete | [FR-05–FR-10](traceability_matrix.md), [API and implementation](architecture.md#increment-2-api), [test evidence](testing.md#increment-2-verification) |
 | v0.3.0-design | Design | Applications, Tasks & Attendance (UC05, UC06) | Updated UML and tasks/attendance ERD | [FR-11–FR-18](requirements.md); planned diagrams: `uml/increment3/use_case.puml`, `uml/increment3/class_diagram.puml`, `uml/increment3/erd.puml`, `uml/increment3/sequence_*.puml` |
 | v0.3.0 | Working | Applications, Tasks & Attendance (UC05, UC06) | Approval/task/hours code, tests, demo | [FR-11–FR-18](requirements.md); planned modules: Application and Attendance; tests: `tests/applications/`, `tests/attendance/` |
-| v0.4.0-design | Design | Statistics & Analytics (UC07) | Updated metrics UML | [FR-19, FR-21](requirements.md); planned diagrams: `uml/increment4/use_case.puml`, `uml/increment4/class_diagram.puml`, `uml/increment4/sequence_*.puml` |
+| v0.4.0-design | Design | Statistics & Analytics (UC07) | [Increment 4 use case diagram](../uml/use%20case%20diagrams/UCD%20Increment%204.puml) and [overall use case diagram through Increment 4](../uml/use%20case%20diagrams/UCD%20Overall%20Increment%204.puml) | [FR-19, FR-21](requirements.md); use case diagram sources and renders under `uml/use case diagrams/` |
 | v0.4.0 | Working | Statistics & Analytics (UC07) | Reporting/statistics code, tests, demo | [FR-19, FR-21](requirements.md); planned module: Analytics; tests: `tests/analytics/` |
 | v1.0.0 | Final Integration | Full Event & Volunteer Management System | Integrated code, full test suite, release demo | [FR-01–FR-21](requirements.md); all modules; `tests/e2e/` |
 
@@ -109,9 +109,10 @@ The roadmap separates design milestones (`-design`) from working releases. UC01�
 
 **Acceptance Criteria:**
 
-- Planned Increment 4 models cover UC07, FR-19, and FR-21.
+- The Increment 4 use case diagram represents UC07, FR-19, and FR-21 with Event Organizer and Administrator associations.
 - Organizer event metrics and administrator platform metrics have distinct authorization and data scope.
-- Planned sources are stored under `uml/increment4/` and map to existing entities from earlier increments.
+- The overall use case diagram preserves Increments 1–3 and adds both Increment 4 statistics use cases.
+- Both PlantUML sources and rendered PNGs are linked from the roadmap and README. The design milestone remains separate from the working Increment 4 release.
 
 ### v0.4.0 — Statistics & Analytics implementation
 

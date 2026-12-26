@@ -1,0 +1,85 @@
+@startuml use_case
+ title Overall Use Cases through Increment 4
+ left to right direction
+ skinparam shadowing false
+ skinparam packageStyle rectangle
+ skinparam linetype ortho
+ skinparam package {
+   BackgroundColor transparent
+   BorderColor #285B86
+ }
+ skinparam usecase {
+   BackgroundColor #E8F3FF
+   BorderColor #285B86
+ }
+ actor User as User
+ actor Administrator as Admin
+ actor "Event Organizer" as Organizer
+ actor Volunteer
+ actor "Email Service" as Email
+ Admin --|> User
+ Organizer --|> User
+ Volunteer --|> User
+ rectangle "Event & Volunteer Management System" as System {
+   package "Increment 1 — User Account & Access" as Inc1 {
+     usecase "UC01\nUser Account & Authentication" as UC01
+     usecase "UC02\nUser Management & RBAC" as UC02
+   }
+   package "Increment 2 — Event Management & Exploration" as Inc2 {
+     package "Event Management" as UC03 {
+       usecase "Create Events\n(FR-05)" as UC03Create
+       usecase "Edit and Cancel Events\n(FR-06)" as UC03Manage
+     }
+     package "Event Exploration and Application" as UC04 {
+       usecase "Browse Events\n(FR-07)" as UC04Browse
+       usecase "Search Events\n(FR-08)" as UC04Search
+       usecase "View Event Details\n(FR-09)" as UC04Details
+       usecase "Apply for Events\n(FR-10)" as UC04Apply
+     }
+     UC03 -[hidden]right- UC04
+   }
+   package "Increment 3 — Applications, Tasks & Attendance" as Inc3 {
+     package "UC06 — Tasks, Attendance & Hours" as UC06 {
+       usecase "Assign Tasks to Volunteers\n(FR-14)" as UC06Assign
+       usecase "View Assigned Tasks\n(FR-15)" as UC06Tasks
+       usecase "Record Volunteer Attendance\n(FR-16)" as UC06Record
+       usecase "Calculate Volunteer Hours\n(FR-17)" as UC06Calculate
+       UC06Calculate -[hidden]left- UC06Record
+       usecase "View Attendance Records and Total Hours\n(FR-18)" as UC06ViewHours
+     }
+     package "UC05 — Applications" as UC05 {
+       usecase "View Event Applications\n(FR-11)" as UC05View
+       usecase "Approve or Reject Applications\n(FR-12)" as UC05Decide
+       usecase "View Application Status\n(FR-13)" as UC05Status
+     }
+     UC05 -[hidden]right- UC06
+   }
+   package "Increment 4 — Statistics & Analytics" as Inc4 {
+     package "UC07 — Statistics and Analytics" as UC07 {
+       usecase "View Event Participation Statistics\n(FR-19)" as UC07Event
+       usecase "View Overall Platform Statistics\n(FR-21)" as UC07Platform
+     }
+     UC07Event -[hidden]down- UC07Platform
+   }
+ }
+ User -- UC01
+ Admin -- UC02
+ Organizer -- UC03Create
+ Organizer -- UC03Manage
+ Volunteer -- UC04Browse
+ Volunteer -- UC04Search
+ Volunteer -- UC04Details
+ Volunteer -- UC04Apply
+ Organizer -- UC05View
+ Organizer -- UC05Decide
+ Volunteer -- UC05Status
+ Email -- UC05Decide
+ Organizer -- UC06Assign
+ Volunteer -- UC06Tasks
+ Organizer -- UC06Record
+ Organizer -- UC06Calculate
+ Volunteer -- UC06ViewHours
+ UC06Record ..> UC06Calculate : <<include>>
+ Organizer -- UC07Event
+ Admin -- UC07Platform
+@enduml

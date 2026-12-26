@@ -1,0 +1,21 @@
+@startuml use_case
+ title Event & Volunteer Management System — Increment 4 Use Cases
+ left to right direction
+ skinparam shadowing false
+ skinparam packageStyle rectangle
+ skinparam usecase {
+   BackgroundColor #E8F3FF
+   BorderColor #285B86
+ }
+ actor Administrator as Admin
+ actor "Event Organizer" as Organizer
+ rectangle "Volunteer Management System" {
+   package "UC07 — Statistics and Analytics" {
+     usecase "View Event Participation Statistics\n(FR-19)" as UC07Event
+     usecase "View Overall Platform Statistics\n(FR-21)" as UC07Platform
+   }
+ }
+ Organizer -- UC07Event
+ Admin -- UC07Platform
+ UC07Event -[hidden]down- UC07Platform
+@enduml

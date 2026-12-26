@@ -19,7 +19,7 @@ Name: Layan Abu Salah            StudentId: 20241108
 
 ## 10.3 Architecture and Diagrams
 * **System Architecture Diagrams:** C3 Increment 1, C3 Increment 2, and C3 Increment 3 cover the client-server structure across Increments 1–3.
-* **Use Case Diagrams:** UCD Increment 1, UCD Increment 2, and UCD Increment 3 map Administrator, Event Organizer, and Volunteer interactions across Increments 1–3.
+* **Use Case Diagrams:** [UCD Increment 1](uml/use%20case%20diagrams/UCD%20Increment%201.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%201.png)), [UCD Increment 2](uml/use%20case%20diagrams/UCD%20Increment%202.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%202.png)), [UCD Increment 3](uml/use%20case%20diagrams/UCD%20Increment%203.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%203.png)), [UCD Increment 4](uml/use%20case%20diagrams/UCD%20Increment%204.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%204.png)), and [UCD Overall Increment 4](uml/use%20case%20diagrams/UCD%20Overall%20Increment%204.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Overall%20Increment%204.png)) map the system's role interactions through Increment 4.
 * **Class Diagrams:** CD Increment 1, [CD Increment 2](uml/class%20diagrams/CD%20Increment%202.puml), and CD Increment 3 document the evolving account, role, event, and volunteer model.
 * **Sequence Diagrams:** [`uml/sequence diagrams/`](uml/sequence%20diagrams/) contains high- and low-level workflows through Increment 3.
 * **Activity Diagrams:** [`uml/activity diagrams/`](uml/activity%20diagrams/) covers authentication, events, applications, tasks and attendance.
