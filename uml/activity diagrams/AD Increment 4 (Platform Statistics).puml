@@ -1,0 +1,36 @@
+@startuml activity_increment_4_overall_platform_statistics
+title Activity Diagram - Increment 4: Overall Platform Statistics (UC07 / FR-21)
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #EEF5FB
+  BorderColor #36536F
+  DiamondBackgroundColor #FFF3D6
+  DiamondBorderColor #A87516
+}
+|Administrator|
+start
+:Access overall platform statistics;
+|System|
+:Verify Administrator authorization;
+if (Authorized?) then (Authorized)
+  |Administrator|
+  :Request platform statistics;
+  |System|
+  if (Specify date filters?) then (With filters)
+    |Administrator|
+    :Provide date filters;
+    |System|
+    :Retrieve platform-wide data;
+    :Apply the specified date filters;
+  else (Without filters)
+    :Retrieve platform-wide data;
+  endif
+  :Aggregate user, event, application,
+  and volunteer-hours data;
+  :Display overall platform statistics
+  and summaries;
+else (Unauthorized)
+  :Deny access to platform statistics;
+endif
+stop
+@enduml

@@ -451,7 +451,7 @@ Automated backup and recovery are operational requirements described separately 
 | Main Success Scenario | 1. **Event Organizer:** Selects an event for statistics. <br>2. **System:** Verifies event ownership. <br>3. **System:** Calculates statistics using application and attendance records. <br>4. **System:** Displays the statistics. |
 | Alternative Flows | None specified. |
 | Exception Flows | **At step 2:** If the event is not owned by the organizer, its statistics are not made available. Exact response unspecified. |
-| Related Functional Requirements | FR-19; FR-04 applies as a protected operation. |
+| Related Functional Requirements | FR-19; FR-04 applies as a protected operation. See the [event participation activity diagram](../uml/activity%20diagrams/AD%20Increment%204%20-%20Event%20Participation%20Statistics.puml). |
 
 ### UC07 — View Overall Platform Statistics
 
@@ -467,7 +467,7 @@ Automated backup and recovery are operational requirements described separately 
 | Main Success Scenario | 1. **Administrator:** Requests platform statistics and may provide date filters. <br>2. **System:** Aggregates user, event, application, and volunteer-hours data. <br>3. **System:** Displays statistics and summaries. |
 | Alternative Flows | **At step 1:** Date filters may be provided or omitted. |
 | Exception Flows | Behavior if platform data is unavailable or a filter is invalid is unspecified. |
-| Related Functional Requirements | FR-21; FR-04 applies as a protected operation. |
+| Related Functional Requirements | FR-21; FR-04 applies as a protected operation. See the [overall platform statistics activity diagram](../uml/activity%20diagrams/AD%20Increment%204%20-%20Overall%20Platform%20Statistics.puml). |
 
 ### OPS-01 — Perform Automated Daily Backup
 

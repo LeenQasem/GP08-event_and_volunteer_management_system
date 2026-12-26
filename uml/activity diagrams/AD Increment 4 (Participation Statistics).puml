@@ -1,0 +1,33 @@
+@startuml activity_increment_4_event_participation_statistics
+title Activity Diagram - Increment 4: Event Participation Statistics (UC07 / FR-19)
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #EEF5FB
+  BorderColor #36536F
+  DiamondBackgroundColor #FFF3D6
+  DiamondBorderColor #A87516
+}
+|Event Organizer|
+start
+:Access event participation statistics;
+|System|
+:Identify the Event Organizer;
+:Verify Event Organizer authorization;
+if (Authorized?) then (Authorized)
+  |Event Organizer|
+  :Select an event for statistics;
+  |System|
+  :Verify event ownership;
+  if (Organizer owns event?) then (Own event)
+    :Retrieve application and attendance records;
+    :Calculate application counts,
+attendance counts, and volunteer hours;
+    :Display event participation statistics;
+  else (Not own event)
+    :Do not make the event statistics available;
+  endif
+else (Unauthorized)
+  :Deny access to event statistics;
+endif
+stop
+@enduml
