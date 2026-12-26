@@ -1,0 +1,262 @@
+@startuml class_diagram_increment_4
+title Event & Volunteer Management System — Increment 4 Class Diagram
+
+top to bottom direction
+skinparam linetype polyline
+skinparam nodesep 28
+skinparam ranksep 38
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam padding 4
+hide empty members
+
+class AuthController <<Increment 1>> {
+  + register(name: String, email: String, password: String): User
+  + login(email: String, password: String): Boolean
+  + logout(): void
+}
+
+class AdminUserController <<Increment 1>> {
+  + viewUsers(): List<User>
+  + assignRole(userId: BIGINT UNSIGNED, role: UserRole): User
+}
+
+class EventController <<Increment 2>> {
+  + createEvent(actor: User, title: String, description: String, eventDate: LocalDate, location: String, requiredCapacity: int): Event
+  + editEvent(actor: User, eventId: BIGINT UNSIGNED, updatedDetails): Event
+  + cancelEvent(actor: User, eventId: BIGINT UNSIGNED): Event
+  + viewOrganizerEvents(organizer: User): List<Event>
+}
+
+class EventExplorationController <<Increment 2>> {
+  + browseEvents(criteria): List<Event>
+  + searchEvents(query: String, date: LocalDate, location: String): List<Event>
+  + viewEventDetails(eventId: BIGINT UNSIGNED): Event
+  + applyForEvent(volunteer: User, eventId: BIGINT UNSIGNED): EventApplication
+}
+
+class AnalyticsController <<Increment 4>> {
+  + viewEventParticipationStatistics(actor: User, eventId: BIGINT UNSIGNED): EventStatisticsReport
+  + viewPlatformStatistics(actor: User, startDate: LocalDate, endDate: LocalDate): PlatformStatisticsReport
+}
+
+class Report <<Increment 4>> {
+  - reportId: BIGINT UNSIGNED
+  - reportType: ReportType
+  - generatedAt: DateTime
+  - dateRangeStart: LocalDate
+  - dateRangeEnd: LocalDate
+}
+
+class EventStatisticsReport <<Increment 4>> {
+  - eventId: BIGINT UNSIGNED
+  - totalApplications: int
+  - pendingCount: int
+  - approvedCount: int
+  - rejectedCount: int
+  - attendedCount: int
+  - absentCount: int
+  - totalVolunteerHours: Decimal
+}
+
+class PlatformStatisticsReport <<Increment 4>> {
+  - totalUsers: int
+  - totalVolunteers: int
+  - totalOrganizers: int
+  - totalEvents: int
+  - openEvents: int
+  - cancelledEvents: int
+  - totalApplications: int
+  - totalVolunteerHours: Decimal
+}
+
+enum ReportType {
+  EVENT_PARTICIPATION
+  PLATFORM_SUMMARY
+}
+
+class ApplicationController <<Increment 3>> {
+  + viewEventApplications(organizer: User, eventId: BIGINT UNSIGNED): List<EventApplication>
+  + decideApplication(organizer: User, applicationId: BIGINT UNSIGNED, decision: ApplicationStatus): EventApplication
+  + viewApplicationStatuses(volunteer: User): List<EventApplication>
+}
+
+class TaskController <<Increment 3>> {
+  + assignTask(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, name: String, description: String): Task
+  + viewAssignedTasks(volunteer: User): List<Task>
+}
+
+class AttendanceController <<Increment 3>> {
+  + recordAttendance(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, status: AttendanceStatus): Attendance
+  + recordVolunteerHours(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, hours: Decimal): Attendance
+  + viewAttendanceAndHours(volunteer: User): VolunteerParticipationSummary
+}
+
+class ApplicationService <<Increment 3>> {
+  + viewEventApplications(organizer: User, eventId: BIGINT UNSIGNED): List<EventApplication>
+  + decideApplication(organizer: User, applicationId: BIGINT UNSIGNED, decision: ApplicationStatus): EventApplication
+  + viewApplicationStatuses(volunteer: User): List<EventApplication>
+}
+
+class TaskService <<Increment 3>> {
+  + assignTask(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, name: String, description: String): Task
+  + viewAssignedTasks(volunteer: User): List<Task>
+}
+
+class AttendanceService <<Increment 3>> {
+  + recordAttendance(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, status: AttendanceStatus): Attendance
+  + recordVolunteerHours(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, hours: Decimal): Attendance
+  + viewAttendanceAndHours(volunteer: User): VolunteerParticipationSummary
+  + calculateTotalHours(volunteerId: BIGINT UNSIGNED): Decimal
+}
+
+class User <<Increment 1>> {
+  - userId: BIGINT UNSIGNED
+  - fullName: String
+  - email: String
+  - passwordHash: String
+  - role: UserRole
+  + hasRole(role: UserRole): Boolean
+}
+
+enum UserRole {
+  ADMINISTRATOR
+  EVENT_ORGANIZER
+  VOLUNTEER
+}
+
+class Event <<Increment 2>> {
+  - eventId: BIGINT UNSIGNED
+  - title: String
+  - eventDate: LocalDate
+  - requiredCapacity: int
+  - status: EventStatus
+  + hasAvailableCapacity(): Boolean
+}
+
+enum EventStatus {
+  Open
+  Cancelled
+}
+
+class EventApplication <<Increment 2>> {
+  - applicationId: BIGINT UNSIGNED
+  - status: ApplicationStatus
+  - submittedAt: DateTime
+  + getStatus(): ApplicationStatus
+  + decide(status: ApplicationStatus): void
+}
+
+enum ApplicationStatus {
+  Pending
+  Approved
+  Rejected
+}
+
+class Task <<Increment 3>> {
+  - taskId: BIGINT UNSIGNED
+  - name: String
+  - description: String
+  - status: TaskStatus
+  + updateStatus(status: TaskStatus): void
+}
+
+enum TaskStatus {
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+}
+
+class Attendance <<Increment 3>> {
+  - attendanceId: BIGINT UNSIGNED
+  - status: AttendanceStatus
+  - hoursWorked: Decimal
+  - recordedAt: DateTime
+  + updateStatus(status: AttendanceStatus): void
+  + recordHours(hours: Decimal): void
+}
+
+enum AttendanceStatus {
+  Present
+  Absent
+}
+
+class VolunteerParticipationSummary <<Increment 3>> {
+  - attendanceRecords: List<Attendance>
+  - totalHours: Decimal
+}
+
+AuthController "1" --> "0..*" User
+AdminUserController "1" --> "0..*" User
+EventController ..> User : authenticated actor
+EventController ..> Event : create / edit / cancel / list owned
+EventExplorationController ..> User : authenticated Volunteer for apply
+EventExplorationController ..> Event : browse / search / view
+EventExplorationController ..> EventApplication : create application
+
+AnalyticsController ..> User : authenticated actor
+AnalyticsController ..> Event : event scope
+AnalyticsController ..> EventApplication : aggregate counts
+AnalyticsController ..> Attendance : aggregate attendance / hours
+AnalyticsController ..> Report : generate
+EventStatisticsReport --|> Report
+PlatformStatisticsReport --|> Report
+Report --> ReportType
+
+ApplicationController ..> ApplicationService
+TaskController ..> TaskService
+AttendanceController ..> AttendanceService
+
+ApplicationService ..> EventApplication : review / decide / list
+TaskService ..> Task : assign / retrieve
+AttendanceService ..> Attendance : record / retrieve
+AttendanceService ..> VolunteerParticipationSummary : calculate / return
+
+User "1" <-- "0..*" Event : organizer
+User "1" <-- "0..*" EventApplication : volunteer
+Event "1" <-- "0..*" EventApplication : event
+Event --> EventStatus
+EventApplication --> ApplicationStatus
+User "1" <-- "0..*" Task : assigned volunteer
+Event "1" <-- "0..*" Task : event
+Task --> TaskStatus
+User "1" <-- "0..*" Attendance : volunteer
+Event "1" <-- "0..*" Attendance : event
+Attendance --> AttendanceStatus
+User "0..*" --> "1" UserRole : role
+
+note right of EventController
+  Event management and organizer event listings require
+  EVENT_ORGANIZER authorization. Editing, cancellation,
+  and viewOrganizerEvents verify event ownership.
+end note
+
+note right of AnalyticsController
+  FR-19: require EVENT_ORGANIZER and verify ownership
+  of the requested event.
+  FR-21: require ADMINISTRATOR; optional date bounds
+  scope platform-wide statistics.
+  Reports are aggregated on demand from users, events,
+  event_applications, and attendance; counters are not
+  duplicated as stored values.
+end note
+
+note right of ApplicationService
+  Organizers can review and decide applications
+  only for events they own. Decisions apply to
+  Pending applications; approval checks capacity.
+  Approved and Rejected extend the existing
+  Increment 2 Pending status.
+end note
+
+note right of AttendanceService
+  Attendance and tasks are limited to volunteers
+  Approved for the organizer's event. Entered hours
+  must be non-negative; the total sums valid hours
+  across the volunteer's attendance records.
+end note
+
+legend bottom
+  <<Increment 1>>, <<Increment 2>>, and <<Increment 3>> classes are retained; <<Increment 4>> classes are introduced.
+endlegend
+@enduml
