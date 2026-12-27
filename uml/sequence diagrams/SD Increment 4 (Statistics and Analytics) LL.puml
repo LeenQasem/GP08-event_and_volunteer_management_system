@@ -1,0 +1,73 @@
+@startuml
+title Increment 4 - Statistics and Analytics (UC07 / FR-19, FR-21) - Low-Level Sequence
+autonumber
+actor "Event Organizer" as Organizer
+actor Administrator as Admin
+participant ":AnalyticsController" as Controller
+participant "RBAC / Authorization Guard" as Guard
+participant ":AnalyticsService" as Service
+database "MySQL persistence" as DB
+
+== FR-19 - View Event Participation Statistics ==
+Organizer -> Controller : viewEventParticipationStatistics(actor, eventId)
+activate Controller
+Controller -> Guard : Check session and EVENT_ORGANIZER role
+activate Guard
+Guard --> Controller : Allowed / denied
+deactivate Guard
+alt Unauthenticated or incorrect role
+    Controller --> Organizer : Access denied
+else Authorized Event Organizer
+    Controller -> Service : Prepare participation statistics for the actor and selected event
+    activate Service
+    Service -> DB : Retrieve the selected event's owner
+    activate DB
+    DB --> Service : Event owner
+    deactivate DB
+    Service -> Service : Verify that the actor owns the event
+    alt Organizer does not own the event
+        Service --> Controller : Authorization failure
+        Controller --> Organizer : Event statistics unavailable
+    else Organizer owns the event
+        Service -> DB : Retrieve applications and attendance for the selected event
+        activate DB
+        DB --> Service : Event applications and attendance records
+        deactivate DB
+        Service -> Service : Count all applications and Pending, Approved and Rejected applications
+        Service -> Service : Count Present and Absent attendance records
+        Service -> Service : Sum recorded volunteer hours for the event
+        Service --> Controller : EventStatisticsReport
+        Controller --> Organizer : Participation statistics for the selected event
+    end
+    deactivate Service
+end
+deactivate Controller
+
+== FR-21 - View Overall Platform Statistics ==
+Admin -> Controller : viewPlatformStatistics(actor, startDate, endDate)
+activate Controller
+Controller -> Guard : Check session and ADMINISTRATOR role
+activate Guard
+Guard --> Controller : Allowed / denied
+deactivate Guard
+alt Unauthenticated or incorrect role
+    Controller --> Admin : Access denied
+else Authorized Administrator
+    Controller -> Service : Prepare platform statistics with optional date filters
+    activate Service
+    Service -> DB : Retrieve platform users, roles, events, applications and attendance
+    activate DB
+    DB --> Service : Platform records
+    deactivate DB
+    opt Date filters provided
+        Service -> Service : Apply the specified date filters
+    end
+    Service -> Service : Count all users, volunteers and event organizers
+    Service -> Service : Count all events, open events and cancelled events
+    Service -> Service : Count all applications and sum recorded volunteer hours
+    Service --> Controller : PlatformStatisticsReport
+    Controller --> Admin : Overall platform statistics and summaries
+    deactivate Service
+end
+deactivate Controller
+@enduml
