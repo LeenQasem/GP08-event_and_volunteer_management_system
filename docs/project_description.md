@@ -2,7 +2,7 @@
 
 ## 1. Project Overview & Purpose
 
-The **Event & Volunteer Management System** is a proposed web-based platform for organizing community and institutional events and coordinating volunteer participation. It provides a shared place for event organizers to publish opportunities, manage volunteer applications, assign responsibilities, and record participation, while volunteers can discover events and follow their involvement.
+The **Event & Volunteer Management System** is a web platform developed to organize community and institutional events and coordinate volunteer participation. Increments 1-3 support account, event and participation workflows; Increment 4 adds backend event/platform statistics. Statistics UI integration is pending teammate work.
 
 The system is intended to address coordination problems that arise when event information and volunteer records are managed manually or across separate channels. Centralized event and application records help organizers track applications and decisions, enforce capacity limits, and avoid duplicate or over-capacity participation. Recorded attendance and hours provide a consistent basis for verifying participation and summarizing volunteer contributions.
 
@@ -16,29 +16,36 @@ The system defines three roles, represented in its requirements and UML model by
 
 ## 3. Core System Capabilities (Scope)
 
-The planned system scope comprises the following functional modules:
+The four-increment system scope covers FR-01-FR-21 through UC01-UC07:
 
 - **Authentication and role-based access control:** Account registration, login, and logout are associated with the `User` model and `UserRole`. Passwords are to be stored as salted, one-way password hashes rather than plain text. Authorization is enforced for protected operations.
 - **Event creation, discovery, and capacity management:** Event Organizers manage `Event` records, including their details, capacity, and `EventStatus`. Volunteers browse or search events that remain open and have capacity. Application and approval workflows enforce the event's volunteer limit.
-- **Volunteer application and approval workflow:** A volunteer submits an `Application` for an event. Its `ApplicationStatus` progresses among `PENDING`, `APPROVED`, and `REJECTED` according to organizer decisions and capacity constraints. Email Service notifications, including application status updates, are deferred to later increments and are not part of Increment 1 account registration.
-- **Task assignment and execution:** Organizers assign a `Task` to a volunteer approved for the relevant event. `TaskStatus` represents assignment progress using `ASSIGNED`, `IN_PROGRESS`, or `COMPLETED`; volunteers can view their assigned tasks.
+- **Volunteer application and approval workflow:** A volunteer submits an `EventApplication` for an event. Its `ApplicationStatus` progresses among `PENDING`, `APPROVED`, and `REJECTED` according to organizer decisions and capacity constraints. Email Service notifications, including application status updates, are deferred to later increments and are not part of Increment 1 account registration.
+- **Task assignment and viewing:** Organizers assign a `Task` to a volunteer approved for the relevant event, and volunteers can view assignments. `TaskStatus` appears in the class model, but the current `task_assignments` table and API do not persist or update task progress.
 - **Attendance recording and volunteer hours:** Organizers record `Attendance` for their events. Attendance records include presence and logged hours, which support the calculation of volunteer participation totals and the volunteer's attendance history.
 - **Statistics and reporting:** The `Report` model and `ReportType` support event participation statistics, platform statistics, and participation history. Organizers access statistics for their events, while Administrators access platform-wide summaries.
 
-These capabilities describe the intended functional scope. The requirements and diagrams specify system behavior and design; they do not by themselves establish that each feature has been implemented or verified.
+The domain includes `User`, `Event`, `EventApplication`, `Task`, `Attendance`, and on-demand `Report` models. Increments 1-3 are implemented across SQL, backend and existing browser workflows. Increment 4 reporting SQL and backend are implemented and tested; `src/frontend/` statistics views await teammate integration. Deployment and operational NFRs need separate evidence.
 
 ## 4. Technical Architecture & Technology Stack
 
 The system is designed as a three-tier web application:
 
-1. **Frontend:** A responsive React single-page application (SPA), using HTML, CSS, and JavaScript, provides role-aware interfaces in desktop, tablet, and mobile browsers. It presents event discovery and details, applications, assignments, attendance information, and reports. The frontend communicates with the backend through JSON API requests over HTTPS.
+1. **Frontend:** The current client is a standalone HTML/CSS/JavaScript interface for account, event and participation workflows. Increment 4 statistics views are pending teammate integration. React remains a planned target, not the current implementation.
 2. **Backend:** A Python backend handles requests, authentication, role authorization, validation, and business rules. No Python web framework has been selected. Increment 1 (`v0.1.0-design` / `v0.1.0`) implements the core authentication and RBAC slice using `AuthController`, `AdminUserController`, `User`, and `UserRole`. Its broader planned logical components include API Routes; Authentication & Authorization; User Management; Event Management; Application Management; Task Assignment; Attendance & Hours; Statistics & Reporting; Data Access; Email Notifications; and Scheduled Backup & Recovery. The remaining modules are added across Increments 2–4 (`v0.2.0`–`v0.4.0`). The backend is the integration boundary for persistence and external services.
-3. **Database and security:** A MySQL relational database stores users and roles, events, applications, assignments, attendance, hours, and reporting data. It is placed on a private network, with SQL access restricted to the backend. The design calls for HTTPS/TLS to protect data in transit and appropriate encryption or equivalent access controls for sensitive data at rest.
+3. **Database and security:** MySQL stores users and roles, events, applications, assignments and attendance/hours. Statistics are read-only on-demand aggregates; reports are not persisted. SQL access is intended to be restricted to the backend. Production TLS and data-at-rest controls require deployment evidence.
 
 Email Service notifications, including account registration/verification and application decision messages, are deferred to later increments and are not part of Increment 1 account registration. When introduced, the backend is designed to send them over SMTP/TLS or HTTPS. A scheduled process creates automated daily MySQL backups and uploads them over HTTPS to offsite **Cloud Backup Storage**. The intended backup configuration retains data for at least 30 days and supports a four-hour restoration objective following a declared incident. Email and backup providers have not been selected in the design sources.
 
 ## 5. Development Methodology & Project Goals
 
-The project is planned for incremental development, with capabilities delivered in successive stages and aligned with the requirements and architecture. Increment 1 (`v0.1.0-design` / `v0.1.0`) delivers the core authentication and RBAC slice through `AuthController`, `AdminUserController`, `User`, and `UserRole`; the remaining modules are added across Increments 2–4 (`v0.2.0`–`v0.4.0`), leading to `v1.0.0`. Agentic AI workflows are part of the stated development approach. Requirements-to-code-to-test traceability is a project goal, so implemented behavior and its verification can be related back to the documented requirements.
+The project is developed incrementally across UC01-UC07: account/access (Increment 1), event workflows (Increment 2), applications/tasks/attendance (Increment 3), and on-demand statistics (Increment 4). Increments 1-3 are integrated across the current browser, backend and database; Increment 4 backend/database is implemented while its statistics UI awaits teammate integration. The roadmap leads to final integration in `v1.0.0`.
+
+| Increment | Scope | Current state |
+|---|---|---|
+| 1 | UC01-UC02 accounts, authentication and RBAC | Backend, database and account interface implemented |
+| 2 | UC03-UC04 event management and exploration | Backend, database and event workflows implemented and verified |
+| 3 | UC05-UC06 application, task, attendance and hours workflows | Backend/database and existing browser workflows implemented; historical integration evidence recorded |
+| 4 | UC07 event and platform statistics | SQL/backend and automated tests implemented; `src/frontend/` statistics views await teammate integration |
 
 The overall goal is to deliver a maintainable and secure platform that makes event coordination, volunteer application management, capacity enforcement, task assignment, attendance recording, and participation reporting more consistent and transparent for all three user roles.

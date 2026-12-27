@@ -451,7 +451,9 @@ Automated backup and recovery are operational requirements described separately 
 | Main Success Scenario | 1. **Event Organizer:** Selects an event for statistics. <br>2. **System:** Verifies event ownership. <br>3. **System:** Calculates statistics using application and attendance records. <br>4. **System:** Displays the statistics. |
 | Alternative Flows | None specified. |
 | Exception Flows | **At step 2:** If the event is not owned by the organizer, its statistics are not made available. Exact response unspecified. |
-| Related Functional Requirements | FR-19; FR-04 applies as a protected operation. See the [event participation activity diagram](../uml/activity%20diagrams/AD%20Increment%204%20-%20Event%20Participation%20Statistics.puml). |
+| Related Functional Requirements | FR-19; FR-04 applies as a protected operation. See the [event participation activity diagram](../uml/activity%20diagrams/AD%20Increment%204%20%28Participation%20Statistics%29.puml). |
+
+**Implemented API behavior:** `GET /api/organizer/events/{event_id}/statistics` requires an authenticated Event Organizer and ownership of the event. A missing event returns 404; another organizer receives 403. The response contains total, Pending, Approved and Rejected applications; Present and Absent attendance counts; and total recorded hours. Events with no child rows return numeric zeroes.
 
 ### UC07 — View Overall Platform Statistics
 
@@ -467,7 +469,9 @@ Automated backup and recovery are operational requirements described separately 
 | Main Success Scenario | 1. **Administrator:** Requests platform statistics and may provide date filters. <br>2. **System:** Aggregates user, event, application, and volunteer-hours data. <br>3. **System:** Displays statistics and summaries. |
 | Alternative Flows | **At step 1:** Date filters may be provided or omitted. |
 | Exception Flows | Behavior if platform data is unavailable or a filter is invalid is unspecified. |
-| Related Functional Requirements | FR-21; FR-04 applies as a protected operation. See the [overall platform statistics activity diagram](../uml/activity%20diagrams/AD%20Increment%204%20-%20Overall%20Platform%20Statistics.puml). |
+| Related Functional Requirements | FR-21; FR-04 applies as a protected operation. See the [overall platform statistics activity diagram](../uml/activity%20diagrams/AD%20Increment%204%20%28Platform%20Statistics%29.puml). |
+
+**Implemented API behavior:** `GET /api/admin/statistics` requires an authenticated Administrator. Optional inclusive `start_date` and `end_date` query parameters use exact `YYYY-MM-DD`; malformed dates and reversed ranges return 400. Date bounds scope events, applications and attendance through `events.event_date`; user totals remain platform-wide. Reports are calculated on demand from existing tables. The backend/database is implemented; frontend statistics views await teammate integration.
 
 ### OPS-01 — Perform Automated Daily Backup
 

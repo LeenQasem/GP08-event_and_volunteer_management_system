@@ -200,3 +200,66 @@ WHERE volunteer_user_id = ?
 ORDER BY event_id, attendance_id;
 SELECT COALESCE(SUM(hours), 0.00) AS total_hours
 FROM attendance WHERE volunteer_user_id = ?;
+
+-- Increment 4: Event Participation & Platform Statistics (FR-19, FR-21)
+-- Bind values through prepared cursors using ? parameters. Role authorization
+-- is enforced by the service; FR-19 ownership is additionally scoped here.
+
+-- FR-19: one row for an existing event owned by the supplied organizer;
+-- LEFT JOINs and COALESCE preserve zeroes when child records do not exist.
+SELECT e.event_id,
+       COALESCE(app.total_applications, 0) AS total_applications,
+       COALESCE(app.pending_count, 0) AS pending_count,
+       COALESCE(app.approved_count, 0) AS approved_count,
+       COALESCE(app.rejected_count, 0) AS rejected_count,
+       COALESCE(att.attended_count, 0) AS attended_count,
+       COALESCE(att.absent_count, 0) AS absent_count,
+       COALESCE(att.total_volunteer_hours, 0.00) AS total_volunteer_hours
+FROM events AS e
+LEFT JOIN (
+    SELECT event_id, COUNT(*) AS total_applications,
+           SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pending_count,
+           SUM(CASE WHEN status = 'Approved' THEN 1 ELSE 0 END) AS approved_count,
+           SUM(CASE WHEN status = 'Rejected' THEN 1 ELSE 0 END) AS rejected_count
+    FROM event_applications GROUP BY event_id
+) AS app ON app.event_id = e.event_id
+LEFT JOIN (
+    SELECT event_id,
+           SUM(CASE WHEN attendance_status = 'Present' THEN 1 ELSE 0 END) AS attended_count,
+           SUM(CASE WHEN attendance_status = 'Absent' THEN 1 ELSE 0 END) AS absent_count,
+           COALESCE(SUM(hours), 0.00) AS total_volunteer_hours
+    FROM attendance GROUP BY event_id
+) AS att ON att.event_id = e.event_id
+WHERE e.event_id = ? AND e.organizer_user_id = ?;
+
+-- FR-21: bind optional start_date then end_date; pass NULL for an unbounded
+-- side. User counts are platform-wide. All event-related counts/hours use the
+-- inclusive event_date range. The service requires Administrator role.
+WITH date_bounds AS (SELECT ? AS start_date, ? AS end_date)
+SELECT (SELECT COUNT(*) FROM users) AS total_users,
+       (SELECT COUNT(*) FROM users u JOIN roles r ON r.role_id = u.role_id
+        WHERE r.role_name = 'Volunteer') AS total_volunteers,
+       (SELECT COUNT(*) FROM users u JOIN roles r ON r.role_id = u.role_id
+        WHERE r.role_name = 'Event Organizer') AS total_organizers,
+       (SELECT COUNT(*) FROM users u JOIN roles r ON r.role_id = u.role_id
+        WHERE r.role_name = 'Administrator') AS total_administrators,
+       (SELECT COUNT(*) FROM events e
+        WHERE (b.start_date IS NULL OR e.event_date >= b.start_date)
+          AND (b.end_date IS NULL OR e.event_date <= b.end_date)) AS total_events,
+       (SELECT COUNT(*) FROM events e WHERE e.status = 'Open'
+          AND (b.start_date IS NULL OR e.event_date >= b.start_date)
+          AND (b.end_date IS NULL OR e.event_date <= b.end_date)) AS open_events,
+       (SELECT COUNT(*) FROM events e WHERE e.status = 'Cancelled'
+          AND (b.start_date IS NULL OR e.event_date >= b.start_date)
+          AND (b.end_date IS NULL OR e.event_date <= b.end_date)) AS cancelled_events,
+       (SELECT COUNT(*) FROM event_applications a JOIN events e ON e.event_id = a.event_id
+        WHERE (b.start_date IS NULL OR e.event_date >= b.start_date)
+          AND (b.end_date IS NULL OR e.event_date <= b.end_date)) AS total_applications,
+       (SELECT COUNT(*) FROM event_applications a JOIN events e ON e.event_id = a.event_id
+        WHERE a.status = 'Approved'
+          AND (b.start_date IS NULL OR e.event_date >= b.start_date)
+          AND (b.end_date IS NULL OR e.event_date <= b.end_date)) AS approved_applications,
+       (SELECT COALESCE(SUM(a.hours), 0.00) FROM attendance a JOIN events e ON e.event_id = a.event_id
+        WHERE (b.start_date IS NULL OR e.event_date >= b.start_date)
+          AND (b.end_date IS NULL OR e.event_date <= b.end_date)) AS total_volunteer_hours
+FROM date_bounds b;

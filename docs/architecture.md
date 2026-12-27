@@ -1,10 +1,10 @@
-# System Architecture — Increments 1–3
+# System Architecture - Increments 1-4
 
 ## Scope and technology
 
-The browser client includes the Increment 1 account interface and the Increment 2–3 event and participation workflows in `src/frontend/events.html`, `events.css`, and `events.js`. The [WSGI application](../src/backend/app.py) serves these assets and implements UC01–UC06 with Python and MySQL. React remains a planned client technology. [Local setup](../README.md#running-the-backend-locally) uses the pinned MySQL connector.
+The browser client includes the Increment 1 account interface and Increment 2-3 event and participation workflows. Increment 4 statistics backend endpoints are implemented; frontend statistics views remain pending teammate integration. The [WSGI application](../src/backend/app.py) serves current static assets and implements UC01-UC07 with Python and MySQL. React remains a planned client technology. [Local setup](../README.md#running-the-backend-locally) uses the pinned MySQL connector.
 
-Increment 1 covers accounts, authentication and role management. Increment 2 adds organizer event management (UC03) and public discovery with authenticated volunteer submission (UC04). Increment 3 adds application decisions/status, task assignment/views, attendance/hours, and persistent organizer event loading. Increments 1–3 are integrated across the database, WSGI API and standalone browser client. Increment 4 statistics, React migration and production deployment remain planned.
+Increment 1 covers accounts, authentication and role management. Increment 2 adds organizer event management (UC03) and public discovery with authenticated volunteer submission (UC04). Increment 3 adds application decisions/status, task assignment/views, attendance/hours, and persistent organizer event loading. Increments 1-3 are integrated across database, WSGI API and standalone browser client. Increment 4 UML, on-demand SQL aggregates, backend services, routes, and automated coverage are implemented; its statistics UI awaits teammate integration. React migration and production deployment remain planned.
 
 ## Simplified architectural structure
 
@@ -25,7 +25,7 @@ Public signup cannot grant Administrator or Event Organizer privileges. Use the 
 
 The backend uses parameterized MySQL statements. Deployment still requires verified transport security, appropriate storage access controls and protection of database credentials (NFR-11).
 
-Automated tests exercise input validation, safe database errors, access control and concurrency. See [verification scope](testing.md#increment-3-backend-verification). Performance, audit and operational logging, browser accessibility, backup and recovery require separate evidence.
+Automated tests exercise input validation, safe database errors, access control, concurrency, and Increment 4 report aggregation and access. See [verification scope](testing.md#increment-4-backend-verification). Performance, audit and operational logging, browser accessibility, backup and recovery require separate evidence.
 
 Increment 1 registration and Increment 3 decisions do not send email. The team has yet to confirm delivery requirements and select a provider.
 
@@ -173,11 +173,25 @@ Errors use `{"error":"message"}`. Expect 400 for invalid input, 401 for missing 
 
 The team must clarify application email delivery and failure handling ([UC05](use_case_descriptions.md)), hours policy for Absent records and participation after cancellation. Currently all valid stored hours count, including Absent records. Cancellation still blocks new applications. No additional participation restriction applies. The [class diagram](../uml/class%20diagrams/CD%20Increment%203.puml) includes task status and attendance recording time, which the [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%203.puml) and schema omit. Neither field appears in the API.
 
-Database owners should update [reference SQL](../src/database/operations.sql) for cumulative capacity, all-status duplicates and separate FR-16/FR-17 writes. The Increment 3 browser workflows are implemented; the static frontend remains separate from the planned React target. See [verification](testing.md#increment-3-backend-verification).
+The [reference SQL](../src/database/operations.sql) documents current operations, including FR-19 and FR-21 on-demand aggregates. Increment 3 browser workflows are implemented; Increment 4 statistics views await teammate frontend integration. See [verification](testing.md#increment-4-backend-verification).
+
+## Increment 4 API and reporting
+
+`AnalyticsController` authenticates report requests and delegates to `AnalyticsService`. The service repeats role checks, validates date bounds, verifies organizer ownership, and reads prepared aggregate queries. `Report`, `EventStatisticsReport`, `PlatformStatisticsReport`, and `ReportType` represent results generated on demand; no report table or cached counters are added. Volunteer hours serialize as two-decimal strings in JSON.
+
+| Requirement | Method and path | Access | Query parameters | Success |
+|---|---|---|---|---|
+| FR-19 | `GET /api/organizer/events/{event_id}/statistics` | Owning Event Organizer | None | 200 event ID, application status totals, attendance totals, volunteer hours |
+| FR-21 | `GET /api/admin/statistics` | Administrator | Optional `start_date=YYYY-MM-DD`, `end_date=YYYY-MM-DD` | 200 platform totals; event-related metrics use inclusive event-date bounds |
+
+Missing events return 404, wrong roles or event ownership return 403, and malformed or reversed dates return 400. User counts remain platform-wide when event-date bounds are supplied; application and attendance metrics follow the related event date.
+
+The [Increment 4 C3](../uml/C4%20diagrams/C3%20Increment%204.puml), [class diagram](../uml/class%20diagrams/CD%20Increment%204.puml), [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%204.puml), [use case diagram](../uml/use%20case%20diagrams/UCD%20Increment%204.puml), and [high-level statistics sequence](../uml/sequence%20diagrams/SD%20Increment%204%20%28Statistics%20and%20Analytics%29%20HL.puml) document the design. Participation and platform activity diagrams are also under `uml/activity diagrams/`.
 
 ## Later-increment boundary
 
-- **Increment 4 (`v0.4.0-design` / `v0.4.0`):** Statistics & Analytics (UC07; FR-19, FR-21).
+React migration, production deployment and operational controls remain future work. Increment 4 frontend statistics views are pending teammate integration.
+
 
 ## Diagram sources and rendering
 

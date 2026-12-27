@@ -652,6 +652,41 @@ class Increment2MySQL(unittest.TestCase):
                         cur.execute(sql, pair)
                     self.assertEqual(failure.exception.errno, 1452)
 
+    def test_increment4_event_and_platform_statistics(self):
+        self.event(2)
+        volunteer_id, volunteer = self.account()
+        application = self.api("POST", self.apply, 201, volunteer)
+        self.api("PATCH", f"applications/{application['application_id']}/decision", 200,
+                 self.organizer, {"decision": "Approved"})
+        attendance = f"{self.path}/attendance/{volunteer_id}"
+        self.api("PUT", attendance, 200, self.organizer, {"attendance_status": "Present"})
+        self.api("PATCH", attendance + "/hours", 200, self.organizer, {"hours": "2.75"})
+
+        metrics = self.api("GET", f"organizer/events/{self.eid}/statistics", 200, self.organizer)
+        self.assertEqual((metrics["total_applications"], metrics["approved_count"],
+                          metrics["attended_count"], metrics["total_volunteer_hours"]), (1, 1, 1, "2.75"))
+        empty = self.api("POST", "events", 201, self.organizer,
+                         dict(self.fields, title="Empty " + uuid4().hex))
+        zero = self.api("GET", f"organizer/events/{empty['event_id']}/statistics", 200, self.organizer)
+        self.assertEqual((zero["total_applications"], zero["attended_count"],
+                          zero["total_volunteer_hours"]), (0, 0, "0.00"))
+
+        admin = self.api("POST", "auth/login", 200, data=self.admin)["access_token"]
+        summary = self.api("GET", "admin/statistics", 200, admin)
+        expected = self.rows("SELECT (SELECT COUNT(*) FROM users), (SELECT COUNT(*) FROM events), "
+                             "(SELECT COUNT(*) FROM event_applications), "
+                             "(SELECT COALESCE(SUM(hours), 0.00) FROM attendance)")[0]
+        self.assertEqual((summary["total_users"], summary["total_events"],
+                          summary["total_applications"], summary["total_volunteer_hours"]),
+                         (expected[0], expected[1], expected[2], str(expected[3])))
+        bounded = self.api("GET", "admin/statistics?start_date=2032-05-12&end_date=2032-05-12", 200, admin)
+        self.assertEqual((bounded["total_events"], bounded["total_applications"],
+                          bounded["total_volunteer_hours"]), (2, 1, "2.75"))
+        self.api("GET", "admin/statistics", 403, volunteer)
+        self.api("GET", f"organizer/events/{self.eid}/statistics", 403, volunteer)
+        self.api("GET", "admin/statistics?start_date=2032-13-01", 400, admin)
+        self.api("GET", "admin/statistics?start_date=2032-05-13&end_date=2032-05-12", 400, admin)
+
     def test_race_last_place(self):
         self.event(1)
         _, first = self.account()

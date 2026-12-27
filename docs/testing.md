@@ -1,12 +1,24 @@
 # Testing
 
-## Increment 3 backend verification
+## Increment 4 backend verification
 
-The latest backend `unittest` discovery run used the current repository and found 249 tests: **222 passed, 27 opt-in MySQL tests skipped, zero failures or errors**. `pytest` was also attempted, but pytest is not installed in the current Python environment (`No module named pytest`).
+The requested command `python -m unittest discover -s src/backend -p "test_*.py" -v` discovered **259 tests: 231 passed, 28 opt-in MySQL tests skipped, zero failures or errors**. Coverage includes report model serialization, event and platform aggregates, zero-activity defaults, role/ownership checks, date validation, route validation, and the prior Increment 1-3 tests. The Increment 4 MySQL integration case is opt-in and was skipped in this run; no live database execution is claimed.
+
+| Run | Passed | Skipped | Coverage / result |
+|---|---:|---:|---|
+| Current full unittest discovery | 231 | 28 | 259 discovered; zero failures/errors. FR-19/FR-21 service, route and offline aggregation tests included. |
+| Increment 4 live MySQL integration | Not run | Opt-in | `test_increment2_mysql.py::test_increment4_event_and_platform_statistics`; requires `RUN_INCREMENT2_MYSQL=1` and disposable MySQL credentials. |
+| Increment 4 SQL smoke | Not run | ? | `increment_4_smoke.sql` is read-only. `seed.sql` creates roles only; event and participation fixture rows are needed for FR-19 rows. |
+
+The Increment 4 backend provides `GET /api/organizer/events/{event_id}/statistics` and `GET /api/admin/statistics`. Reports aggregate existing `users`, `events`, `event_applications`, and `attendance` rows; no report table is created. Date-bounded FR-21 application/attendance metrics follow the related event date, while user counts remain platform-wide. Frontend statistics views are pending teammate integration.
+
+## Previous Increment 3 backend verification
+
+At the recorded Increment 3 checkpoint, backend unittest discovery found 249 tests: **222 passed, 27 opt-in MySQL tests skipped, zero failures or errors**. `pytest` was also attempted, but pytest is not installed in the current Python environment (`No module named pytest`).
 
 | Run | Passed | Time | Coverage |
 |---|---:|---:|---|
-| Current offline discovery | 222 | 1.449 s | 249 discovered, 27 opt-in skips. Includes organizer event listing, role and owner filtering, Volunteer Workspace routes, identity overrides, Decimal validation and sanitized database failures. |
+| Recorded Increment 3 offline discovery | 222 | 1.449 s | 249 discovered, 27 opt-in skips. Includes organizer event listing, role and owner filtering, Volunteer Workspace routes, identity overrides, Decimal validation and sanitized database failures. |
 | `pytest -q src/backend` | Not available | — | Attempted; pytest is not installed. |
 
 An earlier run for commit `0b39d56` used Python 3.12 and isolated MySQL 8.0.46. That historical verification passed 218 offline tests, 26 WSGI/MySQL tests and one `MySQLCheck` (245 distinct passing tests). It is separate from the current discovery count above.
@@ -14,6 +26,7 @@ An earlier run for commit `0b39d56` used Python 3.12 and isolated MySQL 8.0.46. 
 The earlier separate-connection integration run tested last-place submissions, capacity reductions, cancellation, competing approvals, conflicting decisions and approval racing task assignment. Concurrent attendance writes left one record. Racing status and hours updates preserved both changes. The two-organizer regression stored 2.25 and 3.50 hours for the same volunteer on different events and returned a final total of 5.75. Injected commit failures rolled back attendance and hours changes.
 
 The earlier FR-18 snapshot test committed 7.25 hours through another connection after the first history read. The first response showed 0.00 for both record and total. The next showed 7.25 for both. These checks exercise the WSGI API and MySQL. Increment 3 browser integration was completed for the Volunteer Workspace and Organizer Volunteer Coordination workflows; production deployment, cross-browser support and production load remain unverified.
+
 
 ### Database initialization and migration
 
@@ -38,7 +51,7 @@ $env:RUN_INCREMENT2_MYSQL = "0"
 python -B -m unittest discover -v
 ```
 
-The latest Increment 3 discovery run found 249 tests, passed 222 and skipped 27 opt-in checks. The current environment does not include pytest. To run the single read-only MySQL check, configure the five [DB settings](../README.md#running-the-backend-locally) for a seeded local database in this shell.
+The latest full discovery run found 259 tests, passed 231 and skipped 28 opt-in checks. The current environment does not include pytest. To run the single read-only MySQL check, configure the five [DB settings](../README.md#running-the-backend-locally) for a seeded local database in this shell.
 
 ```powershell
 $env:RUN_MYSQL_CHECK = "1"
@@ -49,7 +62,7 @@ try {
 }
 ```
 
-For the 26 integration tests, use a dedicated local MySQL account allowed to create a database, tables, indexes and foreign keys and read/write fixture rows. The suite connects to `127.0.0.1` with separate test settings. Each run creates and retains a new `gp08_i2_test_<random ID>` schema. It skips the project database selection statements, seeds roles and creates fresh accounts. No running WSGI server or existing project schema is required.
+For the 27 integration tests, use a dedicated local MySQL account allowed to create a database, tables, indexes and foreign keys and read/write fixture rows. The suite connects to `127.0.0.1` with separate test settings. Each run creates and retains a new `gp08_i2_test_<random ID>` schema. It skips the project database selection statements, seeds roles and creates fresh accounts. No running WSGI server or existing project schema is required.
 
 ```powershell
 $env:RUN_INCREMENT2_MYSQL = "1"

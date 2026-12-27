@@ -63,6 +63,7 @@ class PlatformStatisticsReport <<Increment 4>> {
   - totalUsers: int
   - totalVolunteers: int
   - totalOrganizers: int
+  - totalAdministrators: int
   - totalEvents: int
   - openEvents: int
   - cancelledEvents: int
