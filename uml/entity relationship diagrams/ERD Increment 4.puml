@@ -1,0 +1,129 @@
+﻿@startuml "ERD Increment 4"
+title Event & Volunteer Management System - Increment 4 ERD
+top to bottom direction
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam dpi 200
+skinparam ArrowColor #496579
+skinparam ArrowThickness 1.2
+skinparam linetype ortho
+skinparam nodesep 45
+skinparam ranksep 55
+skinparam entity {
+  BackgroundColor #F5F8FC
+  BorderColor #36536F
+  FontColor #172B3A
+  FontSize 13
+}
+entity "Role" as ROLE {
+  * role_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  role_name : VARCHAR(30) <<NOT NULL, UNIQUE>>
+  {CHECK role_name IN ('Administrator', 'Event Organizer', 'Volunteer')}
+}
+entity "User" as USER {
+  * user_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  full_name : VARCHAR(150) <<NOT NULL>>
+  email : VARCHAR(254) <<NOT NULL, UNIQUE>>
+  password_hash : VARCHAR(255) <<NOT NULL>>
+  role_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  created_at : DATETIME <<NOT NULL, DEFAULT CURRENT_TIMESTAMP>>
+  updated_at : DATETIME <<NOT NULL, DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP>>
+  {CHECK CHAR_LENGTH(TRIM(full_name)) > 0}
+  {CHECK CHAR_LENGTH(TRIM(email)) > 0}
+  {CHECK CHAR_LENGTH(password_hash) > 0}
+}
+entity "UserSession" as USER_SESSION {
+  * session_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  user_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  token_hash : CHAR(64) CHARACTER SET ascii COLLATE ascii_bin <<NOT NULL, UNIQUE>>
+  created_at : DATETIME <<NOT NULL, DEFAULT CURRENT_TIMESTAMP>>
+  expires_at : DATETIME <<NOT NULL>>
+  revoked_at : DATETIME <<NULL, DEFAULT NULL>>
+  {CHECK expires_at > created_at}
+  {CHECK revoked_at IS NULL OR revoked_at >= created_at}
+}
+entity "Event" as EVENT {
+  * event_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  title : VARCHAR(150) <<NOT NULL>>
+  description : TEXT <<NOT NULL>>
+  event_date : DATE <<NOT NULL>>
+  location : VARCHAR(255) <<NOT NULL>>
+  required_capacity : INT UNSIGNED <<NOT NULL>>
+  status : VARCHAR(20) <<NOT NULL, DEFAULT 'Open'>>
+  organizer_user_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  {CHECK required_capacity > 0}
+  {CHECK status IN ('Open', 'Cancelled')}
+}
+entity "EventApplication" as EVENT_APPLICATION {
+  * application_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  volunteer_user_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  event_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  status : VARCHAR(20) <<NOT NULL, DEFAULT 'Pending'>>
+  submitted_at : DATETIME <<NOT NULL, DEFAULT CURRENT_TIMESTAMP>>
+  {UNIQUE (volunteer_user_id, event_id)}
+  {CHECK status IN ('Pending', 'Approved', 'Rejected')}
+}
+entity "TaskAssignment" as TASK_ASSIGNMENT {
+  * task_assignment_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  event_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  volunteer_user_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  task_name : VARCHAR(150) <<NOT NULL>>
+  task_description : TEXT <<NOT NULL>>
+}
+entity "Attendance" as ATTENDANCE {
+  * attendance_id : BIGINT UNSIGNED <<PK, AUTO_INCREMENT>>
+  --
+  event_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  volunteer_user_id : BIGINT UNSIGNED <<FK, NOT NULL>>
+  attendance_status : VARCHAR(20) <<NOT NULL>>
+  hours : DECIMAL(5,2) <<NOT NULL, DEFAULT 0.00>>
+  {UNIQUE (event_id, volunteer_user_id)}
+  {CHECK hours >= 0}
+}
+ROLE ||--o{ USER : assigned to
+USER ||--o{ USER_SESSION : has
+USER ||--o{ EVENT : organizes
+USER ||--o{ EVENT_APPLICATION : submits
+EVENT ||--o{ EVENT_APPLICATION : receives
+EVENT ||--o{ TASK_ASSIGNMENT : has
+USER ||--o{ TASK_ASSIGNMENT : receives
+EVENT ||--o{ ATTENDANCE : records
+USER ||--o{ ATTENDANCE : has
+note right of USER
+  A user has exactly one role.
+  Organizer and volunteer role eligibility
+  is enforced by RBAC/service logic.
+end note
+note right of TASK_ASSIGNMENT
+  Each assignment references one event and one user.
+  Before insertion, TaskService verifies event ownership
+  and requires the matching EventApplication status
+  to be Approved, under transaction locks.
+  These cross-table rules are service-enforced;
+  the two foreign keys alone do not enforce approval.
+end note
+note bottom of ATTENDANCE
+  Attendance is unique per event and volunteer.
+  Hours are stored as non-negative entered values.
+end note
+note bottom of EVENT_APPLICATION
+  Increment 4 reports aggregate existing User, Event,
+  EventApplication, and Attendance data on demand.
+  No report entity or duplicated metric totals are stored.
+  FR-19 is scoped to the owning organizer's event;
+  FR-21 is administrator-only with optional date filters.
+end note
+legend bottom
+  Cumulative persistence model through Increment 4; no new tables are introduced.
+  <<PK>> primary key; <<FK>> foreign key; NOT NULL, UNIQUE, and CHECK reflect schema constraints.
+  Every relationship endpoint is mandatory on the child side and optional on the parent side.
+endlegend
+@enduml
+
