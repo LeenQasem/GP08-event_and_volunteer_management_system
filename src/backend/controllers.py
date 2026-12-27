@@ -102,6 +102,12 @@ class EventController:
     def create_event(self, token, payload):
         return self.event_service.create_event(self._organizer(token), payload)
 
+    def view_organizer_events(self, token):
+        organizer = authenticate_and_require_role(
+            self.login_service, token, UserRole.EVENT_ORGANIZER
+        )
+        return {"events": self.event_service.list_organizer_events(organizer)}
+
     def edit_event(self, token, event_id, payload):
         return self.event_service.edit_event(self._organizer(token), event_id, payload)
 
