@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl
 
 try:
+    from .analytics_service import AnalyticsService
     from .event_exploration_service import EventExplorationService
     from .event_service import EventConflict, EventNotFound, EventService
     from .login_service import InvalidCredentials, InvalidLoginData, LoginDatabaseError, LoginError
@@ -20,6 +21,7 @@ try:
     from .user_management_service import (InvalidUserManagementData, UnauthorizedUserManagement,
         UserManagementDatabaseError, UserManagementError, UserNotFound)
 except ImportError:  # pragma: no cover
+    from analytics_service import AnalyticsService
     from event_exploration_service import EventExplorationService
     from event_service import EventConflict, EventNotFound, EventService
     from login_service import InvalidCredentials, InvalidLoginData, LoginDatabaseError, LoginError
@@ -55,7 +57,7 @@ def _event_params(environ, allowed):
 
 def create_app(auth_controller, admin_controller, frontend_path=None, event_controller=None,
                exploration_controller=None, application_controller=None, task_controller=None,
-               attendance_controller=None):
+               attendance_controller=None, analytics_controller=None):
     """Return a WSGI callable suitable for tests and ``wsgiref`` serving."""
     page = Path(frontend_path) if frontend_path else Path(__file__).resolve().parents[1] / "frontend" / "index.html"
 
@@ -89,6 +91,24 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                 return _respond(start_response, HTTPStatus.OK, {"message": "Logged out"})
             if method == "GET" and path == "/api/admin/users":
                 return _respond(start_response, HTTPStatus.OK, {"users": admin_controller.view_users(token)})
+            if method == "GET" and path == "/api/admin/statistics" and analytics_controller is not None:
+                if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+                    raise ValueError("statistics requests take no body")
+                params = _event_params(environ, {"start_date", "end_date"})
+                result = analytics_controller.view_platform_statistics(
+                    token, params.get("start_date"), params.get("end_date"))
+                return _respond(start_response, HTTPStatus.OK, result)
+            participation = re.fullmatch(r"/api/organizer/events/([^/]*)/statistics", path)
+            if method == "GET" and participation and analytics_controller is not None:
+                if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
+                    raise ValueError("statistics requests take no body")
+                _event_params(environ, set())
+                if (not re.fullmatch(r"[0-9]{1,20}", participation[1])
+                        or not 0 < int(participation[1]) < 2**64):
+                    raise ValueError("invalid event_id")
+                result = analytics_controller.view_event_participation_statistics(
+                    token, int(participation[1]))
+                return _respond(start_response, HTTPStatus.OK, result)
             role_match = re.fullmatch(r"/api/admin/users/(\d+)/role", path)
             if method == "PATCH" and role_match:
                 result = admin_controller.assign_role(token, int(role_match.group(1)), payload.get("role"))
@@ -203,8 +223,9 @@ def create_app_from_connection(connection, frontend_path=None):
     """Wire the existing services/controllers around an injected DB connection."""
     try:
         from .application_service import ApplicationService
+        from .analytics_service import AnalyticsService
         from .attendance_service import AttendanceService
-        from .controllers import (AdminUserController, ApplicationController, AttendanceController, AuthController,
+        from .controllers import (AdminUserController, AnalyticsController, ApplicationController, AttendanceController, AuthController,
                                   EventController, EventExplorationController, TaskController)
         from .login_service import LoginService
         from .task_service import TaskService
@@ -212,8 +233,9 @@ def create_app_from_connection(connection, frontend_path=None):
         from .user_management_service import UserManagementService
     except ImportError:  # pragma: no cover
         from application_service import ApplicationService
+        from analytics_service import AnalyticsService
         from attendance_service import AttendanceService
-        from controllers import (AdminUserController, ApplicationController, AttendanceController, AuthController,
+        from controllers import (AdminUserController, AnalyticsController, ApplicationController, AttendanceController, AuthController,
                                   EventController, EventExplorationController, TaskController)
         from login_service import LoginService
         from task_service import TaskService
@@ -226,7 +248,8 @@ def create_app_from_connection(connection, frontend_path=None):
     exploration = EventExplorationController(EventExplorationService(connection), login, applications)
     return create_app(auth, admin, frontend_path, EventController(login, EventService(connection)),
                       exploration, ApplicationController(login, applications), TaskController(login, TaskService(connection)),
-                      AttendanceController(login, AttendanceService(connection)))
+                      AttendanceController(login, AttendanceService(connection)),
+                      AnalyticsController(login, AnalyticsService(connection)))
 
 
 def serve(connection, host="127.0.0.1", port=8000):

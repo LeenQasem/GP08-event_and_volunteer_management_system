@@ -198,5 +198,50 @@ class ApiRouteTests(unittest.TestCase):
         self.assertTrue(self.request("GET", "/not-found")["status"].startswith("404"))
 
 
+class AnalyticsRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.analytics = Mock()
+        self.analytics.view_event_participation_statistics.return_value = {"event_id": 7}
+        self.analytics.view_platform_statistics.return_value = {"total_events": 4}
+        self.app = create_app(FakeAuth(), FakeAdmin(), analytics_controller=self.analytics)
+
+    def request(self, path, token="token", body=b""):
+        environ = {"REQUEST_METHOD": "GET", "PATH_INFO": path.partition("?")[0],
+                   "QUERY_STRING": path.partition("?")[2], "CONTENT_LENGTH": str(len(body)),
+                   "wsgi.input": io.BytesIO(body)}
+        if token:
+            environ["HTTP_AUTHORIZATION"] = "Bearer " + token
+        state = {}
+        response = b"".join(self.app(environ, lambda status, headers: state.update(status=status)))
+        return int(state["status"][:3]), json.loads(response)
+
+    def test_event_and_platform_routes(self):
+        self.assertEqual(self.request("/api/organizer/events/7/statistics"),
+                         (200, {"event_id": 7}))
+        self.analytics.view_event_participation_statistics.assert_called_with("token", 7)
+        self.assertEqual(self.request("/api/admin/statistics?start_date=2026-01-01&end_date=2026-12-31"),
+                         (200, {"total_events": 4}))
+        self.analytics.view_platform_statistics.assert_called_with("token", "2026-01-01", "2026-12-31")
+
+    def test_rejects_invalid_route_inputs(self):
+        for path in ("/api/organizer/events/abc/statistics", "/api/organizer/events/0/statistics",
+                     "/api/organizer/events/7/statistics?extra=1",
+                     "/api/admin/statistics?other=1",
+                     "/api/admin/statistics?start_date=2026-01-01&start_date=2026-02-01"):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path)[0], 400)
+        self.assertEqual(self.request("/api/admin/statistics", body=b"{}")[0], 400)
+
+    def test_authentication_errors_are_mapped(self):
+        self.analytics.view_platform_statistics.side_effect = AuthorizationError("required role is missing")
+        self.assertEqual(self.request("/api/admin/statistics")[0], 403)
+        self.analytics.view_platform_statistics.side_effect = AuthorizationError("authentication is required")
+        self.assertEqual(self.request("/api/admin/statistics", token=None)[0], 401)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
 if __name__ == "__main__":
     unittest.main()
