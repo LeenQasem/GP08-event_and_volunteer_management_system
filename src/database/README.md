@@ -34,13 +34,14 @@ Both scripts target `event_volunteer_management` explicitly. The schema uses `IF
 - `increment_1_smoke.sql` runs transactional smoke checks for account creation/read/update, duplicate-email rejection, and session creation/revocation, then rolls back the probe rows.
 - `increment_2_smoke.sql` checks relationships, defaults, positive capacity, status constraints, uniqueness and cancellation.
 - `increment_3_smoke.sql` checks application decisions, task and attendance relationships, attendance uniqueness, and non-negative hours.
+- `increment_4_smoke.sql` runs read-only FR-19 event participation and FR-21 platform summary queries, including a zero-activity event and explicit date bounds.
 
 ## Running the smoke checks
 
-After setup, use the same PowerShell session and a local account with routine privileges. Run each script in its own batch connection. Both create a procedure, roll back fixture rows and remove the procedure on success. Auto-increment counters can advance and a failed run can leave a procedure behind. Expect a `PASS:` row from each script.
+After setup, use the same PowerShell session and a local account with routine privileges. Run each script in its own batch connection. Increments 1–3 create procedures, roll back fixture rows and remove the procedure on success. Auto-increment counters can advance and a failed run can leave a procedure behind. Increment 4 is read-only and prints aggregate results; its FR-19 activity check needs an existing organizer-owned event with application and attendance rows, while its zero-activity check needs an organizer-owned event with neither. `seed.sql` seeds only the role values, so those checks return no rows on a newly initialized database until application or development fixture data exists.
 
 ```powershell
-foreach ($script in "increment_1_smoke.sql", "increment_2_smoke.sql", "increment_3_smoke.sql") {
+foreach ($script in "increment_1_smoke.sql", "increment_2_smoke.sql", "increment_3_smoke.sql", "increment_4_smoke.sql") {
     Get-Content -Raw "src/database/$script" | & $mysql -h 127.0.0.1 -P 3306 -u $dbUser -p --batch
     if ($LASTEXITCODE) { throw "Failed $script" }
 }
