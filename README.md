@@ -31,7 +31,7 @@ Name: Layan Abu Salah            StudentId: 20241108
 * `/docs` - Requirements, system architecture, incremental development plan, traceability matrix, AI development log, and [Use Case Descriptions](docs/use_case_descriptions.md), including the v0.2.0-design scope.
 * `/uml` - Editable PlantUML sources and rendered PNGs for Increments 1-4, including UCD, C3, class, sequence, activity, ERD and deployment diagrams.
 * `/prompts` - Mandatory task prompt records for AI-assisted increments.
-* `/src/frontend` - Increment 1 account/admin interface and Increment 2-3 event, participation and coordination workflows. Increment 4 statistics views are pending teammate integration.
+* `/src/frontend` - Static HTML/CSS/JavaScript account, administration, event, participation and statistics workflows. FR-19 organizer statistics and FR-21 administrator statistics use same-origin backend API requests.
 * `/src/backend` - Python WSGI API, authentication, event and participation services, Increment 4 analytics service/controller/routes, and automated tests.
 * `/src/database` - MySQL schema, role seed, parameterized operations through Increment 4, migrations and smoke checks.
 
@@ -43,7 +43,7 @@ For a visual-only frontend preview, run from the repository root:
 python -m http.server 5500 --directory src/frontend
 ```
 
-Open <http://localhost:5500/> for the static preview. Use the WSGI server below for same-origin API calls.
+Open <http://localhost:5500/> for the static preview. Sign-in, administration, event and statistics API requests require the WSGI server below.
 
 ### Running the backend locally
 
@@ -68,7 +68,7 @@ try {
 
 [database.py](src/backend/database.py) reads these five settings from the environment, falling back to `src/database/.env` for missing keys. Keep local overrides out of version control. The password is available to the process while it runs. Use a local account with only the application privileges it needs.
 
-Open <http://127.0.0.1:8000/> for the account and administration interface, <http://127.0.0.1:8000/events.html> for the event and participation workspaces, or <http://127.0.0.1:8000/api/events> for the public event list. The organizer-only `GET /api/organizer/events` route loads saved Open and Cancelled events for the signed-in organizer. Stop the server with Ctrl+C. See the [event exploration APIs](docs/architecture.md#increment-2-api), [Increment 3 APIs](docs/architecture.md#increment-3-api) and [test instructions](docs/testing.md#running-the-tests). Increment 4 backend APIs are documented in [architecture](docs/architecture.md#increment-4-api-and-reporting); the corresponding frontend views are pending.
+Open <http://127.0.0.1:8000/> for the account and administration interface, <http://127.0.0.1:8000/events.html> for event and participation workspaces, or <http://127.0.0.1:8000/api/events> for the public event list. Organizer and administrator statistics require the corresponding authenticated role. Stop the server with Ctrl+C. See [API contracts](docs/architecture.md#increment-2-api), [Increment 3 APIs](docs/architecture.md#increment-3-api), [Increment 4 APIs](docs/architecture.md#increment-4-api-and-reporting), and [test instructions](docs/testing.md#running-the-tests).
 
 ---
 
@@ -78,7 +78,7 @@ Increment 2 implements FR-05–FR-10 in the backend and database. Organizers cre
 
 **Increment 3 (`v0.3.0`).** UC05 Application Management (FR-11–FR-13) provides organizer decisions and personal status. UC06 Participation Management (FR-14–FR-18) provides task assignment/views, attendance and hours. The MySQL migration, Python WSGI API and browser workflows are integrated and verified. Pending and Approved applications each occupy one place. Rejection frees the place, but the same volunteer cannot apply again. See the [Increment 3 API contracts](docs/architecture.md#increment-3-api), [verification results](docs/testing.md#increment-3-backend-verification) and [UC05/UC06 API demo](docs/testing.md#uc05-and-uc06-api-demo).
 
-The latest full unittest discovery found 259 tests: 231 passed and 28 opt-in MySQL tests were skipped, with zero failures or errors. Increment 4 SQL smoke and live MySQL integration were not run in that suite. Increment 4 statistics backend/database work is complete; its frontend views await teammate integration. React migration and production hosting, TLS, backup and recovery verification remain future work.
+The current full unittest discovery found 259 tests: 231 passed and 28 opt-in MySQL tests were skipped, with zero failures or errors. The opt-in suite then failed database authentication before starting tests; see [current integration verification](docs/testing.md#final-integration-verification). SQL smoke, live MySQL integration and browser end-to-end verification remain unverified here. Both statistics frontends call their corresponding backend APIs. React migration and production hosting, TLS, backup and recovery verification remain future work.
 
 ---
 

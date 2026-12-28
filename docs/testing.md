@@ -1,5 +1,18 @@
 # Testing
 
+## Increment 4 frontend implementation (v0.4.0)
+
+| Check | Result | Evidence / limitation |
+|---|---|---|
+| JavaScript syntax | Passed | Extracted the page's inline script and checked it with `node --check`. |
+| HTML parsing | Passed | Python standard-library `html.parser` parsed `src/frontend/index.html` without errors. |
+| Existing backend regression suite | Not rerun for this frontend change | The recorded Increment 4 backend discovery remains 259 tests: 231 passed, 28 opt-in MySQL tests skipped, zero failures/errors. |
+| Frontend automated tests/build | Not available | No frontend package manifest, build script, or browser test runner is configured. |
+| Browser/responsive/console verification | Not run | No browser automation or interactive browser session was available. |
+| Statistics API integration | Source integration completed | Administrator and Organizer pages call the existing endpoints; live server/database/browser execution is recorded below and remains unverified in this environment. |
+
+At the v0.4.0 frontend checkpoint, the Administrator panel had optional date filters, response-shaped metric cards, and loading, empty, invalid-range, and integration-error states; its request was not yet connected. The final integration below connects it and adds the Organizer FR-19 view.
+
 ## Increment 4 backend verification
 
 The requested command `python -m unittest discover -s src/backend -p "test_*.py" -v` discovered **259 tests: 231 passed, 28 opt-in MySQL tests skipped, zero failures or errors**. Coverage includes report model serialization, event and platform aggregates, zero-activity defaults, role/ownership checks, date validation, route validation, and the prior Increment 1-3 tests. The Increment 4 MySQL integration case is opt-in and was skipped in this run; no live database execution is claimed.
@@ -10,7 +23,23 @@ The requested command `python -m unittest discover -s src/backend -p "test_*.py"
 | Increment 4 live MySQL integration | Not run | Opt-in | `test_increment2_mysql.py::test_increment4_event_and_platform_statistics`; requires `RUN_INCREMENT2_MYSQL=1` and disposable MySQL credentials. |
 | Increment 4 SQL smoke | Not run | ? | `increment_4_smoke.sql` is read-only. `seed.sql` creates roles only; event and participation fixture rows are needed for FR-19 rows. |
 
-The Increment 4 backend provides `GET /api/organizer/events/{event_id}/statistics` and `GET /api/admin/statistics`. Reports aggregate existing `users`, `events`, `event_applications`, and `attendance` rows; no report table is created. Date-bounded FR-21 application/attendance metrics follow the related event date, while user counts remain platform-wide. Frontend statistics views are pending teammate integration.
+The Increment 4 backend provides `GET /api/organizer/events/{event_id}/statistics` and `GET /api/admin/statistics`. Reports aggregate existing `users`, `events`, `event_applications`, and `attendance` rows; no report table is created. Date-bounded FR-21 application/attendance metrics follow the related event date, while user counts remain platform-wide. Both browser pages now call the corresponding endpoints and render returned values. The baseline recorded backend suite was 259 tests: 231 passed, 28 opt-in MySQL tests skipped and zero failures/errors. Current final-integration run results are below.
+
+## Final integration verification
+
+| Test category | Tests executed | Passed | Failed / errors | Status |
+|---|---:|---:|---:|---|
+| Unit / service | Service/model module run (234 tests including 28 opt-in skips) | 206 | 0 | Passed |
+| API | Route and controller module run | 25 | 0 | Passed |
+| Integration | Opt-in MySQL test suite attempted | 0 | 1 setup error; 0 tests started | Blocked by database authentication failure before isolated schema creation |
+| End-to-end / source checks | `node --check` for `events.js` and extracted inline script; HTML parser for both pages | 2 JavaScript checks and 2 HTML files passed | 0 | Source checks passed; browser workflow not verified |
+| Database | MySQL service status checked; live read/write, SQL smoke and statistics query not run | 0 | 0 | Not verified; configured credentials were denied |
+
+After installing the repository-pinned `mysql-connector-python==26.10.0`, the command `python -B -m unittest discover -s src/backend -p "test_*.py"` completed under Python 3.14: **259 tests, 231 passed, 28 skipped, zero failures/errors**. The 28 skipped checks are opt-in live MySQL cases. `node --check` passed for `src/frontend/events.js` and the extracted inline script in `index.html`. Python's standard-library HTML parser successfully parsed both frontend pages.
+
+The opt-in MySQL suite was then attempted using the local configuration values and failed authentication during `setUpClass`, before creating its isolated schema or starting any test. No project schema or data was changed. A MySQL service is running, but credentials need to be corrected/provided before live integration or SQL smoke verification can proceed.
+
+The source changes connect the Administrator date-filter form to `GET /api/admin/statistics` and the selected Organizer event to `GET /api/organizer/events/{event_id}/statistics`. Backend RBAC/ownership and date validation remain in place. No schema, seed, migration, or database data was changed. Live endpoints, browser console/rendering, and SQL smoke remain unverified; do not treat source-level wiring as full end-to-end acceptance.
 
 ## Previous Increment 3 backend verification
 

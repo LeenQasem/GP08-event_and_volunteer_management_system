@@ -471,7 +471,7 @@ Automated backup and recovery are operational requirements described separately 
 | Exception Flows | Behavior if platform data is unavailable or a filter is invalid is unspecified. |
 | Related Functional Requirements | FR-21; FR-04 applies as a protected operation. See the [overall platform statistics activity diagram](../uml/activity%20diagrams/AD%20Increment%204%20%28Platform%20Statistics%29.puml). |
 
-**Implemented API behavior:** `GET /api/admin/statistics` requires an authenticated Administrator. Optional inclusive `start_date` and `end_date` query parameters use exact `YYYY-MM-DD`; malformed dates and reversed ranges return 400. Date bounds scope events, applications and attendance through `events.event_date`; user totals remain platform-wide. Reports are calculated on demand from existing tables. The backend/database is implemented; frontend statistics views await teammate integration.
+**Implemented API behavior:** `GET /api/admin/statistics` requires an authenticated Administrator. Optional inclusive `start_date` and `end_date` query parameters use exact `YYYY-MM-DD`; malformed dates and reversed ranges return 400. Date bounds scope events, applications and attendance through `events.event_date`; user totals remain platform-wide. Reports are calculated on demand from existing tables. The Administrator frontend sends the optional bounds and renders returned metrics. Current live browser/database verification is documented in [testing](testing.md#final-integration-verification).
 
 ### OPS-01 — Perform Automated Daily Backup
 

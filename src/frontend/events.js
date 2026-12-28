@@ -52,6 +52,15 @@
   }
 
   function roleName() { return user?.role?.role_name || ''; }
+  function formatTimestamp(isoString) {
+    const date = new Date(isoString);
+    if (!isoString || Number.isNaN(date.getTime())) return isoString;
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric',
+      hour: 'numeric', minute: '2-digit', hour12: true
+    }).format(date);
+  }
+
   function syncSession() {
     try { user = JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch { user = null; }
     token = localStorage.getItem(TOKEN_KEY);
@@ -386,6 +395,8 @@
   async function loadManagedEvent() {
     const event = $('managed-event').value; selectedManagedEvent = event;
     $('managed-applications').replaceChildren(); $('managed-tasks').replaceChildren(); $('managed-attendance').replaceChildren();
+    $('event-statistics').replaceChildren();
+    $('event-statistics-status').textContent = event ? 'Loading event statistics…' : 'Select an event to load its statistics.';
     $('task-volunteer').replaceChildren(new Option(event ? 'Loading approved volunteers…' : 'Select an event first', ''));
     $('task-volunteer').disabled = true; $('task-submit').disabled = true;
     if (!event) {
@@ -396,8 +407,15 @@
     $('managed-attendance').innerHTML = '<div class="empty-state">Loading approved volunteers…</div>';
     notice($('management-note'), '');
     try {
-      const data = await api(`/api/events/${encodeURIComponent(event)}/applications`);
+      const [applicationsResult, statisticsResult] = await Promise.allSettled([
+        api(`/api/events/${encodeURIComponent(event)}/applications`),
+        api(`/api/organizer/events/${encodeURIComponent(event)}/statistics`)
+      ]);
       if ($('managed-event').value !== event) return;
+      if (statisticsResult.status === 'fulfilled') renderEventStatistics(statisticsResult.value);
+      else $('event-statistics-status').textContent = statisticsResult.reason.message || 'Event statistics could not be loaded.';
+      if (applicationsResult.status === 'rejected') throw applicationsResult.reason;
+      const data = applicationsResult.value;
       managedApplications = Array.isArray(data.applications) ? data.applications : [];
       const approved = managedApplications.filter(item => item.status === 'Approved');
       $('task-volunteer').replaceChildren(new Option(approved.length ? 'Choose an approved volunteer' : 'No approved volunteers yet', ''));
@@ -408,14 +426,36 @@
       if ($('managed-event').value !== event) return;
       $('managed-applications').innerHTML = '<div class="empty-state">Applications could not be loaded.</div>';
       $('managed-attendance').innerHTML = '<div class="empty-state">Eligible volunteers could not be loaded.</div>';
+      $('event-statistics-status').textContent = error.message;
       notice($('management-note'), error.message, 'error');
     }
+  }
+  function renderEventStatistics(report) {
+    const fields = [
+      ['total_applications', 'Applications'], ['pending_count', 'Pending'],
+      ['approved_count', 'Approved'], ['rejected_count', 'Rejected'],
+      ['attended_count', 'Attended'], ['absent_count', 'Absent'],
+      ['total_volunteer_hours', 'Volunteer hours']
+    ];
+    const target = $('event-statistics');
+    target.replaceChildren();
+    fields.forEach(([key, label]) => {
+      const card = document.createElement('article');
+      card.className = 'record-row';
+      const title = document.createElement('strong'); title.textContent = label;
+      const value = document.createElement('span'); value.className = 'record-detail';
+      value.textContent = key === 'total_volunteer_hours'
+        ? Number(report[key] ?? 0).toFixed(2)
+        : new Intl.NumberFormat().format(report[key] ?? 0);
+      card.append(title, value); target.append(card);
+    });
+    $('event-statistics-status').textContent = fields.length ? '' : 'No statistics are available.';
   }
   function renderManagedApplications() {
     const target = $('managed-applications'); target.replaceChildren();
     if (!managedApplications.length) { target.append(Object.assign(document.createElement('div'), { className: 'empty-state', textContent: 'No applications have been submitted for this event.' })); return; }
     managedApplications.forEach(item => {
-      const row = record(item.full_name || `Volunteer #${item.volunteer_user_id}`, `Submitted ${item.submitted_at || 'date unavailable'}`, item.status);
+      const row = record(item.full_name || `Volunteer #${item.volunteer_user_id}`, `Submitted ${item.submitted_at ? formatTimestamp(item.submitted_at) : 'date unavailable'}`, item.status);
       if (item.status === 'Pending') {
         const actions = document.createElement('div'); actions.className = 'record-actions';
         for (const decision of ['Approved', 'Rejected']) {
