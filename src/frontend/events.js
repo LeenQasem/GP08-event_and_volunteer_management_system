@@ -53,12 +53,23 @@
 
   function roleName() { return user?.role?.role_name || ''; }
   function formatTimestamp(isoString) {
-    const date = new Date(isoString);
-    if (!isoString || Number.isNaN(date.getTime())) return isoString;
-    return new Intl.DateTimeFormat('en-US', {
+    let date;
+    try { date = new Date(isoString); }
+    catch { return String(isoString ?? ''); }
+    if (!isoString || Number.isNaN(date.getTime())) return String(isoString ?? '');
+    const options = {
       month: 'short', day: 'numeric', year: 'numeric',
       hour: 'numeric', minute: '2-digit', hour12: true
-    }).format(date);
+    };
+    try {
+      if (typeof Intl !== 'undefined' && typeof Intl.DateTimeFormat === 'function') {
+        return new Intl.DateTimeFormat('en-US', options).format(date);
+      }
+    } catch { /* Fall back to local date fields if Intl formatting is unavailable. */ }
+    const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][date.getMonth()];
+    const hour = date.getHours() % 12 || 12;
+    const minute = String(date.getMinutes()).padStart(2, '0');
+    return `${month} ${date.getDate()}, ${date.getFullYear()}, ${hour}:${minute} ${date.getHours() < 12 ? 'AM' : 'PM'}`;
   }
 
   function syncSession() {
@@ -393,13 +404,13 @@
     $('task-volunteer').disabled = !selectedManagedEvent;
   }
   async function loadManagedEvent() {
-    const event = $('managed-event').value; selectedManagedEvent = event;
+    const eventId = $('managed-event').value; selectedManagedEvent = eventId;
     $('managed-applications').replaceChildren(); $('managed-tasks').replaceChildren(); $('managed-attendance').replaceChildren();
     $('event-statistics').replaceChildren();
-    $('event-statistics-status').textContent = event ? 'Loading event statistics…' : 'Select an event to load its statistics.';
-    $('task-volunteer').replaceChildren(new Option(event ? 'Loading approved volunteers…' : 'Select an event first', ''));
+    $('event-statistics-status').textContent = eventId ? 'Loading event statistics…' : 'Select an event to load its statistics.';
+    $('task-volunteer').replaceChildren(new Option(eventId ? 'Loading approved volunteers…' : 'Select an event first', ''));
     $('task-volunteer').disabled = true; $('task-submit').disabled = true;
-    if (!event) {
+    if (!eventId) {
       $('managed-applications').append(Object.assign(document.createElement('div'), { className: 'empty-state', textContent: 'Select an event to load applications.' }));
       $('managed-attendance').append(Object.assign(document.createElement('div'), { className: 'empty-state', textContent: 'Select an event to load eligible volunteers.' })); return;
     }
@@ -408,10 +419,10 @@
     notice($('management-note'), '');
     try {
       const [applicationsResult, statisticsResult] = await Promise.allSettled([
-        api(`/api/events/${encodeURIComponent(event)}/applications`),
-        api(`/api/organizer/events/${encodeURIComponent(event)}/statistics`)
+        api(`/api/events/${encodeURIComponent(eventId)}/applications`),
+        api(`/api/organizer/events/${encodeURIComponent(eventId)}/statistics`)
       ]);
-      if ($('managed-event').value !== event) return;
+      if ($('managed-event').value !== eventId) return;
       if (statisticsResult.status === 'fulfilled') renderEventStatistics(statisticsResult.value);
       else $('event-statistics-status').textContent = statisticsResult.reason.message || 'Event statistics could not be loaded.';
       if (applicationsResult.status === 'rejected') throw applicationsResult.reason;
@@ -423,7 +434,7 @@
       $('task-volunteer').disabled = !approved.length; $('task-submit').disabled = !approved.length;
       renderManagedApplications(); renderManagedAttendance(); renderManagedTasks();
     } catch (error) {
-      if ($('managed-event').value !== event) return;
+      if ($('managed-event').value !== eventId) return;
       $('managed-applications').innerHTML = '<div class="empty-state">Applications could not be loaded.</div>';
       $('managed-attendance').innerHTML = '<div class="empty-state">Eligible volunteers could not be loaded.</div>';
       $('event-statistics-status').textContent = error.message;
