@@ -5,7 +5,7 @@
 **Instructor:** Samer ElKababji  
 **Case study:** Event & Volunteer Management System
 
-> Increments 1-3 are integrated across MySQL, Python WSGI API and browser workflows. Increment 4 UML, aggregate SQL, report models, analytics service/controller/routes and organizer/administrator statistics API requests are implemented. Final discovery found 259 tests: 231 passed and 28 opt-in MySQL tests skipped, with zero failures/errors. The opt-in live MySQL suite could not authenticate before starting tests; browser verification is not claimed.
+> Final `v1.0.0` local verification is complete: manual browser end-to-end workflows for FR-01–FR-21 ran against the Python WSGI API at `http://127.0.0.1:8000/` and the XAMPP MySQL database `event_volunteer_management`, including Organizer FR-19 and Administrator FR-21 statistics. Unittest discovery found 259 tests: 231 offline unit/service/route tests passed, 28 opt-in MySQL integration tests were skipped, and there were zero failures or errors. Production hosting, TLS, React migration, and external email/backup providers remain future work.
 
 ## 1. Project Overview
 
@@ -31,11 +31,13 @@ The requirements source of truth is [`requirements.md`](requirements.md), which 
 
 | Area | Requirement IDs | Required capability | Current status |
 |---|---|---|---|
-| Accounts and access | FR-01–FR-04, FR-20 | Register, log in/out, manage roles and accounts, enforce role-based access | Increment 1 implemented in source; test outcomes recorded in the AI log and test modules |
-| Events and exploration | FR-05–FR-10 | Create/edit/cancel, browse/search/view, apply | Implemented and verified across MySQL, Python backend API, and browser UI (`events.html`) |
-| Applications | FR-11–FR-13 | View applications, approve/reject, check status | Increment 3 integrated and verified across MySQL, WSGI API and browser UI |
-| Tasks and participation | FR-14–FR-18 | Assign/view tasks, record attendance, calculate/view hours | Increment 3 integrated and verified across MySQL, WSGI API and browser UI |
-| Statistics | FR-19, FR-21 | Event participation and platform summaries | SQL/backend and both frontend API connections implemented; current live database/browser verification is unavailable |
+| Accounts and access | FR-01–FR-04, FR-20 | Register, log in/out, manage roles and accounts, enforce role-based access | Manually verified end to end in the local browser against the WSGI API and XAMPP MySQL as part of `v1.0.0` |
+| Events and exploration | FR-05–FR-10 | Create/edit/cancel, browse/search/view, apply | Manually verified end to end in the local browser against the WSGI API and XAMPP MySQL as part of `v1.0.0` |
+| Applications | FR-11–FR-13 | View applications, approve/reject, check status | Manually verified end to end in the local browser against the WSGI API and XAMPP MySQL as part of `v1.0.0` |
+| Tasks and participation | FR-14–FR-18 | Assign/view tasks, record attendance, calculate/view hours | Manually verified end to end in the local browser against the WSGI API and XAMPP MySQL as part of `v1.0.0` |
+| Statistics | FR-19, FR-21 | Event participation and platform summaries | Both statistics views manually verified against local WSGI and XAMPP MySQL: FR-19 on `events.html`; FR-21 on `index.html` |
+
+Manual local browser end-to-end verification covers all four increments and FR-01–FR-21 using `http://127.0.0.1:8000/` with the XAMPP database `event_volunteer_management`. Automated unittest results are recorded separately in [Testing and Validation](#8-testing-and-validation).
 
 ### Non-functional requirements
 
@@ -160,7 +162,8 @@ The plan separates **design checkpoints** (`-design`) from **working releases**.
 | 1 | `v0.1.0-design`: UC01/UC02, account/authentication/RBAC design | `v0.1.0`: registration, login/logout, role/access control and user management; working code, tests, demo | Backend Python modules, HTML demo, tests, MySQL Increment 1 SQL exist. Git tag `v0.1.0-design` exists. The `v0.1.0` tag is present. |
 | 2 | `v0.2.0-design`: UC03/UC04, event management and exploration UML/ERD | `v0.2.0`: event create/edit/cancel, browse/search/details/apply, tests/demo | Fully integrated across MySQL (`schema.sql`, `utf8mb4_unicode_ci`), Python services/routes (`app.py` API and static asset serving), and browser UI (`events.html`, `events.css`, `events.js`); automated and local browser verification completed. |
 | 3 | `v0.3.0-design`: UC05/UC06, application/task/attendance UML and ERD | `v0.3.0`: decisions, assignments, attendance/hours, tests/demo | Integrated and verified across the Increment 3 MySQL schema/migration, Python WSGI API and browser UI. Includes persistent organizer event loading through `GET /api/organizer/events`. |
-| 4 | `v0.4.0-design`: UC07 use case, component, class, ERD, activity and sequence diagrams | `v0.4.0`: FR-19/FR-21 SQL aggregates, report models, analytics service/controller/API and tests | Both frontend statistics connections implemented; final live database and browser verification remain pending. |
+| 4 | `v0.4.0-design`: UC07 use case, component, class, ERD, activity and sequence diagrams | `v0.4.0`: FR-19/FR-21 SQL aggregates, report models, analytics service/controller/API and tests | FR-19 and FR-21 are implemented and manually verified in the local browser against the WSGI API and XAMPP MySQL as part of final `v1.0.0` verification. |
+| Final integration | `v1.0.0` | Integrate all four increments and verify FR-01–FR-21 | Manual local browser E2E completed at `http://127.0.0.1:8000/` with `event_volunteer_management`; 259 unittest cases discovered, 231 offline passed, 28 opt-in MySQL tests skipped, zero failures/errors. |
 
 The plan additionally specifies `v1.0.0` final integration of all four increments, full testing, demo, deployment/configuration documentation, and reviewed traceability. Local tags cover design and working checkpoints through `v0.2.0`. The plan's acceptance criteria are targets, not all verified outcomes.
 
@@ -206,8 +209,8 @@ The [database guide](../src/database/README.md) documents four smoke scripts, re
 - **Increment 2:** Model, service, controller and route tests cover organizer writes, discovery and applications. The live suite exercises MySQL persistence, rollback, uniqueness and three races using independent connections.
 - **Historical Increment 2 results:** The [original run](ai_development_log.md#increment-log) passed 136 tests. The [later compatibility run](testing.md#increment-2-verification) passed 139 (127 offline and 12 live). Manual local browser end-to-end verification is also complete for Organizer event management (FR-05–FR-06) and Volunteer/Visitor exploration and Volunteer application (FR-07–FR-10). Production deployment and cross-browser compatibility checks remain future validation work.
 - **Increment 3:** Historical MySQL integration and browser verification are recorded below and in the development log.
-- **Increment 4:** `python -m unittest discover -s src/backend -p "test_*.py" -v` discovered 259 tests: 231 passed and 28 opt-in MySQL tests skipped, with zero failures/errors. Service and route tests cover both report types, roles, ownership, dates and zero-activity defaults. The opt-in Increment 4 MySQL test and SQL smoke script were not run in this verification.
-- **Final frontend integration:** The statistics API connections are implemented in the existing standalone pages. No frontend build/test runner or browser automation is configured. Browser rendering, console behavior, and live API response handling remain unverified in this environment. See [final integration verification](testing.md#final-integration-verification).
+- **Increment 4 automated verification:** `python -m unittest discover -s src/backend -p "test_*.py" -v` discovered 259 tests: 231 offline unit/service/route tests passed, 28 opt-in MySQL integration tests were skipped, and there were zero failures or errors. The opt-in automated live MySQL test and SQL smoke script were not run in that test invocation.
+- **Final `v1.0.0` local end-to-end verification:** Manual browser workflows for all four increments and FR-01–FR-21 completed against `http://127.0.0.1:8000/` and XAMPP MySQL database `event_volunteer_management`. This includes event participation statistics (FR-19) on `events.html` and overall platform statistics (FR-21) on `index.html`. See [final integration verification](testing.md#final-integration-verification).
 
 Test-to-requirement links are maintained in [traceability_matrix.md](traceability_matrix.md). The full backend suite covers tested workflows through FR-21. NFR-01 performance, NFR-02 backups, NFR-03 recovery, NFR-08 scaling, NFR-11 TLS, NFR-16 responsiveness, NFR-23 browser support, and NFR-24 portability require relevant measured or operational evidence; unit-test outcomes do not establish those properties.
 
@@ -229,16 +232,15 @@ Review status is recorded per task in the AI development log.
 
 ## 11. Limitations and Future Work
 
-- Verify both statistics views against a running backend and database in a browser, including FR-21 date filters and role/ownership denials.
 - Keep remaining UML and requirement mappings synchronized with the requirements source as later increments are designed.
 - Migrate the standalone HTML/CSS/JavaScript frontend to React if that remains the selected target; assess browser support, accessibility/usability, and field-level feedback. The current pages implement responsive layouts from 320px.
-- Configure and verify production connectivity, hosting, TLS, logging, email and backup/restore procedures. These deployment and operations features are not established by local development verification.
-- Extend validation to security, load, portability, recovery, and cross-browser compatibility scenarios.
+- Configure and verify production connectivity, hosting, TLS, logging, email and backup/restore providers and procedures. Local WSGI/XAMPP verification does not establish production deployment or external-provider readiness.
+- Extend validation to security, load, portability, recovery, and cross-browser compatibility scenarios; local manual E2E does not establish these production and broader compatibility properties.
 - Obtain student review for Increment 4 backend/database work and `v1.0.0` AI-assisted changes.
 
 ## 12. Conclusion
 
-Increments 1-3 are integrated across MySQL, Python WSGI API and browser workflows. Increment 4 backend/database reporting and both frontend API connections are implemented. Final unittest discovery found 259 tests: 231 offline unit, service and route tests passed with zero failures or errors, and 28 opt-in MySQL integration tests were skipped because live database credentials were omitted. Live database and browser verification remain unclaimed. The system is not yet demonstrated to meet final v1.0.0 acceptance. React migration and production deployment/TLS/backup verification also remain outstanding.
+Manual local browser end-to-end verification for all four increments and FR-01–FR-21 is complete against the Python WSGI API at `http://127.0.0.1:8000/` and XAMPP MySQL database `event_volunteer_management`. This includes Organizer Event Participation Statistics (FR-19 on `events.html`) and Administrator Overall Platform Statistics (FR-21 on `index.html`). Unittest discovery found 259 cases: 231 offline unit/service/route tests passed with zero failures or errors, and 28 opt-in MySQL integration tests were skipped. Local functionality is verified; React migration, production hosting and TLS, external email/backup providers, and broader operational verification remain future work.
 
 ## References
 
