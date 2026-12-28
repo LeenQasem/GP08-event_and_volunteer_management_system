@@ -52,6 +52,15 @@
   }
 
   function roleName() { return user?.role?.role_name || ''; }
+  function formatTimestamp(isoString) {
+    const date = new Date(isoString);
+    if (!isoString || Number.isNaN(date.getTime())) return isoString;
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric',
+      hour: 'numeric', minute: '2-digit', hour12: true
+    }).format(date);
+  }
+
   function syncSession() {
     try { user = JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch { user = null; }
     token = localStorage.getItem(TOKEN_KEY);
@@ -446,7 +455,7 @@
     const target = $('managed-applications'); target.replaceChildren();
     if (!managedApplications.length) { target.append(Object.assign(document.createElement('div'), { className: 'empty-state', textContent: 'No applications have been submitted for this event.' })); return; }
     managedApplications.forEach(item => {
-      const row = record(item.full_name || `Volunteer #${item.volunteer_user_id}`, `Submitted ${item.submitted_at || 'date unavailable'}`, item.status);
+      const row = record(item.full_name || `Volunteer #${item.volunteer_user_id}`, `Submitted ${item.submitted_at ? formatTimestamp(item.submitted_at) : 'date unavailable'}`, item.status);
       if (item.status === 'Pending') {
         const actions = document.createElement('div'); actions.className = 'record-actions';
         for (const decision of ['Approved', 'Rejected']) {
