@@ -567,10 +567,12 @@
         showStatisticsState('');
       }
       async function requestPlatformStatistics(filters) {
-        // Keep the established API contract isolated. The backend request is reserved
-        // for the separately scoped frontend/backend integration task.
-        void filters;
-        throw new Error('Statistics data integration is pending. No figures have been loaded.');
+        const query = new URLSearchParams();
+        if (filters.start_date) query.set('start_date', filters.start_date);
+        if (filters.end_date) query.set('end_date', filters.end_date);
+        const serialized = query.toString();
+        const suffix = serialized ? `?${serialized}` : '';
+        return api(`/api/admin/statistics${suffix}`);
       }
       $('statistics-filters').addEventListener('submit', async event => {
         event.preventDefault();
@@ -593,7 +595,12 @@
           const report = await requestPlatformStatistics({ start_date: startDate, end_date: endDate });
           renderPlatformStatistics(report);
         } catch (error) {
-          showStatisticsState(error.message || 'Statistics could not be loaded. Please try again.', 'error');
+          const message = error.status === 401
+            ? 'Your session has ended. Sign in again to load platform statistics.'
+            : error.status === 403
+              ? 'Administrator access is required to view platform statistics.'
+              : error.message || 'Statistics could not be loaded. Please try again.';
+          showStatisticsState(message, 'error');
         } finally {
           button.disabled = false;
           button.removeAttribute('aria-busy');

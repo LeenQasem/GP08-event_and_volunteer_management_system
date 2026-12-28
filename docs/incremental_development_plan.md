@@ -2,7 +2,7 @@
 
 ## Four-Increment Roadmap
 
-The roadmap separates design milestones (`-design`) from working releases. UC01-UC02 cover accounts and access, UC03-UC04 cover event management and exploration, UC05-UC06 cover participation workflows, and UC07 covers statistics. Increments 1-3 are integrated and verified across database, Python WSGI API and browser frontend. Increment 4 database aggregates, Python API, UML and automated tests are implemented; the administrator statistics panel structure and date filters are now present in the account frontend, while its API connection and browser verification remain pending.
+The roadmap separates design milestones (`-design`) from working releases. UC01-UC02 cover accounts and access, UC03-UC04 cover event management and exploration, UC05-UC06 cover participation workflows, and UC07 covers statistics. Increments 1-3 are integrated across database, Python WSGI API and browser frontend. Increment 4 database aggregates, Python API, UML, automated tests, and organizer/administrator statistics API requests are implemented; final live database and browser verification remain unverified in this environment.
 
 | Version | Type | Capability / Scope | Deliverable / Evidence | Requirements / Design Links |
 |---|---|---|---|---|
@@ -13,7 +13,7 @@ The roadmap separates design milestones (`-design`) from working releases. UC01-
 | v0.3.0-design | Design | Applications, Tasks & Attendance (UC05, UC06) | [UCD](../uml/use%20case%20diagrams/UCD%20Increment%203.puml), [CD](../uml/class%20diagrams/CD%20Increment%203.puml), [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%203.puml), activity and sequence diagrams | [FR-11-FR-18](requirements.md); categorized UML sources and renders |
 | v0.3.0 | Working | Applications, Tasks & Attendance (UC05, UC06) | MySQL migration, WSGI API, Volunteer Workspace, Organizer Volunteer Coordination workflows and persistent organizer event loading; tests and browser verification | [FR-11–FR-18](requirements.md); [API](architecture.md#increment-3-api); [verification](testing.md#increment-3-backend-verification) |
 | v0.4.0-design | Design | Statistics & Analytics (UC07) | [UCD](../uml/use%20case%20diagrams/UCD%20Increment%204.puml), [overall UCD](../uml/use%20case%20diagrams/UCD%20Overall%20Increment%204.puml), [C3](../uml/C4%20diagrams/C3%20Increment%204.puml), [CD](../uml/class%20diagrams/CD%20Increment%204.puml), [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%204.puml), activity and sequence diagrams | [FR-19, FR-21](requirements.md); categorized UML sources and renders |
-| v0.4.0 | Working | Statistics & Analytics (UC07) | Backend/database and automated tests implemented; administrator statistics panel structure and optional date filters added to `src/frontend/index.html`; frontend API connection and browser verification pending | [FR-19, FR-21](requirements.md); [API and SQL](architecture.md#increment-4-api-and-reporting); [verification](testing.md#increment-4-backend-verification) |
+| v0.4.0 | Working | Statistics & Analytics (UC07) | Backend/database, automated tests and administrator/organizer statistics API requests implemented; final browser and live database verification pending | [FR-19, FR-21](requirements.md); [API and SQL](architecture.md#increment-4-api-and-reporting); [verification](testing.md#final-integration-verification) |
 | v1.0.0 | Final Integration | Full Event & Volunteer Management System | Integrated code, full test suite, release demo | [FR-01–FR-21](requirements.md); all modules; `tests/e2e/` |
 
 ## Version Acceptance Criteria
@@ -125,8 +125,8 @@ The roadmap separates design milestones (`-design`) from working releases. UC01-
 - `src/database/operations.sql` contains parameterized FR-19 and FR-21 aggregates; `increment_4_smoke.sql` provides read-only smoke queries and requires existing event fixtures.
 - `AnalyticsService` and `AnalyticsController` enforce roles, organizer ownership, date validation and report serialization.
 - `test_analytics_service.py`, `test_api_routes.py`, and opt-in `test_increment2_mysql.py` cover aggregation, validation and authorization.
-- Increment 4 backend verification is recorded; the administrator frontend panel structure is implemented, while its API connection and browser verification remain pending.
-- The backend API is available; an event-level/platform-level browser demo is pending frontend teammate integration.
+- Increment 4 backend verification is recorded, and both organizer and administrator statistics screens call their protected API endpoints.
+- Final browser verification and live database execution are required before claiming complete v1.0.0 acceptance.
 
 ### v1.0.0 — Final Integration
 
