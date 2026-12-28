@@ -87,6 +87,8 @@ The repository contains rendered C1 System Context, C2 Container, and C3 Compone
 
 ![C3 Component — Increment 1](../uml/C4%20diagrams/rendered/C3%20Increment%201.png)
 
+![C3 Component — Increment 4](../uml/C4%20diagrams/rendered/C3%20Increment%204.png)
+
 ![Logical deployment view](../uml/deployment%20diagram/rendered/deployment.png)
 
 ### Architectural decisions and open issues
@@ -107,11 +109,19 @@ PlantUML editable sources and their PNG renders are under `uml/`. Diagrams commu
 
 ![Increment 2 Use Case Diagram](../uml/use%20case%20diagrams/rendered/UCD%20Increment%202.png)
 
+![Increment 4 Use Case Diagram](../uml/use%20case%20diagrams/rendered/UCD%20Increment%204.png)
+
+![Overall System Use Case Diagram](../uml/use%20case%20diagrams/rendered/UCD%20Overall%20Increment%204.png)
+
 ### Activity diagrams
 
 The Increment 1 activity diagram at [`AD Increment 1.png`](../uml/activity%20diagrams/rendered/AD%20Increment%201.png) and its `.puml` source show authentication and role-management actions across user/system steps. It clarifies decisions and control flow for registration/login/logout and privileged account management.
 
 ![Increment 1 Activity Diagram](../uml/activity%20diagrams/rendered/AD%20Increment%201.png)
+
+![Event Participation Statistics Activity Diagram](../uml/activity%20diagrams/rendered/AD%20Increment%204%20%28Participation%20Statistics%29.png)
+
+![Overall Platform Statistics Activity Diagram](../uml/activity%20diagrams/rendered/AD%20Increment%204%20%28Platform%20Statistics%29.png)
 
 ### Sequence diagrams
 
@@ -131,11 +141,15 @@ The rendered [`CD Increment 1.png`](../uml/class%20diagrams/rendered/CD%20Increm
 
 ![Increment 1 Class Diagram](../uml/class%20diagrams/rendered/CD%20Increment%201.png)
 
+![Increment 4 Class Diagram](../uml/class%20diagrams/rendered/CD%20Increment%204.png)
+
 ### ERD and other diagrams
 
 The Increment 1 ERD below covers accounts and sessions. Increment 2 adds events/applications; the [Increment 4 ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%204.puml) is cumulative and has no report table. [CD Increment 4](../uml/class%20diagrams/CD%20Increment%204.puml), [C3 Increment 4](../uml/C4%20diagrams/C3%20Increment%204.puml), [UCD Increment 4](../uml/use%20case%20diagrams/UCD%20Increment%204.puml) and Increment 4 activity/sequence sources document UC07.
 
 ![Increment 1 Entity Relationship Diagram](../uml/entity%20relationship%20diagrams/rendered/ERD%20Increment%201.png)
+
+![Cumulative Physical ERD (Increment 3 / 4)](../uml/entity%20relationship%20diagrams/rendered/ERD%20Increment%204.png)
 
 ## 5. Incremental Development
 
@@ -224,7 +238,7 @@ Review status is recorded per task in the AI development log.
 
 ## 12. Conclusion
 
-Increments 1-3 are integrated across MySQL, Python WSGI API and browser workflows. Increment 4 backend/database reporting and both frontend API connections are implemented. This environment could not complete current backend discovery because the pinned MySQL connector was unavailable, and no live database or browser verification was performed. The system is not yet demonstrated to meet final v1.0.0 acceptance. React migration and production deployment/TLS/backup verification also remain outstanding.
+Increments 1-3 are integrated across MySQL, Python WSGI API and browser workflows. Increment 4 backend/database reporting and both frontend API connections are implemented. Final unittest discovery found 259 tests: 231 offline unit, service and route tests passed with zero failures or errors, and 28 opt-in MySQL integration tests were skipped because live database credentials were omitted. Live database and browser verification remain unclaimed. The system is not yet demonstrated to meet final v1.0.0 acceptance. React migration and production deployment/TLS/backup verification also remain outstanding.
 
 ## References
 
