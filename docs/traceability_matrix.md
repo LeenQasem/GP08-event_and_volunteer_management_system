@@ -1,15 +1,15 @@
 # Requirements Traceability Matrix — Event & Volunteer Management System
 
-This matrix follows the four-increment roadmap in [the development plan](incremental_development_plan.md). Increments 1–3 are integrated across the browser, Python WSGI API and MySQL. Increment 3 covers UC05–UC06 and persistent organizer event loading; Increment 4 statistics remain planned.
+This matrix follows the four-increment roadmap in [the development plan](incremental_development_plan.md). Increments 1-3 are integrated across database, Python WSGI API and current browser workflows. Increment 4 FR-19/FR-21 database and backend endpoints are implemented and tested; `src/frontend/` statistics views are pending teammate integration.
 
 ## Functional Requirements (FR-01–FR-21)
 
 | Requirement ID | Use Case / Design Element | Increment / Version | Implementation Module(s) | Test(s) | Status |
 |---|---|---|---|---|---|
-| FR-01 | UC01; `AuthController`, `User`, `UserRole`; [SD01](../uml/sequence-diagrams/SD01_High_Level_UC01_Auth.puml), [SD03](../uml/sequence-diagrams/SD03_Low_Level_UC01_Auth.puml), [combined activity](../uml/activity-diagrams/AD_Increment1_Combined.puml), [ERD](../uml/erd_increment1.puml) | Increment 1 (`v0.1.0`) | `src/frontend/index.html`, `src/backend/controllers.py`, `src/backend/registration_service.py`, `src/backend/models.py`, `src/backend/app.py` | `src/backend/test_controllers.py`, `src/backend/test_registration_service.py`, `src/backend/test_api_routes.py` | Implemented & Tested (v0.1.0) |
-| FR-02 | UC01; `AuthController`, `User`; [SD01](../uml/sequence-diagrams/SD01_High_Level_UC01_Auth.puml), [SD03](../uml/sequence-diagrams/SD03_Low_Level_UC01_Auth.puml) | Increment 1 (`v0.1.0`) | `src/frontend/index.html`, `src/backend/controllers.py`, `src/backend/login_service.py`, `src/backend/models.py`, `src/backend/app.py` | `src/backend/test_controllers.py`, `src/backend/test_login_service.py`, `src/backend/test_api_routes.py` | Implemented & Tested (v0.1.0) |
-| FR-03 | UC01, UC02; `User`, `UserRole`, `AdminUserController`; [SD02](../uml/sequence-diagrams/SD02_High_Level_UC02_UserManagement.puml), [SD04](../uml/sequence-diagrams/SD04_Low_Level_UC02_UserManagement.puml) | Increment 1 (`v0.1.0`) | `src/frontend/index.html`, `src/backend/controllers.py`, `src/backend/user_management_service.py`, `src/backend/rbac.py`, `src/backend/app.py` | `src/backend/test_controllers.py`, `src/backend/test_user_management_service.py`, `src/backend/test_rbac.py`, `src/backend/test_api_routes.py` | Implemented & Tested (v0.1.0) |
-| FR-04 | UC01, UC02; `User.hasRole()`, `AuthController`, `AdminUserController`; [SD03](../uml/sequence-diagrams/SD03_Low_Level_UC01_Auth.puml), [SD04](../uml/sequence-diagrams/SD04_Low_Level_UC02_UserManagement.puml) | Increment 1 (`v0.1.0`) | `src/frontend/index.html`, `src/backend/controllers.py`, `src/backend/rbac.py`, `src/backend/login_service.py`, `src/backend/app.py` | `src/backend/test_controllers.py`, `src/backend/test_rbac.py`, `src/backend/test_api_routes.py` | Implemented & Tested (v0.1.0) |
+| FR-01 | UC01; `AuthController`, `User`, `UserRole`; [SD01](../uml/sequence%20diagrams/SD%20Increment%201%20%28Auth%29%20HL.puml), [SD03](../uml/sequence%20diagrams/SD%20Increment%201%20%28Auth%29%20LL.puml), [combined activity](../uml/activity%20diagrams/AD%20Increment%201.puml), [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%201.puml) | Increment 1 (`v0.1.0`) | `src/frontend/index.html`, `src/backend/controllers.py`, `src/backend/registration_service.py`, `src/backend/models.py`, `src/backend/app.py` | `src/backend/test_controllers.py`, `src/backend/test_registration_service.py`, `src/backend/test_api_routes.py` | Implemented & Tested (v0.1.0) |
+| FR-02 | UC01; `AuthController`, `User`; [SD01](../uml/sequence%20diagrams/SD%20Increment%201%20%28Auth%29%20HL.puml), [SD03](../uml/sequence%20diagrams/SD%20Increment%201%20%28Auth%29%20LL.puml) | Increment 1 (`v0.1.0`) | `src/frontend/index.html`, `src/backend/controllers.py`, `src/backend/login_service.py`, `src/backend/models.py`, `src/backend/app.py` | `src/backend/test_controllers.py`, `src/backend/test_login_service.py`, `src/backend/test_api_routes.py` | Implemented & Tested (v0.1.0) |
+| FR-03 | UC01, UC02; `User`, `UserRole`, `AdminUserController`; [SD02](../uml/sequence%20diagrams/SD%20Increment%201%20%28UserManagement%29%20HL.puml), [SD04](../uml/sequence%20diagrams/SD%20Increment%201%20%28UserManagement%29%20LL.puml) | Increment 1 (`v0.1.0`) | `src/frontend/index.html`, `src/backend/controllers.py`, `src/backend/user_management_service.py`, `src/backend/rbac.py`, `src/backend/app.py` | `src/backend/test_controllers.py`, `src/backend/test_user_management_service.py`, `src/backend/test_rbac.py`, `src/backend/test_api_routes.py` | Implemented & Tested (v0.1.0) |
+| FR-04 | UC01, UC02; `User.hasRole()`, `AuthController`, `AdminUserController`; [SD03](../uml/sequence%20diagrams/SD%20Increment%201%20%28Auth%29%20LL.puml), [SD04](../uml/sequence%20diagrams/SD%20Increment%201%20%28UserManagement%29%20LL.puml) | Increment 1 (`v0.1.0`) | `src/frontend/index.html`, `src/backend/controllers.py`, `src/backend/rbac.py`, `src/backend/login_service.py`, `src/backend/app.py` | `src/backend/test_controllers.py`, `src/backend/test_rbac.py`, `src/backend/test_api_routes.py` | Implemented & Tested (v0.1.0) |
 | FR-05 | UC03; `EventController`, `EventService`, `Event`, `EventStatus`; [C3](../uml/C4%20diagrams/C3%20Increment%202.puml), [class diagram](../uml/class%20diagrams/CD%20Increment%202.puml), [event creation sequence](../uml/sequence%20diagrams/SD%20Increment%202%20%28Creation%29%20HL.puml) | Increment 2 (`v0.2.0`) and Increment 3 support (`v0.3.0`) | `src/frontend/events.html`, `src/frontend/events.css`, `src/frontend/events.js`, `src/backend/event_service.py` (`list_organizer_events`), `src/backend/controllers.py`, `src/backend/app.py`, `src/database/schema.sql` | `src/backend/test_event_management.py`, `src/backend/test_increment2_mysql.py`; manual browser E2E | Implemented and verified across MySQL, Python backend API and browser UI; saved organizer events load through `GET /api/organizer/events` |
 | FR-06 | UC03; `EventController`, `EventService`, `Event`, `EventStatus`; [C3](../uml/C4%20diagrams/C3%20Increment%202.puml), [class diagram](../uml/class%20diagrams/CD%20Increment%202.puml), [editing & cancellation sequence](../uml/sequence%20diagrams/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20HL.puml) | Increment 2 (`v0.2.0`) and Increment 3 support (`v0.3.0`) | `src/frontend/events.html`, `src/frontend/events.css`, `src/frontend/events.js`, `src/backend/event_service.py`, `src/backend/controllers.py`, `src/backend/app.py`, `src/database/schema.sql` | `src/backend/test_event_management.py`, `src/backend/test_increment2_mysql.py`; manual browser E2E | Implemented and verified across MySQL, Python backend API and browser UI; saved organizer events load through `GET /api/organizer/events` |
 | FR-07 | UC04; `EventExplorationController`, `EventService`, `Event`, `EventStatus`; [C3](../uml/C4%20diagrams/C3%20Increment%202.puml), [class diagram](../uml/class%20diagrams/CD%20Increment%202.puml), [browsing sequence](../uml/sequence%20diagrams/SD%20Increment%202%20%28Browsing%29%20HL.puml) | Increment 2 (`v0.2.0`) | `src/frontend/events.html`, `src/frontend/events.css`, `src/frontend/events.js`, `src/backend/event_exploration_service.py`, `src/backend/app.py`, `src/database/schema.sql` | `src/backend/test_event_exploration.py`, `src/backend/test_increment2_mysql.py`; manual browser E2E | Implemented and verified across MySQL, Python backend API, and browser UI (`events.html`) |
@@ -24,8 +24,9 @@ This matrix follows the four-increment roadmap in [the development plan](increme
 | FR-16 | UC06 · Attendance and Volunteer Hours | Increment 3 (`v0.3.0`) | [Organizer UI](../src/frontend/events.html), [browser logic](../src/frontend/events.js), [`record_attendance`](../src/backend/attendance_service.py), `AttendanceController`, WSGI route, Increment 3 schema | `test_attendance_service.py`, `test_increment2_mysql.py`; browser workflow verification | Implemented and verified full-stack |
 | FR-17 | UC06 · Attendance and Volunteer Hours | Increment 3 (`v0.3.0`) | [Organizer UI](../src/frontend/events.html), [browser logic](../src/frontend/events.js), [`record_volunteer_hours`](../src/backend/attendance_service.py), `AttendanceController`, WSGI route, Increment 3 schema | `test_attendance_service.py`, `test_increment2_mysql.py`; browser workflow verification | Implemented and verified full-stack |
 | FR-18 | UC06 · Attendance and Volunteer Hours | Increment 3 (`v0.3.0`) | [Volunteer UI](../src/frontend/events.html), [browser logic](../src/frontend/events.js), [`view_attendance_and_hours`](../src/backend/attendance_service.py), `AttendanceController`, WSGI route, Increment 3 schema | `test_attendance_service.py`, `test_api_routes.py`, `test_increment2_mysql.py`; browser workflow verification | Implemented and verified full-stack |
-| FR-20 | UC02; `AdminUserController`, `User`, `UserRole`; [SD02](../uml/sequence-diagrams/SD02_High_Level_UC02_UserManagement.puml), [SD04](../uml/sequence-diagrams/SD04_Low_Level_UC02_UserManagement.puml), [ERD](../uml/erd_increment1.puml) | Increment 1 (`v0.1.0`) | `src/frontend/index.html`, `src/backend/controllers.py`, `src/backend/user_management_service.py`, `src/backend/rbac.py`, `src/backend/app.py` | `src/backend/test_controllers.py`, `src/backend/test_user_management_service.py`, `src/backend/test_api_routes.py` | Implemented & Tested (v0.1.0) |
-| FR-19, FR-21 | UC07; planned Increment 4 UML under `uml/increment4/` | Increment 4 (`v0.4.0-design` / `v0.4.0`) | Planned: Analytics module | Planned: `tests/analytics/` | Deferred to Increment 4 |
+| FR-20 | UC02; `AdminUserController`, `User`, `UserRole`; [SD02](../uml/sequence%20diagrams/SD%20Increment%201%20%28UserManagement%29%20HL.puml), [SD04](../uml/sequence%20diagrams/SD%20Increment%201%20%28UserManagement%29%20LL.puml), [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%201.puml) | Increment 1 (`v0.1.0`) | `src/frontend/index.html`, `src/backend/controllers.py`, `src/backend/user_management_service.py`, `src/backend/rbac.py`, `src/backend/app.py` | `src/backend/test_controllers.py`, `src/backend/test_user_management_service.py`, `src/backend/test_api_routes.py` | Implemented & Tested (v0.1.0) |
+| FR-19 | UC07 View Event Participation Statistics; [UCD](../uml/use%20case%20diagrams/UCD%20Increment%204.puml), [overall UCD](../uml/use%20case%20diagrams/UCD%20Overall%20Increment%204.puml), [C3](../uml/C4%20diagrams/C3%20Increment%204.puml), [CD](../uml/class%20diagrams/CD%20Increment%204.puml), [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%204.puml), [activity](../uml/activity%20diagrams/AD%20Increment%204%20%28Participation%20Statistics%29.puml), [sequence](../uml/sequence%20diagrams/SD%20Increment%204%20%28Statistics%20and%20Analytics%29%20HL.puml) | Increment 4 (`v0.4.0`) | `operations.sql` FR-19; `AnalyticsService`, `AnalyticsController`, `GET /api/organizer/events/{event_id}/statistics` | `test_analytics_service.py`, `test_api_routes.py`, opt-in `test_increment2_mysql.py` | Backend/database implemented and offline tested; frontend statistics view pending teammate integration |
+| FR-21 | UC07 View Overall Platform Statistics; [UCD](../uml/use%20case%20diagrams/UCD%20Increment%204.puml), [overall UCD](../uml/use%20case%20diagrams/UCD%20Overall%20Increment%204.puml), [C3](../uml/C4%20diagrams/C3%20Increment%204.puml), [CD](../uml/class%20diagrams/CD%20Increment%204.puml), [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%204.puml), [activity](../uml/activity%20diagrams/AD%20Increment%204%20%28Platform%20Statistics%29.puml), [sequence](../uml/sequence%20diagrams/SD%20Increment%204%20%28Statistics%20and%20Analytics%29%20HL.puml) | Increment 4 (`v0.4.0`) | `operations.sql` FR-21; `AnalyticsService`, `AnalyticsController`, `GET /api/admin/statistics` | `test_analytics_service.py`, `test_api_routes.py`, opt-in `test_increment2_mysql.py` | Backend/database implemented and offline tested; frontend statistics view pending teammate integration |
 
 FR-01 registration uses a salted one-way password hash and assigns `VOLUNTEER` server-side by default. Public registration cannot assign privileged roles. The first Administrator is provisioned manually through a guarded setup; subsequent role assignment is administrator-only.
 
@@ -35,51 +36,51 @@ FR-05–FR-10 share the [WSGI routes](../src/backend/app.py), [controllers](../s
 
 [UC05 Application Management and UC06 Participation Management](../uml/use%20case%20diagrams/UCD%20Increment%203.puml) follow the [use cases](use_case_descriptions.md) and [development plan](incremental_development_plan.md). The [class](../uml/class%20diagrams/CD%20Increment%203.puml), [component](../uml/C4%20diagrams/C3%20Increment%203.puml) and [data](../uml/entity%20relationship%20diagrams/ERD%20Increment%203.puml) diagrams define responsibilities. Workflow names above identify the corresponding [activity](../uml/activity%20diagrams/) and [sequence](../uml/sequence%20diagrams/) sources.
 
-All eight participation operations share `app.py`, `controllers.py`, `rbac.py` and `models.py`; FR-17 and FR-18 share `calculate_total_hours`. The [integration suite](../src/backend/test_increment2_mysql.py) exercises all eight in `test_increment3_application_to_participation`. The browser modules above implement the Volunteer Workspace and Organizer Volunteer Coordination workflows. The additional persistent event-list route filters by the authenticated organizer and is covered by `test_event_management.py`. See [API contracts](architecture.md#increment-3-api) and [verification](testing.md#increment-3-backend-verification).
+All eight participation operations share `app.py`, `controllers.py`, `rbac.py` and `models.py`; FR-17 and FR-18 share `calculate_total_hours`. The [integration suite](../src/backend/test_increment2_mysql.py) exercises them. The browser modules implement the Volunteer Workspace and Organizer Volunteer Coordination workflows. Increment 4 reporting is covered by `AnalyticsService`, its role-guarding controller and the FR-19/FR-21 queries in `operations.sql`; its frontend views are not yet integrated. See [API contracts](architecture.md#increment-3-api) and [verification](testing.md#increment-4-backend-verification).
 
-## Non-Functional Requirements (NFR-01–NFR-25)
+## Non-Functional Requirements (NFR-01-NFR-25)
 
-| Requirement ID | Design mapping | Verification | Status |
-|---|---|---|---|
-| NFR-01 | UC01 login flow; `AuthController` | Login latency measurement against requirement target | Verify with implementation |
-| NFR-02 | MySQL persistence and backup operations | Backup/retention configuration check | Operational; verify at deployment |
-| NFR-03 | Persistence recovery documentation | Restore/recovery exercise | Operational; verify at deployment |
-| NFR-04 | Event and participation concurrency | [MySQL races and snapshot test](../src/backend/test_increment2_mysql.py) | Tested through Increment 3 |
-| NFR-05 | UC01/UC02 safe errors | Auth/admin error-response tests | Planned |
-| NFR-6* | Platform capacity; source label is malformed | Load test when deployed | Verify; confirm source identifier |
-| NFR-7 | System growth | Scale/data-volume tests | Planned for integration |
-| NFR-8 | Layerable deployment design | Horizontal scaling test | Planned for deployment |
-| NFR-9 | Pending and Approved occupancy | Submission, reduction, decision and last-place tests | Tested through Increment 3 |
-| NFR-10 | `User.passwordHash`; `AuthController.register()` | Verify salted one-way hashing and no plaintext persistence | Planned: `tests/auth/test_register.py` |
-| NFR-11 | HTTPS and protected database deployment | Transport/storage security review | Planned for deployment |
-| NFR-12 | Session roles, ownership and personal records | Role, owner and isolation tests | Backend scenarios tested through Increment 3 |
-| NFR-13 | Registration and account-update inputs | Invalid/malicious input tests | Planned: auth/admin test suites |
-| NFR-14 | Account/login security events | Audit-event coverage tests | Planned |
-| NFR-15 | Minimal `User` attributes and authorized account management | Data-minimization/access review | Planned |
-| NFR-16 | Responsive frontend UI | Responsive viewport checks | Frontend implemented; viewport verification pending |
-| NFR-17 | Shared role terminology and feedback | UI consistency review | Frontend implemented; review pending |
-| NFR-18 | Registration/admin forms | Field-level validation tests | Client-side validation implemented; automated verification pending |
-| NFR-19 | Controller-to-entity design separation | UML/code responsibility review | Designed; verify against implementation |
-| NFR-20 | Secret-safe logging policy | Log inspection tests | Planned |
-| NFR-21 | Critical workflow automation | [Offline and MySQL tests](testing.md) | Backend through FR-18 and FR-20, analytics pending |
-| NFR-22 | This plan, architecture and UML artifacts | Documentation link/completeness review | Design documentation |
-| NFR-23 | Supported browser requirement | Browser compatibility checks | Planned for frontend |
-| NFR-24 | MySQL and data-access portability | Migration/restore portability exercise | Planned for deployment |
-| NFR-25 | Event dates and submission timestamps | DATE and UTC session readback | Browser timezone behavior pending |
+| Requirement ID | Design / architecture mapping | Implementation or operational artifacts | Verification evidence | Status |
+|---|---|---|---|---|
+| NFR-01 | Auth and request paths in C3 Increment 1-4 | WSGI services/routes | No 95th-percentile load measurement | Not performance-verified |
+| NFR-02 | Database/deployment diagrams and OPS-01 | No scheduled backup implementation/configuration | No retention or backup exercise | Deployment work |
+| NFR-03 | Deployment/recovery view and OPS-02 | No recovery automation documented in backend | No four-hour restore exercise | Deployment work |
+| NFR-04 | Event/application/attendance sequence and C3 diagrams | Transactional service locks | Race/snapshot tests in `test_increment2_mysql.py` (opt-in) | Backend concurrency scenarios tested; latest live suite not run |
+| NFR-05 | WSGI error boundary and service layers | Sanitized `app.py` errors and safe service exceptions | `test_api_routes.py` plus service error tests | Covered request failures tested |
+| NFR-6* | C4 Increment 4 platform context; source describes 500 concurrent users | No load-scaling configuration claimed | Load test not run | Deployment verification needed; source label malformed |
+| NFR-7 | C4 context and database capacity | MySQL schema; no scale benchmark | 10k/5k/100k volume test not run | Not scale-verified |
+| NFR-8 | C4/deployment horizontal scaling design | No production autoscaling configuration | No scale-out test | Deployment work |
+| NFR-9 | Increment 2/3 event/application sequence and ERD | `EventService`, `ApplicationService`, event/application constraints | Capacity and race tests in `test_event_management.py`, `test_application_service.py`, opt-in MySQL tests | Implemented; MySQL race checks are opt-in |
+| NFR-10 | User/authentication model and Increment 1 sequences | `models.py` scrypt hashing, registration/login services | `test_models.py`, registration and login tests | Implemented and unit tested |
+| NFR-11 | Deployment diagram | HTTPS/TLS and at-rest protection are deployment controls, not local API guarantees | No production transport/storage review | Deployment work |
+| NFR-12 | RBAC in C3/CD and protected workflow sequences | `rbac.py`, controllers and ownership-scoped services through FR-21 | RBAC, service, API and opt-in MySQL tests | Implemented for covered operations |
+| NFR-13 | Input-validation activities and service boundaries | Registration, event, application, attendance and analytics validators; parameterized SQL | Corresponding model/service/API tests, including date validation | Covered input validation tested; security review remains |
+| NFR-14 | Security/audit concern in requirements | No comprehensive security audit-event subsystem | No audit completeness test | Not implemented/verified |
+| NFR-15 | User/account model and administrator user management | Minimal account fields and admin account operations | User management tests; no privacy-policy/deletion audit | Partial; policy compliance needs review |
+| NFR-16 | Responsive UI design | Existing static UI covers Increments 1-3; Increment 4 reports UI pending | No automated viewport sweep | Existing UI implemented; full 320px evidence pending |
+| NFR-17 | Shared role and workflow terminology in use cases | Common API/domain vocabulary | No formal cross-role consistency test | Review pending |
+| NFR-18 | Registration/admin form activities | Existing UI and backend validators | Controller/service validation tests; full field-adjacent UI review not run | Partial |
+| NFR-19 | C3 component diagrams and layered CD | Separate WSGI routes, controllers, services, models and database layer | UML/code review and backend tests | Architecture implemented; deployment separation remains environment-dependent |
+| NFR-20 | C3 logging boundary | `app.py` logs unhandled request failures; service errors are sanitized | No comprehensive log redaction/retention test | Partial; operational logging policy remains |
+| NFR-21 | UC01-UC07 diagrams and critical flows | Backend test suite through FR-21; frontend stats UI pending | [Current unittest run](testing.md#increment-4-backend-verification), opt-in MySQL integration | Backend unit/service/route coverage passes; live integration skipped |
+| NFR-22 | Architecture, schema, API, migration and backup docs | `README.md`, `docs/`, `src/database/README.md`, SQL scripts | Documentation audit in this change | API/schema/config documented; backup procedure needs operational detail |
+| NFR-23 | Browser-facing UI scope | Existing static UI; supported browser versions are not configured here | No latest-two-browser matrix run | Not browser-compatibility verified |
+| NFR-24 | Database/connection abstraction and deployment diagrams | MySQL Connector/Python boundary and schema scripts | No cross-host migration/restore exercise | Portability exercise pending |
+| NFR-25 | DATE, UTC session and date-filter query design | Event dates use MySQL DATE; DB sessions set UTC; FR-21 bounds validate ISO dates | Backend date tests and MySQL timestamp checks; browser timezone presentation not audited | Backend handling implemented; UI timezone verification pending |
 
-\* `docs/requirements.md` labels the 500-concurrent-user requirement `NFR-6: NFR-10`. This matrix preserves `NFR-6` as the visible source label and flags it for clarification; NFR-10 remains the separate password-hashing requirement.
+* `docs/requirements.md` labels the 500-concurrent-user requirement `NFR-6: NFR-10`. The matrix preserves the source label `NFR-6*` and notes the malformed identifier; NFR-10 remains the separate password-hashing requirement.
 
 ## Increment 2 Non-Functional Requirement Traceability
 
 | Requirement ID | Increment 2 design mapping | Planned verification |
 |---|---|---|
 | NFR-04 | `EventService` / `ApplicationService`; concurrent event application and capacity integrity | Concurrent application and capacity-boundary tests |
-| NFR-05 | `EventController`, `EventExplorationController`, `EventService`, `ApplicationService`; safe errors across event workflows | Verify user-facing failures do not expose internal details |
+| NFR-05 | Sanitized WSGI errors and protected operations | API/service error-response tests in `test_api_routes.py` and service test modules | Implemented for covered request failures; production monitoring remains separate |
 | NFR-09 | `EventService`, `ApplicationService`, `Event`, `EventApplication`; event capacity enforcement | Capacity and concurrent-application tests |
 | NFR-12 | Both Increment 2 controllers and services; organizer ownership and volunteer role checks | Role, ownership, and unauthorized-access tests |
-| NFR-13 | `EventService` and `ApplicationService`; validate and sanitize event and application input | Invalid and malicious input tests |
-| NFR-19 | Control, service, domain, and persistence layers in the [C3 diagram](../uml/C4%20diagrams/C3%20Increment%202.puml) | Architecture responsibility review |
-| NFR-21 | Event creation, application, capacity, and critical workflow test coverage | Automated Increment 2 workflow tests |
+| NFR-13 | Input validation in registration, event, application, attendance and analytics services | Corresponding service, model and route tests, including analytics date tests | Validation implemented for tested inputs; deployment security review remains |
+| NFR-19 | C3 diagrams and controller/service/data boundaries through Increment 4 | UML/code responsibility review | Layered responsibilities present; review evidence documented |
+| NFR-21 | Critical workflow coverage across Increments 1-4 | [Full unittest discovery](testing.md#increment-4-backend-verification), opt-in MySQL integration suite | Backend workflows through FR-21 covered; Increment 4 frontend UI is pending |
 
 ## Design-to-Code Synchronization Rule
 
@@ -87,12 +88,12 @@ If implementation changes class responsibilities, interfaces, or workflows, the 
 
 ## Increment 1 Diagram Index
 
-- [Use Case Diagram](../uml/use_case.puml)
-- [Class Diagram](../uml/class_diagram.puml)
-- [SD01 — High-Level UC01 Authentication](../uml/sequence-diagrams/SD01_High_Level_UC01_Auth.puml)
-- [SD02 — High-Level UC02 User Management](../uml/sequence-diagrams/SD02_High_Level_UC02_UserManagement.puml)
-- [SD03 — Low-Level UC01 Authentication](../uml/sequence-diagrams/SD03_Low_Level_UC01_Auth.puml)
-- [SD04 — Low-Level UC02 User Management](../uml/sequence-diagrams/SD04_Low_Level_UC02_UserManagement.puml)
-- [Combined UC01/UC02 Activity Diagram](../uml/activity-diagrams/AD_Increment1_Combined.puml)
-- [Increment 1 ERD](../uml/erd_increment1.puml)
+- [Use Case Diagram](../uml/use%20case%20diagrams/UCD%20Increment%201.puml)
+- [Class Diagram](../uml/class%20diagrams/CD%20Increment%201.puml)
+- [SD01 — High-Level UC01 Authentication](../uml/sequence%20diagrams/SD%20Increment%201%20%28Auth%29%20HL.puml)
+- [SD02 — High-Level UC02 User Management](../uml/sequence%20diagrams/SD%20Increment%201%20%28UserManagement%29%20HL.puml)
+- [SD03 — Low-Level UC01 Authentication](../uml/sequence%20diagrams/SD%20Increment%201%20%28Auth%29%20LL.puml)
+- [SD04 — Low-Level UC02 User Management](../uml/sequence%20diagrams/SD%20Increment%201%20%28UserManagement%29%20LL.puml)
+- [Combined UC01/UC02 Activity Diagram](../uml/activity%20diagrams/AD%20Increment%201.puml)
+- [Increment 1 ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%201.puml)
 

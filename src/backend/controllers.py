@@ -206,4 +206,18 @@ class AttendanceController:
         return self.attendance_service.view_attendance_and_hours(volunteer)
 
 
-__all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController", "TaskController", "AttendanceController"]
+class AnalyticsController:
+    def __init__(self, login_service, analytics_service):
+        self.login_service = login_service
+        self.analytics_service = analytics_service
+
+    def view_event_participation_statistics(self, token, event_id):
+        actor = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        return self.analytics_service.get_event_participation_statistics(actor, event_id).to_dict()
+
+    def view_platform_statistics(self, token, start_date=None, end_date=None):
+        actor = authenticate_and_require_role(self.login_service, token, UserRole.ADMINISTRATOR)
+        return self.analytics_service.get_platform_statistics(actor, start_date, end_date).to_dict()
+
+
+__all__ = ["AdminUserController", "ApplicationController", "AuthController", "EventController", "EventExplorationController", "TaskController", "AttendanceController", "AnalyticsController"]

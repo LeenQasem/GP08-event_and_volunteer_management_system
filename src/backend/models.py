@@ -12,7 +12,7 @@ import hmac
 import re
 import secrets
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from enum import StrEnum
 
@@ -509,3 +509,98 @@ class VolunteerParticipationSummary:
             "attendance_records": [record.to_dict() for record in self.attendance_records],
             "total_hours": self.total_hours,
         }
+
+
+class ReportType(StrEnum):
+    EVENT_PARTICIPATION = "EVENT_PARTICIPATION"
+    PLATFORM_SUMMARY = "PLATFORM_SUMMARY"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Report:
+    """Metadata for an on-demand report; report rows are not persisted."""
+
+    report_type: ReportType
+    report_id: int | None = None
+    generated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    date_range_start: date | None = None
+    date_range_end: date | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "report_type", ReportType(self.report_type))
+        if self.report_id is not None:
+            _require_id(self.report_id, "report_id")
+        if not isinstance(self.generated_at, datetime):
+            raise ValueError("generated_at must be a datetime")
+        if self.date_range_start is not None and type(self.date_range_start) is not date:
+            raise ValueError("date_range_start must be a date")
+        if self.date_range_end is not None and type(self.date_range_end) is not date:
+            raise ValueError("date_range_end must be a date")
+        if self.date_range_start and self.date_range_end and self.date_range_start > self.date_range_end:
+            raise ValueError("date_range_start must not be after date_range_end")
+
+    def to_dict(self) -> dict:
+        return {"report_id": self.report_id, "report_type": self.report_type.value,
+                "generated_at": self.generated_at, "date_range_start": self.date_range_start,
+                "date_range_end": self.date_range_end}
+
+
+def _validate_report_counts(report, names) -> None:
+    for name in names:
+        value = getattr(report, name)
+        if type(value) is not int or value < 0:
+            raise ValueError(f"{name} must be a non-negative integer")
+
+
+@dataclass(frozen=True, slots=True)
+class EventStatisticsReport(Report):
+    event_id: int = 0
+    total_applications: int = 0
+    pending_count: int = 0
+    approved_count: int = 0
+    rejected_count: int = 0
+    attended_count: int = 0
+    absent_count: int = 0
+    total_volunteer_hours: Decimal = Decimal("0.00")
+
+    def __post_init__(self) -> None:
+        Report.__post_init__(self)
+        _require_id(self.event_id, "event_id")
+        _validate_report_counts(self, ("total_applications", "pending_count", "approved_count",
+                                       "rejected_count", "attended_count", "absent_count"))
+        _validate_hours(self.total_volunteer_hours)
+
+    def to_dict(self) -> dict:
+        return {**Report.to_dict(self), "event_id": self.event_id,
+                "total_applications": self.total_applications, "pending_count": self.pending_count,
+                "approved_count": self.approved_count, "rejected_count": self.rejected_count,
+                "attended_count": self.attended_count, "absent_count": self.absent_count,
+                "total_volunteer_hours": self.total_volunteer_hours.quantize(Decimal("0.01"))}
+
+
+@dataclass(frozen=True, slots=True)
+class PlatformStatisticsReport(Report):
+    total_users: int = 0
+    total_volunteers: int = 0
+    total_organizers: int = 0
+    total_administrators: int = 0
+    total_events: int = 0
+    open_events: int = 0
+    cancelled_events: int = 0
+    total_applications: int = 0
+    approved_applications: int = 0
+    total_volunteer_hours: Decimal = Decimal("0.00")
+
+    def __post_init__(self) -> None:
+        Report.__post_init__(self)
+        _validate_report_counts(self, ("total_users", "total_volunteers", "total_organizers",
+                                       "total_administrators", "total_events", "open_events",
+                                       "cancelled_events", "total_applications", "approved_applications"))
+        _validate_hours(self.total_volunteer_hours)
+
+    def to_dict(self) -> dict:
+        names = ("total_users", "total_volunteers", "total_organizers", "total_administrators",
+                 "total_events", "open_events", "cancelled_events", "total_applications",
+                 "approved_applications")
+        return {**Report.to_dict(self), **{name: getattr(self, name) for name in names},
+                "total_volunteer_hours": self.total_volunteer_hours.quantize(Decimal("0.01"))}

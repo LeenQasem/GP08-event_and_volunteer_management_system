@@ -1,0 +1,39 @@
+@startuml
+title Increment 4 - Statistics and Analytics (UC07 / FR-19, FR-21) - High-Level Sequence
+autonumber
+actor "Event Organizer" as Organizer
+actor Administrator as Admin
+participant "Event & Volunteer Management System" as System
+
+== FR-19 - View Event Participation Statistics ==
+Organizer -> System : Request participation statistics for the selected event
+activate System
+System -> System : Check sign-in and Event Organizer role
+alt Unauthenticated or incorrect role
+    System --> Organizer : Access denied
+else Authorized Event Organizer
+    System -> System : Verify event ownership
+    alt Organizer does not own the event
+        System --> Organizer : Event statistics unavailable
+    else Organizer owns the event
+        System -> System : Calculate application counts, attendance counts and volunteer hours
+        System --> Organizer : Participation statistics for the selected event
+    end
+end
+deactivate System
+
+== FR-21 - View Overall Platform Statistics ==
+Admin -> System : Request overall platform statistics
+activate System
+System -> System : Check sign-in and Administrator role
+alt Unauthenticated or incorrect role
+    System --> Admin : Access denied
+else Authorized Administrator
+    opt Date filters provided
+        System -> System : Apply the specified date filters
+    end
+    System -> System : Summarize users, events, applications and volunteer hours
+    System --> Admin : Overall platform statistics and summaries
+end
+deactivate System
+@enduml

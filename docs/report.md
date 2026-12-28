@@ -5,7 +5,7 @@
 **Instructor:** Samer ElKababji  
 **Case study:** Event & Volunteer Management System
 
-> Increments 1–3 (`v0.1.0`–`v0.3.0`) are integrated across MySQL, the Python WSGI API and the standalone browser frontend. Increment 3 includes application decisions and status, task assignment and views, attendance and hours, and persistent organizer event loading. The current backend discovery run found 249 tests: 222 passed and 27 opt-in tests were skipped. Increment 4 statistics, React migration and production operations remain planned.
+> Increments 1-3 are integrated across MySQL, Python WSGI API and the current browser workflows. Increment 4 UML, aggregate SQL, report models, analytics service/controller/routes and automated backend tests are implemented. The latest discovery run found 259 tests: 231 passed and 28 opt-in MySQL tests skipped. Increment 4 `src/frontend/` statistics views await teammate integration; live Increment 4 MySQL execution is not claimed.
 
 ## 1. Project Overview
 
@@ -19,7 +19,7 @@ The intended final outcome is a role-aware web system that supports the workflow
 
 ### Scope
 
-The backend covers account management, event management, public exploration and volunteer participation. The browser client includes Increment 1 in `src/frontend/index.html` and Increment 2–3 workflows in `src/frontend/events.html`, `events.css` and `events.js`. These standalone HTML/CSS/JavaScript pages provide responsive role-specific interfaces from 320px. Organizers manage persistent owned events, process applications, assign tasks, and record attendance and hours; Volunteers and Visitors explore events, Volunteers apply and review their participation. Navigation from `index.html` opens the event UI with the shared session token; `app.py` serves the assets alongside the Python WSGI JSON API. The cumulative MySQL schema and Increment 3 migration support these workflows. React remains planned and a React application scaffold is not present. Increment 4 statistics remain planned.
+The backend covers account management, event management, exploration, volunteer participation and reporting. The browser client currently supports account, event and participation flows; Increment 4 statistics views are pending teammate integration. The cumulative MySQL schema supports FR-19/FR-21 aggregates without report tables. React remains planned.
 
 The intended stack documented in the project is HTML/CSS/JavaScript with a React frontend, Python backend, MySQL database, Git/GitHub, and PlantUML. The current `src/frontend/index.html` is a standalone HTML demo; a React application scaffold is not present.
 
@@ -35,7 +35,7 @@ The requirements source of truth is [`requirements.md`](requirements.md), which 
 | Events and exploration | FR-05–FR-10 | Create/edit/cancel, browse/search/view, apply | Implemented and verified across MySQL, Python backend API, and browser UI (`events.html`) |
 | Applications | FR-11–FR-13 | View applications, approve/reject, check status | Increment 3 integrated and verified across MySQL, WSGI API and browser UI |
 | Tasks and participation | FR-14–FR-18 | Assign/view tasks, record attendance, calculate/view hours | Increment 3 integrated and verified across MySQL, WSGI API and browser UI |
-| Statistics | FR-19, FR-21 | Event-level and platform-level statistics | Planned, Increment 4 |
+| Statistics | FR-19, FR-21 | Event participation and platform summaries | Increment 4 SQL/backend implemented and offline tested; frontend views pending teammate integration |
 
 ### Non-functional requirements
 
@@ -79,7 +79,7 @@ Email over SMTP/HTTPS and cloud backup storage over HTTPS are shown in architect
 
 ### C4 diagrams
 
-The repository contains rendered C1 System Context, C2 Container, and C3 Component PNGs under [`uml/C4 diagrams/rendered/`](../uml/C4%20diagrams/rendered/), plus a logical deployment image at [`deployment.png`](../uml/deployment%20diagram/rendered/deployment.png). C1 shows user and external-system context; C2 decomposes browser, application, and data containers; C3 gives a component-level view; deployment places logical elements on nodes. Their increment/scope details are in [architecture.md](architecture.md). The C4 sources use remote PlantUML includes; rendering depends on those references being available.
+The repository contains rendered C1 System Context, C2 Container, and C3 Component PNGs through Increment 4 under [`uml/C4 diagrams/rendered/`](../uml/C4%20diagrams/rendered/), plus a logical deployment image at [`deployment.png`](../uml/deployment%20diagram/rendered/deployment.png). C3 Increment 4 shows AnalyticsController/AnalyticsService and on-demand report models. C1 shows user and external-system context; C2 decomposes browser, application, and data containers; deployment is a logical target, not evidence of a live deployment. C4 sources use remote PlantUML includes.
 
 ![C1 System Context — Increment 1](../uml/C4%20diagrams/rendered/C1%20Increment%201.png)
 
@@ -133,7 +133,7 @@ The rendered [`CD Increment 1.png`](../uml/class%20diagrams/rendered/CD%20Increm
 
 ### ERD and other diagrams
 
-The Increment 1 ERD below covers accounts and sessions. The [Increment 2 ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml) adds event ownership and volunteer applications.
+The Increment 1 ERD below covers accounts and sessions. Increment 2 adds events/applications; the [Increment 4 ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%204.puml) is cumulative and has no report table. [CD Increment 4](../uml/class%20diagrams/CD%20Increment%204.puml), [C3 Increment 4](../uml/C4%20diagrams/C3%20Increment%204.puml), [UCD Increment 4](../uml/use%20case%20diagrams/UCD%20Increment%204.puml) and Increment 4 activity/sequence sources document UC07.
 
 ![Increment 1 Entity Relationship Diagram](../uml/entity%20relationship%20diagrams/rendered/ERD%20Increment%201.png)
 
@@ -146,7 +146,7 @@ The plan separates **design checkpoints** (`-design`) from **working releases**.
 | 1 | `v0.1.0-design`: UC01/UC02, account/authentication/RBAC design | `v0.1.0`: registration, login/logout, role/access control and user management; working code, tests, demo | Backend Python modules, HTML demo, tests, MySQL Increment 1 SQL exist. Git tag `v0.1.0-design` exists. The `v0.1.0` tag is present. |
 | 2 | `v0.2.0-design`: UC03/UC04, event management and exploration UML/ERD | `v0.2.0`: event create/edit/cancel, browse/search/details/apply, tests/demo | Fully integrated across MySQL (`schema.sql`, `utf8mb4_unicode_ci`), Python services/routes (`app.py` API and static asset serving), and browser UI (`events.html`, `events.css`, `events.js`); automated and local browser verification completed. |
 | 3 | `v0.3.0-design`: UC05/UC06, application/task/attendance UML and ERD | `v0.3.0`: decisions, assignments, attendance/hours, tests/demo | Integrated and verified across the Increment 3 MySQL schema/migration, Python WSGI API and browser UI. Includes persistent organizer event loading through `GET /api/organizer/events`. |
-| 4 | `v0.4.0-design`: UC07 metrics design | `v0.4.0`: event and platform reporting, tests/demo | Planned; implementation/design deliverables not present. |
+| 4 | `v0.4.0-design`: UC07 use case, component, class, ERD, activity and sequence diagrams | `v0.4.0`: FR-19/FR-21 SQL aggregates, report models, analytics service/controller/API and tests | Backend/database implemented and offline tested; Increment 4 `src/frontend/` statistics views await teammate integration. |
 
 The plan additionally specifies `v1.0.0` final integration of all four increments, full testing, demo, deployment/configuration documentation, and reviewed traceability. Local tags cover design and working checkpoints through `v0.2.0`. The plan's acceptance criteria are targets, not all verified outcomes.
 
@@ -154,17 +154,18 @@ The plan additionally specifies `v1.0.0` final integration of all four increment
 
 ### Implemented structure
 
-The [backend](../src/backend/) provides account services, `event_service.py`, `event_exploration_service.py`, `application_service.py`, `task_service.py` and `attendance_service.py`. `app.py` serves the static browser assets and the JSON API, including `GET /api/organizer/events` for authenticated persistent event loading. The [frontend](../src/frontend/events.html), `events.css` and `events.js` provide responsive (320px+) Organizer management and Volunteer/Visitor exploration. The Organizer workspace loads existing Open and Cancelled events into its list and coordination selector; the Volunteer Workspace displays applications, assigned tasks, attendance and hours. Organizer workflows cover application decisions, task assignments and attendance/hour recording. Navigation from `index.html` carries the shared session token for authenticated workflows.
+The [backend](../src/backend/) provides authentication, event, application, task, attendance and analytics services. `AnalyticsController` and `AnalyticsService` implement FR-19/FR-21; `ReportType`, `Report`, `EventStatisticsReport` and `PlatformStatisticsReport` model report responses. The WSGI API exposes organizer event statistics and administrator platform statistics. Existing browser workflows cover Increments 1-3; Increment 4 statistics views await teammate integration.
 
 WSGI routes delegate to controllers. Services validate actors, apply domain rules and execute parameterized SQL on the request connection.
 
 ### Implemented versus planned
 
-FR-05–FR-18 are integrated across the database, backend API and browser UI. Increment 3 applies the cumulative schema and status migration, exposes UC05 Application Management (FR-11–FR-13), UC06 Participation Management (FR-14–FR-18), and persistent organizer event loading. FR-19 and FR-21 remain planned for Increment 4.
+FR-05-FR-18 are integrated across the database, backend API and current browser UI. Increment 4 implements FR-19 and FR-21 in `operations.sql`, `AnalyticsService`, `AnalyticsController` and WSGI routes. Reports aggregate existing users, events, applications and attendance; no report table is added. Increment 4 frontend statistics views remain pending teammate integration.
 
 ## 7. Database Design and Implementation
 
-The [MySQL schema](../src/database/schema.sql) defines seven tables in `event_volunteer_management`.
+The [MySQL schema](../src/database/schema.sql) defines seven tables in `event_volunteer_management`; Increment 4 adds no tables.
+FR-19 and FR-21 are read-only aggregate queries over `users`, `roles`, `events`, `event_applications`, and `attendance`. `increment_4_smoke.sql` is read-only. The default seed inserts role rows only, so event-specific smoke output requires existing fixture data.
 
 | Entity/table | Purpose and relationships | Key constraints |
 |---|---|---|
@@ -178,9 +179,9 @@ The [MySQL schema](../src/database/schema.sql) defines seven tables in `event_vo
 
 The schema uses the `utf8mb4_unicode_ci` collation for compatibility across MySQL 8.0+ and MariaDB/XAMPP.
 
-InnoDB and `utf8mb4` are used. Schema comments specify MySQL 8.0.16+ for enforced CHECK constraints. [`seed.sql`](../src/database/seed.sql) inserts the three role values. [`operations.sql`](../src/database/operations.sql) documents parameterized registration, lookup, account update, role assignment, deletion, session validation/revocation, and cleanup queries. Password hashing belongs to the application, not SQL. `models.py` uses salted scrypt password hashing and constant-time comparison and stores only a session token digest in the model/schema path.
+InnoDB and `utf8mb4` are used. Schema comments specify MySQL 8.0.16+ for enforced CHECK constraints. [`seed.sql`](../src/database/seed.sql) inserts the three role values. [`operations.sql`](../src/database/operations.sql) documents parameterized operations through FR-21, including event and platform aggregates. Password hashing belongs to the application, not SQL. `models.py` uses salted scrypt password hashing and constant-time comparison and stores only a session token digest in the model/schema path.
 
-The [database guide](../src/database/README.md) documents three smoke scripts, relationships and indexes. The [verified upgrade](testing.md#database-initialization-and-migration) applied the cumulative schema and status migration, preserving accounts, sessions, events and applications.
+The [database guide](../src/database/README.md) documents four smoke scripts, relationships and indexes. Increment 4 reporting adds aggregate queries only and no tables. Prior schema upgrades are recorded in [verification](testing.md#database-initialization-and-migration).
 
 ## 8. Testing and Validation
 
@@ -190,9 +191,10 @@ The [database guide](../src/database/README.md) documents three smoke scripts, r
 - **Controller/API tests:** `test_controllers.py` and `test_api_routes.py` cover controller behavior and WSGI routes/responses.
 - **Increment 2:** Model, service, controller and route tests cover organizer writes, discovery and applications. The live suite exercises MySQL persistence, rollback, uniqueness and three races using independent connections.
 - **Historical Increment 2 results:** The [original run](ai_development_log.md#increment-log) passed 136 tests. The [later compatibility run](testing.md#increment-2-verification) passed 139 (127 offline and 12 live). Manual local browser end-to-end verification is also complete for Organizer event management (FR-05–FR-06) and Volunteer/Visitor exploration and Volunteer application (FR-07–FR-10). Production deployment and cross-browser compatibility checks remain future validation work.
-- **Increment 3:** The latest `unittest` discovery found 249 tests: 222 passed and 27 opt-in MySQL tests were skipped, with no failures. The separate MySQL integration and smoke-script results remain recorded in the [testing guide](testing.md#increment-3-backend-verification). Browser integration covers both the Volunteer Workspace and Organizer Volunteer Coordination workflows. `pytest` is not installed in the current environment, so no pytest result is claimed.
+- **Increment 3:** Historical MySQL integration and browser verification are recorded below and in the development log.
+- **Increment 4:** `python -m unittest discover -s src/backend -p "test_*.py" -v` discovered 259 tests: 231 passed and 28 opt-in MySQL tests skipped, with zero failures/errors. Service and route tests cover both report types, roles, ownership, dates and zero-activity defaults. The opt-in Increment 4 MySQL test and SQL smoke script were not run in this verification.
 
-Test-to-requirement links are maintained in [traceability_matrix.md](traceability_matrix.md). Existing Increment 1 tests relate primarily to FR-01–FR-04 and FR-20, with authentication/RBAC and model behavior. Required critical workflow coverage under NFR-21 still includes unimplemented later-increment workflows. NFR-01 performance, NFR-02 backups, NFR-03 recovery, NFR-08 scaling, NFR-11 TLS, NFR-16 responsiveness, NFR-23 browser support, and NFR-24 portability require their relevant measured or operational evidence; they are not proven by current unit-test outcomes.
+Test-to-requirement links are maintained in [traceability_matrix.md](traceability_matrix.md). The full backend suite covers tested workflows through FR-21. NFR-01 performance, NFR-02 backups, NFR-03 recovery, NFR-08 scaling, NFR-11 TLS, NFR-16 responsiveness, NFR-23 browser support, and NFR-24 portability require relevant measured or operational evidence; unit-test outcomes do not establish those properties.
 
 ## 9. Agentic AI Development Process
 
@@ -206,23 +208,23 @@ The user approved the Pending reservation policy and later requested alignment w
 
 The traceability matrix links each functional requirement to a use case/design element, increment/version, implementation module, test, and status. The use-case descriptions connect scenarios to FR IDs; UML communicates actor flows, interaction order, model responsibilities, and persistence; code and SQL provide implementation evidence; tests verify selected behaviors. NFR entries associate requirements with design/test/deployment evidence still required.
 
-The [matrix](traceability_matrix.md) maps FR-01–FR-04 and FR-20 to Increment 1, and FR-05–FR-10 to Increment 2 services and tests. UC05 covers FR-11–FR-13 and UC06 covers FR-14–FR-18 in the backend. UC07 remains planned. Individual test results provide partial evidence for related nonfunctional requirements.
+The [matrix](traceability_matrix.md) maps FR-01-FR-21 to UC01-UC07, UML, SQL/backend modules and tests; NFR entries distinguish implemented safeguards from deployment evidence still needed.
 
 Review status is recorded per task in the AI development log.
 
 ## 11. Limitations and Future Work
 
-- Complete Increment 4 analytics design, scoped metrics, implementation, and tests; integrate all increments and demonstrate primary role journeys for `v1.0.0`.
-- Resolve the [open design questions](architecture.md#outstanding-design-and-integration-work) and synchronize database reference SQL.
+- Integrate the Increment 4 frontend statistics views with the completed backend endpoints and demonstrate all role journeys for `v1.0.0`.
+- Integrate the Increment 4 statistics views with the completed backend API and resolve remaining design questions listed above.
 - Keep remaining UML and requirement mappings synchronized with the requirements source as later increments are designed.
 - Migrate the standalone HTML/CSS/JavaScript frontend to React if that remains the selected target; assess browser support, accessibility/usability, and field-level feedback. The current pages implement responsive layouts from 320px.
 - Configure and verify production connectivity, hosting, TLS, logging, email and backup/restore procedures. These deployment and operations features are not established by local development verification.
 - Extend validation to security, load, portability, recovery, and cross-browser compatibility scenarios.
-- Obtain student review for future Increment 4 (`v0.4.0`) and `v1.0.0` AI-assisted changes.
+- Obtain student review for Increment 4 backend/database work and `v1.0.0` AI-assisted changes.
 
 ## 12. Conclusion
 
-Increments 1–3 (`v0.1.0`–`v0.3.0`) are integrated across the MySQL schema, Python WSGI API and browser frontend. Increment 3 provides the Volunteer Workspace, Organizer Volunteer Coordination workflows and persistent organizer event loading. Automated and browser verification support the implemented scope; the current offline discovery run reports 222 passing tests and 27 opt-in skips. Increment 4 statistics, React migration and production deployment/TLS/backup verification remain future work.
+Increments 1-3 are integrated across MySQL, Python WSGI API and current browser workflows. Increment 4 backend/database reporting and automated tests are implemented; current discovery reports 231 passing tests and 28 opt-in skips. Frontend statistics views, React migration and production deployment/TLS/backup verification remain future work.
 
 ## References
 

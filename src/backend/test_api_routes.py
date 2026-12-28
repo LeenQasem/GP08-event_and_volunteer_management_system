@@ -198,5 +198,39 @@ class ApiRouteTests(unittest.TestCase):
         self.assertTrue(self.request("GET", "/not-found")["status"].startswith("404"))
 
 
+class AnalyticsRouteTests(unittest.TestCase):
+    def setUp(self):
+        self.analytics = Mock()
+        self.analytics.view_event_participation_statistics.return_value = {"event_id": 7}
+        self.analytics.view_platform_statistics.return_value = {"total_events": 4}
+        self.app = create_app(FakeAuth(), FakeAdmin(), analytics_controller=self.analytics)
+
+    def request(self, path, token="test-token", body=b""):
+        route, _, query = path.partition("?")
+        env = {"REQUEST_METHOD": "GET", "PATH_INFO": route, "QUERY_STRING": query,
+               "CONTENT_LENGTH": str(len(body)), "wsgi.input": io.BytesIO(body)}
+        if token:
+            env["HTTP_AUTHORIZATION"] = "Bearer " + token
+        state = {}
+        result = b"".join(self.app(env, lambda status, headers: state.update(status=status)))
+        return int(state["status"][:3]), json.loads(result)
+
+    def test_event_and_platform_routes(self):
+        self.assertEqual(self.request("/api/organizer/events/7/statistics"), (200, {"event_id": 7}))
+        self.analytics.view_event_participation_statistics.assert_called_with("test-token", 7)
+        self.assertEqual(self.request("/api/admin/statistics?start_date=2026-01-01&end_date=2026-12-31"),
+                         (200, {"total_events": 4}))
+        self.analytics.view_platform_statistics.assert_called_with("test-token", "2026-01-01", "2026-12-31")
+
+    def test_bad_paths_query_and_body(self):
+        for path in ("/api/organizer/events/0/statistics", "/api/organizer/events/no/statistics",
+                     "/api/organizer/events/7/statistics?unexpected=1",
+                     "/api/admin/statistics?unexpected=1",
+                     "/api/admin/statistics?start_date=2026-01-01&start_date=2026-02-01"):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path)[0], 400)
+        self.assertEqual(self.request("/api/admin/statistics", body=b"{}")[0], 400)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,18 +2,18 @@
 
 ## Four-Increment Roadmap
 
-The roadmap separates design milestones (`-design`) from working releases. UC01–UC02 cover accounts and access, UC03–UC04 cover event management and exploration, UC05–UC06 cover participation workflows, and UC07 covers statistics. Version labels identify plan checkpoints. Increments 1–3 are integrated and verified across the database, Python WSGI API and browser frontend. Increment 4 statistics remain planned.
+The roadmap separates design milestones (`-design`) from working releases. UC01-UC02 cover accounts and access, UC03-UC04 cover event management and exploration, UC05-UC06 cover participation workflows, and UC07 covers statistics. Increments 1-3 are integrated and verified across database, Python WSGI API and browser frontend. Increment 4 database aggregates, Python API, UML and automated tests are implemented; frontend statistics views await teammate integration.
 
 | Version | Type | Capability / Scope | Deliverable / Evidence | Requirements / Design Links |
 |---|---|---|---|---|
-| v0.1.0-design | Design | User Account, Authentication & RBAC (UC01, UC02) | Simplified UML, traceability | [FR-01–FR-04, FR-20](requirements.md); [use case](../uml/use_case.puml), [class](../uml/class_diagram.puml), [SD01](../uml/sequence-diagrams/SD01_High_Level_UC01_Auth.puml), [SD02](../uml/sequence-diagrams/SD02_High_Level_UC02_UserManagement.puml), [SD03](../uml/sequence-diagrams/SD03_Low_Level_UC01_Auth.puml), [SD04](../uml/sequence-diagrams/SD04_Low_Level_UC02_UserManagement.puml), [combined activity](../uml/activity-diagrams/AD_Increment1_Combined.puml), [initial ERD](../uml/erd_increment1.puml), [traceability](traceability_matrix.md) |
-| v0.1.0 | Working | User Account, Authentication & RBAC (UC01, UC02) | Working code, tests, demo | [FR-01–FR-04, FR-20](requirements.md); planned tests: `tests/auth/`, `tests/admin/`; [test plan](testing.md) |
+| v0.1.0-design | Design | User Account, Authentication & RBAC (UC01, UC02) | Simplified UML, traceability | [FR-01–FR-04, FR-20](requirements.md); [use case](../uml/use%20case%20diagrams/UCD%20Increment%201.puml), [class](../uml/class%20diagrams/CD%20Increment%201.puml), [SD01](../uml/sequence%20diagrams/SD%20Increment%201%20%28Auth%29%20HL.puml), [SD02](../uml/sequence%20diagrams/SD%20Increment%201%20%28UserManagement%29%20HL.puml), [SD03](../uml/sequence%20diagrams/SD%20Increment%201%20%28Auth%29%20LL.puml), [SD04](../uml/sequence%20diagrams/SD%20Increment%201%20%28UserManagement%29%20LL.puml), [combined activity](../uml/activity%20diagrams/AD%20Increment%201.puml), [initial ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%201.puml), [traceability](traceability_matrix.md) |
+| v0.1.0 | Working | User Account, Authentication & RBAC (UC01, UC02) | Working code, tests, demo | [FR-01–FR-04, FR-20](requirements.md); `test_registration_service.py`, `test_login_service.py`, `test_rbac.py`, `test_user_management_service.py`, and `test_api_routes.py`; [test plan](testing.md) |
 | v0.2.0-design | Design | Event Management & Exploration (UC03, UC04) | [Class diagram](../uml/class%20diagrams/CD%20Increment%202.puml) and [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml) | [Use cases](use_case_descriptions.md), [implementation differences](architecture.md#increment-2-design-differences) |
 | v0.2.0 | Working | Event Management & Exploration (UC03, UC04) | Backend API, MySQL persistence, and browser UI (`events.html`, `events.css`, `events.js`) implemented and verified; tests and local browser demo complete | [FR-05–FR-10](traceability_matrix.md), [API and implementation](architecture.md#increment-2-api), [test evidence](testing.md#increment-2-verification) |
-| v0.3.0-design | Design | Applications, Tasks & Attendance (UC05, UC06) | Updated UML and tasks/attendance ERD | [FR-11–FR-18](requirements.md); planned diagrams: `uml/increment3/use_case.puml`, `uml/increment3/class_diagram.puml`, `uml/increment3/erd.puml`, `uml/increment3/sequence_*.puml` |
+| v0.3.0-design | Design | Applications, Tasks & Attendance (UC05, UC06) | [UCD](../uml/use%20case%20diagrams/UCD%20Increment%203.puml), [CD](../uml/class%20diagrams/CD%20Increment%203.puml), [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%203.puml), activity and sequence diagrams | [FR-11-FR-18](requirements.md); categorized UML sources and renders |
 | v0.3.0 | Working | Applications, Tasks & Attendance (UC05, UC06) | MySQL migration, WSGI API, Volunteer Workspace, Organizer Volunteer Coordination workflows and persistent organizer event loading; tests and browser verification | [FR-11–FR-18](requirements.md); [API](architecture.md#increment-3-api); [verification](testing.md#increment-3-backend-verification) |
-| v0.4.0-design | Design | Statistics & Analytics (UC07) | Updated metrics UML | [FR-19, FR-21](requirements.md); planned diagrams: `uml/increment4/use_case.puml`, `uml/increment4/class_diagram.puml`, `uml/increment4/sequence_*.puml` |
-| v0.4.0 | Working | Statistics & Analytics (UC07) | Reporting/statistics code, tests, demo | [FR-19, FR-21](requirements.md); planned module: Analytics; tests: `tests/analytics/` |
+| v0.4.0-design | Design | Statistics & Analytics (UC07) | [UCD](../uml/use%20case%20diagrams/UCD%20Increment%204.puml), [overall UCD](../uml/use%20case%20diagrams/UCD%20Overall%20Increment%204.puml), [C3](../uml/C4%20diagrams/C3%20Increment%204.puml), [CD](../uml/class%20diagrams/CD%20Increment%204.puml), [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%204.puml), activity and sequence diagrams | [FR-19, FR-21](requirements.md); categorized UML sources and renders |
+| v0.4.0 | Working | Statistics & Analytics (UC07) | `operations.sql`, read-only `increment_4_smoke.sql`, report models, `AnalyticsService`, `AnalyticsController`, WSGI routes and automated tests; statistics UI pending teammate integration | [FR-19, FR-21](requirements.md); [API and SQL](architecture.md#increment-4-api-and-reporting); [verification](testing.md#increment-4-backend-verification) |
 | v1.0.0 | Final Integration | Full Event & Volunteer Management System | Integrated code, full test suite, release demo | [FR-01–FR-21](requirements.md); all modules; `tests/e2e/` |
 
 ## Version Acceptance Criteria
@@ -36,7 +36,7 @@ The roadmap separates design milestones (`-design`) from working releases. UC01�
 
 **Main Question:** Can users register and authenticate safely while only administrators can view accounts and assign roles?
 
-**Tools:** React, Python, MySQL, Git/GitHub, Python standard-library `unittest` runner.
+**Tools:** Python WSGI, MySQL, static browser client, Git/GitHub, Python standard-library `unittest` runner.
 
 **Acceptance Criteria:**
 
@@ -98,7 +98,7 @@ The roadmap separates design milestones (`-design`) from working releases. UC01�
 **Acceptance Criteria:**
 
 - Application decisions/status, task assignment/views, attendance and hours implement FR-11–FR-18 across MySQL, the WSGI API and browser UI.
-- `src/backend/test_application_service.py`, `test_task_service.py`, `test_attendance_service.py`, `test_api_routes.py` and `test_increment2_mysql.py` cover authorization, capacity, eligibility, and hour calculations.
+- `src/backend/test_application_service.py`, `test_task_service.py`, `test_attendance_service.py`, `test_api_routes.py` and `test_increment2_mysql.py` cover authorization, capacity, eligibility and hour calculations.
 - Browser workflows cover the Volunteer Workspace and Organizer Volunteer Coordination, including validation and API error responses. `GET /api/organizer/events` loads saved events across sessions.
 
 ### v0.4.0-design — Statistics & Analytics design
@@ -109,27 +109,30 @@ The roadmap separates design milestones (`-design`) from working releases. UC01�
 
 **Acceptance Criteria:**
 
-- Planned Increment 4 models cover UC07, FR-19, and FR-21.
+- The Increment 4 use case diagram represents UC07, FR-19, and FR-21 with Event Organizer and Administrator associations.
 - Organizer event metrics and administrator platform metrics have distinct authorization and data scope.
-- Planned sources are stored under `uml/increment4/` and map to existing entities from earlier increments.
+- The overall use case diagram preserves Increments 1–3 and adds both Increment 4 statistics use cases.
+- The UCD, C3, CD, ERD, activity and sequence PlantUML sources and rendered PNGs are linked from the roadmap and README. The design milestone is complete and separate from the working Increment 4 backend/database release.
 
 ### v0.4.0 — Statistics & Analytics implementation
 
-**Main Question:** Can authorized organizers and administrators view accurate scoped statistics?
+**Main Question:** Can authorized organizers and administrators view accurate scoped statistics, and can the UI integrate with those APIs?
 
-**Tools:** React, Python, MySQL, Git/GitHub, Python standard-library `unittest` runner.
+**Tools:** Python WSGI, MySQL, static browser client, Git/GitHub, Python standard-library `unittest` runner.
 
 **Acceptance Criteria:**
 
-- Event and platform reports implement FR-19 and FR-21 with correct role and ownership checks.
-- `tests/analytics/` verifies metric calculations, filters, and denied access.
-- Demo presents event-level and platform-level reporting.
+- `src/database/operations.sql` contains parameterized FR-19 and FR-21 aggregates; `increment_4_smoke.sql` provides read-only smoke queries and requires existing event fixtures.
+- `AnalyticsService` and `AnalyticsController` enforce roles, organizer ownership, date validation and report serialization.
+- `test_analytics_service.py`, `test_api_routes.py`, and opt-in `test_increment2_mysql.py` cover aggregation, validation and authorization.
+- Increment 4 backend verification is complete; frontend statistics views are pending teammate integration.
+- The backend API is available; an event-level/platform-level browser demo is pending frontend teammate integration.
 
 ### v1.0.0 — Final Integration
 
 **Main Question:** Do all increments work together as a secure, usable, and traceable system?
 
-**Tools:** React, Python, MySQL, Git/GitHub, Python standard-library `unittest` runner, browser automation selected during implementation, PlantUML/Mermaid.
+**Tools:** Python WSGI, MySQL, static browser client, Git/GitHub, Python standard-library `unittest` runner.
 
 **Acceptance Criteria:**
 
