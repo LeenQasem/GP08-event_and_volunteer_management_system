@@ -5,7 +5,7 @@
 **Instructor:** Samer ElKababji  
 **Case study:** Event & Volunteer Management System
 
-> Increments 1-3 are integrated across MySQL, Python WSGI API and the current browser workflows. Increment 4 UML, aggregate SQL, report models, analytics service/controller/routes and automated backend tests are implemented. The latest discovery run found 259 tests: 231 passed and 28 opt-in MySQL tests skipped. Increment 4 `src/frontend/` statistics views await teammate integration; live Increment 4 MySQL execution is not claimed.
+> Increments 1-3 are integrated across MySQL, Python WSGI API and the current browser workflows. Increment 4 UML, aggregate SQL, report models, analytics service/controller/routes and automated backend tests are implemented. The latest discovery run found 259 tests: 231 passed and 28 opt-in MySQL tests skipped. The Administrator statistics panel structure and optional date filters are now present in `src/frontend/index.html`; its request adapter is intentionally unwired in this frontend-only work. Live Increment 4 MySQL execution and browser verification are not claimed.
 
 ## 1. Project Overview
 
@@ -19,7 +19,7 @@ The intended final outcome is a role-aware web system that supports the workflow
 
 ### Scope
 
-The backend covers account management, event management, exploration, volunteer participation and reporting. The browser client currently supports account, event and participation flows; Increment 4 statistics views are pending teammate integration. The cumulative MySQL schema supports FR-19/FR-21 aggregates without report tables. React remains planned.
+The backend covers account management, event management, exploration, volunteer participation and reporting. The browser client supports account, event and participation flows and now includes the Administrator statistics panel structure for FR-21. Its date filters and response-shaped metric cards are present, but the frontend does not request or display statistics data. The cumulative MySQL schema supports FR-19/FR-21 aggregates without report tables. React remains planned.
 
 The intended stack documented in the project is HTML/CSS/JavaScript with a React frontend, Python backend, MySQL database, Git/GitHub, and PlantUML. The current `src/frontend/index.html` is a standalone HTML demo; a React application scaffold is not present.
 
@@ -35,7 +35,7 @@ The requirements source of truth is [`requirements.md`](requirements.md), which 
 | Events and exploration | FR-05–FR-10 | Create/edit/cancel, browse/search/view, apply | Implemented and verified across MySQL, Python backend API, and browser UI (`events.html`) |
 | Applications | FR-11–FR-13 | View applications, approve/reject, check status | Increment 3 integrated and verified across MySQL, WSGI API and browser UI |
 | Tasks and participation | FR-14–FR-18 | Assign/view tasks, record attendance, calculate/view hours | Increment 3 integrated and verified across MySQL, WSGI API and browser UI |
-| Statistics | FR-19, FR-21 | Event participation and platform summaries | Increment 4 SQL/backend implemented and offline tested; frontend views pending teammate integration |
+| Statistics | FR-19, FR-21 | Event participation and platform summaries | Increment 4 SQL/backend implemented and offline tested; FR-21 Administrator panel structure implemented, frontend/API connection and browser verification pending |
 
 ### Non-functional requirements
 
@@ -146,7 +146,7 @@ The plan separates **design checkpoints** (`-design`) from **working releases**.
 | 1 | `v0.1.0-design`: UC01/UC02, account/authentication/RBAC design | `v0.1.0`: registration, login/logout, role/access control and user management; working code, tests, demo | Backend Python modules, HTML demo, tests, MySQL Increment 1 SQL exist. Git tag `v0.1.0-design` exists. The `v0.1.0` tag is present. |
 | 2 | `v0.2.0-design`: UC03/UC04, event management and exploration UML/ERD | `v0.2.0`: event create/edit/cancel, browse/search/details/apply, tests/demo | Fully integrated across MySQL (`schema.sql`, `utf8mb4_unicode_ci`), Python services/routes (`app.py` API and static asset serving), and browser UI (`events.html`, `events.css`, `events.js`); automated and local browser verification completed. |
 | 3 | `v0.3.0-design`: UC05/UC06, application/task/attendance UML and ERD | `v0.3.0`: decisions, assignments, attendance/hours, tests/demo | Integrated and verified across the Increment 3 MySQL schema/migration, Python WSGI API and browser UI. Includes persistent organizer event loading through `GET /api/organizer/events`. |
-| 4 | `v0.4.0-design`: UC07 use case, component, class, ERD, activity and sequence diagrams | `v0.4.0`: FR-19/FR-21 SQL aggregates, report models, analytics service/controller/API and tests | Backend/database implemented and offline tested; Increment 4 `src/frontend/` statistics views await teammate integration. |
+| 4 | `v0.4.0-design`: UC07 use case, component, class, ERD, activity and sequence diagrams | `v0.4.0`: FR-19/FR-21 SQL aggregates, report models, analytics service/controller/API and tests | Backend/database implemented and offline tested; FR-21 Administrator panel structure added, API connection and browser verification pending. |
 
 The plan additionally specifies `v1.0.0` final integration of all four increments, full testing, demo, deployment/configuration documentation, and reviewed traceability. Local tags cover design and working checkpoints through `v0.2.0`. The plan's acceptance criteria are targets, not all verified outcomes.
 
@@ -154,13 +154,13 @@ The plan additionally specifies `v1.0.0` final integration of all four increment
 
 ### Implemented structure
 
-The [backend](../src/backend/) provides authentication, event, application, task, attendance and analytics services. `AnalyticsController` and `AnalyticsService` implement FR-19/FR-21; `ReportType`, `Report`, `EventStatisticsReport` and `PlatformStatisticsReport` model report responses. The WSGI API exposes organizer event statistics and administrator platform statistics. Existing browser workflows cover Increments 1-3; Increment 4 statistics views await teammate integration.
+The [backend](../src/backend/) provides authentication, event, application, task, attendance and analytics services. `AnalyticsController` and `AnalyticsService` implement FR-19/FR-21; `ReportType`, `Report`, `EventStatisticsReport` and `PlatformStatisticsReport` model report responses. The WSGI API exposes organizer event statistics and administrator platform statistics. Existing browser workflows cover Increments 1-3. The Administrator statistics panel structure has been added to the account page, but its client request is intentionally not connected here.
 
 WSGI routes delegate to controllers. Services validate actors, apply domain rules and execute parameterized SQL on the request connection.
 
 ### Implemented versus planned
 
-FR-05-FR-18 are integrated across the database, backend API and current browser UI. Increment 4 implements FR-19 and FR-21 in `operations.sql`, `AnalyticsService`, `AnalyticsController` and WSGI routes. Reports aggregate existing users, events, applications and attendance; no report table is added. Increment 4 frontend statistics views remain pending teammate integration.
+FR-05-FR-18 are integrated across the database, backend API and current browser UI. Increment 4 implements FR-19 and FR-21 in `operations.sql`, `AnalyticsService`, `AnalyticsController` and WSGI routes. Reports aggregate existing users, events, applications and attendance; no report table is added. The FR-21 Administrator panel structure, optional date filters, and display states are implemented in the frontend. The panel does not call the backend or present actual values; client/API integration remains pending.
 
 ## 7. Database Design and Implementation
 
@@ -193,6 +193,7 @@ The [database guide](../src/database/README.md) documents four smoke scripts, re
 - **Historical Increment 2 results:** The [original run](ai_development_log.md#increment-log) passed 136 tests. The [later compatibility run](testing.md#increment-2-verification) passed 139 (127 offline and 12 live). Manual local browser end-to-end verification is also complete for Organizer event management (FR-05–FR-06) and Volunteer/Visitor exploration and Volunteer application (FR-07–FR-10). Production deployment and cross-browser compatibility checks remain future validation work.
 - **Increment 3:** Historical MySQL integration and browser verification are recorded below and in the development log.
 - **Increment 4:** `python -m unittest discover -s src/backend -p "test_*.py" -v` discovered 259 tests: 231 passed and 28 opt-in MySQL tests skipped, with zero failures/errors. Service and route tests cover both report types, roles, ownership, dates and zero-activity defaults. The opt-in Increment 4 MySQL test and SQL smoke script were not run in this verification.
+- **Increment 4 frontend:** JavaScript syntax and HTML parsing passed. No frontend build/test runner or browser automation is configured. Responsive browser rendering, console behavior, and API integration were not tested; the request adapter is intentionally unwired. See [Increment 4 frontend implementation](testing.md#increment-4-frontend-implementation-v040).
 
 Test-to-requirement links are maintained in [traceability_matrix.md](traceability_matrix.md). The full backend suite covers tested workflows through FR-21. NFR-01 performance, NFR-02 backups, NFR-03 recovery, NFR-08 scaling, NFR-11 TLS, NFR-16 responsiveness, NFR-23 browser support, and NFR-24 portability require relevant measured or operational evidence; unit-test outcomes do not establish those properties.
 
@@ -214,8 +215,8 @@ Review status is recorded per task in the AI development log.
 
 ## 11. Limitations and Future Work
 
-- Integrate the Increment 4 frontend statistics views with the completed backend endpoints and demonstrate all role journeys for `v1.0.0`.
-- Integrate the Increment 4 statistics views with the completed backend API and resolve remaining design questions listed above.
+- Connect the Increment 4 Administrator panel to the completed backend endpoint and verify its date filters, loading/empty/error handling, and rendered values in a browser.
+- Implement the FR-19 organizer statistics frontend and demonstrate the statistics role journeys for `v1.0.0`.
 - Keep remaining UML and requirement mappings synchronized with the requirements source as later increments are designed.
 - Migrate the standalone HTML/CSS/JavaScript frontend to React if that remains the selected target; assess browser support, accessibility/usability, and field-level feedback. The current pages implement responsive layouts from 320px.
 - Configure and verify production connectivity, hosting, TLS, logging, email and backup/restore procedures. These deployment and operations features are not established by local development verification.
@@ -224,7 +225,7 @@ Review status is recorded per task in the AI development log.
 
 ## 12. Conclusion
 
-Increments 1-3 are integrated across MySQL, Python WSGI API and current browser workflows. Increment 4 backend/database reporting and automated tests are implemented; current discovery reports 231 passing tests and 28 opt-in skips. Frontend statistics views, React migration and production deployment/TLS/backup verification remain future work.
+Increments 1-3 are integrated across MySQL, Python WSGI API and current browser workflows. Increment 4 backend/database reporting and automated tests are implemented; current discovery reports 231 passing tests and 28 opt-in skips. The FR-21 Administrator panel structure and date filters are in place, with its request adapter intentionally unwired. Browser verification and FR-19 frontend work remain outstanding, alongside React migration and production deployment/TLS/backup verification.
 
 ## References
 

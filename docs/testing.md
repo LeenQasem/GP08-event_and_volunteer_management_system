@@ -1,5 +1,18 @@
 # Testing
 
+## Increment 4 frontend implementation (v0.4.0)
+
+| Check | Result | Evidence / limitation |
+|---|---|---|
+| JavaScript syntax | Passed | Extracted the page's inline script and checked it with `node --check`. |
+| HTML parsing | Passed | Python standard-library `html.parser` parsed `src/frontend/index.html` without errors. |
+| Existing backend regression suite | Not rerun for this frontend change | The recorded Increment 4 backend discovery remains 259 tests: 231 passed, 28 opt-in MySQL tests skipped, zero failures/errors. |
+| Frontend automated tests/build | Not available | No frontend package manifest, build script, or browser test runner is configured. |
+| Browser/responsive/console verification | Not run | No browser automation or interactive browser session was available. |
+| Statistics API integration | Not performed | The request adapter remains intentionally unwired per the frontend-only task. Backend statistics endpoints are implemented and documented separately. |
+
+The Administrator panel now has optional date filters, response-shaped metric cards, and loading, empty, invalid-range, and integration-error UI states. It does not fetch or show actual statistics. These checks do not establish complete FR-21 behavior or browser rendering.
+
 ## Increment 4 backend verification
 
 The requested command `python -m unittest discover -s src/backend -p "test_*.py" -v` discovered **259 tests: 231 passed, 28 opt-in MySQL tests skipped, zero failures or errors**. Coverage includes report model serialization, event and platform aggregates, zero-activity defaults, role/ownership checks, date validation, route validation, and the prior Increment 1-3 tests. The Increment 4 MySQL integration case is opt-in and was skipped in this run; no live database execution is claimed.
@@ -10,7 +23,7 @@ The requested command `python -m unittest discover -s src/backend -p "test_*.py"
 | Increment 4 live MySQL integration | Not run | Opt-in | `test_increment2_mysql.py::test_increment4_event_and_platform_statistics`; requires `RUN_INCREMENT2_MYSQL=1` and disposable MySQL credentials. |
 | Increment 4 SQL smoke | Not run | ? | `increment_4_smoke.sql` is read-only. `seed.sql` creates roles only; event and participation fixture rows are needed for FR-19 rows. |
 
-The Increment 4 backend provides `GET /api/organizer/events/{event_id}/statistics` and `GET /api/admin/statistics`. Reports aggregate existing `users`, `events`, `event_applications`, and `attendance` rows; no report table is created. Date-bounded FR-21 application/attendance metrics follow the related event date, while user counts remain platform-wide. Frontend statistics views are pending teammate integration.
+The Increment 4 backend provides `GET /api/organizer/events/{event_id}/statistics` and `GET /api/admin/statistics`. Reports aggregate existing `users`, `events`, `event_applications`, and `attendance` rows; no report table is created. Date-bounded FR-21 application/attendance metrics follow the related event date, while user counts remain platform-wide. The Administrator panel structure is implemented; its API request is intentionally unwired and no frontend statistics values are displayed.
 
 ## Previous Increment 3 backend verification
 
