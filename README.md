@@ -70,6 +70,22 @@ try {
 
 Open <http://127.0.0.1:8000/> for the account and administration interface, <http://127.0.0.1:8000/events.html> for event and participation workspaces, or <http://127.0.0.1:8000/api/events> for the public event list. Organizer and administrator statistics require the corresponding authenticated role. Stop the server with Ctrl+C. See [API contracts](docs/architecture.md#increment-2-api), [Increment 3 APIs](docs/architecture.md#increment-3-api), [Increment 4 APIs](docs/architecture.md#increment-4-api-and-reporting), and [test instructions](docs/testing.md#running-the-tests).
 
+### Running with Docker Compose (3 Containers) & Cloud Deployment
+
+The repository-root Compose file starts three containers: MySQL 8.0 (`db`), the Python WSGI API (`backend`), and Nginx static frontend/reverse proxy (`frontend`). It creates the schema and role seed on the database volume's first initialization, waits for MySQL health before starting the API, and serves the app at <http://localhost:8080/>. Nginx forwards same-origin `/api/` requests to the backend.
+
+```powershell
+docker compose up --build
+```
+
+The Compose-only defaults (`evms_user`, `evms_pass`, and `evms_root_pass`) are for local development. Set `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` in the shell or a local, untracked root `.env` before using the stack beyond a disposable workstation. The database container is not published on the host, so it does not compete with an XAMPP MySQL port. Its named `mysql_data` volume persists data across restarts; initialization scripts run only when that volume is first created. Stop the stack with Ctrl+C, or use `docker compose down` to stop and remove containers while retaining the volume.
+
+For a cloud deployment, build `Dockerfile` as the backend web service and `Dockerfile.frontend` as the public Nginx web service; use the provider's private backend hostname and listening port as the frontend's `BACKEND_HOST` value (`hostname:port`). The backend reads `HOST`, `PORT`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` from the environment. Set `HOST=0.0.0.0`; the service's assigned `PORT` is used by both images. Keep secrets in the host's secret settings, not in the image or repository. If the managed MySQL service requires certificate verification, set `DB_SSL_MODE=VERIFY_IDENTITY` and `DB_SSL_CA` to the mounted CA certificate path. Apply `src/database/schema.sql` and `src/database/seed.sql` once to the managed database with an initialization account, then configure the app account with only the required database privileges.
+
+On [Render](https://render.com/docs/multi-service-architecture), deploy the backend as a private service and the frontend as a Docker web service in the same region, set `BACKEND_HOST` to the backend's private address and port, and let each service bind the platform-provided `PORT`. On [Railway](https://docs.railway.com/networking/private-networking), use the backend service's private DNS name and listening port for `BACKEND_HOST`. Keep MySQL as a separately managed MySQL 8-compatible service and configure its endpoint and credentials through secrets. Free host plans can sleep or impose resource limits and are suitable for demos rather than production guarantees. Aiven Free MySQL is no longer a current option: Aiven retired its MySQL free tier on December 21, 2026; see [Aiven's migration notice](https://aiven.io/docs/products/mysql/howto/mysql-free-tier-migration-options). Use an available managed MySQL plan/provider and check the provider's current cost, networking and certificate requirements.
+
+The cloud endpoints terminate public TLS at the hosting provider or its edge proxy. Local Compose serves HTTP for development; it does not configure production TLS, external email, backup providers, managed-database backups, or a production operations plan.
+
 ---
 
 ## 10.5 Incremental Development
@@ -78,7 +94,7 @@ Increment 2 implements FR-05–FR-10 in the backend and database. Organizers cre
 
 **Increment 3 (`v0.3.0`).** UC05 Application Management (FR-11–FR-13) provides organizer decisions and personal status. UC06 Participation Management (FR-14–FR-18) provides task assignment/views, attendance and hours. The MySQL migration, Python WSGI API and browser workflows are integrated and verified. Pending and Approved applications each occupy one place. Rejection frees the place, but the same volunteer cannot apply again. See the [Increment 3 API contracts](docs/architecture.md#increment-3-api), [verification results](docs/testing.md#increment-3-backend-verification) and [UC05/UC06 API demo](docs/testing.md#uc05-and-uc06-api-demo).
 
-The current full unittest discovery found 259 tests: 231 passed and 28 opt-in MySQL tests were skipped, with zero failures or errors. The opt-in suite then failed database authentication before starting tests; see [current integration verification](docs/testing.md#final-integration-verification). SQL smoke, live MySQL integration and browser end-to-end verification remain unverified here. Both statistics frontends call their corresponding backend APIs. React migration and production hosting, TLS, backup and recovery verification remain future work.
+Current unittest discovery found 259 tests: 231 offline unit/service/route tests passed, 28 opt-in MySQL integration tests were skipped, and there were zero failures or errors. Manual local browser end-to-end verification for FR-01–FR-21 is complete against the WSGI API at `http://127.0.0.1:8000/` and XAMPP MySQL database `event_volunteer_management`, including both statistics views; see [final integration verification](docs/testing.md#final-integration-verification). SQL smoke and the opt-in automated MySQL suite were not run in that verification. React migration, production hosting/TLS and external email/backup providers remain future work.
 
 ---
 

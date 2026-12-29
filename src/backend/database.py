@@ -25,13 +25,25 @@ def _settings():
                     value = value[1:-1]
                 values[key.strip()] = value
     values.update(os.environ)
-    port = int(values["DB_PORT"])
+    port = int(values.get("DB_PORT", "3306"))
     if not 1 <= port <= 65535 or not all(
         values[key] for key in ("DB_HOST", "DB_USER", "DB_NAME", "DB_PASSWORD")
     ):
         raise ValueError
-    return dict(host=values["DB_HOST"], port=port, database=values["DB_NAME"],
-                user=values["DB_USER"], password=values["DB_PASSWORD"])
+    settings = dict(host=values["DB_HOST"], port=port, database=values["DB_NAME"],
+                    user=values["DB_USER"], password=values["DB_PASSWORD"])
+    ssl_mode = values.get("DB_SSL_MODE", "").strip().upper()
+    if ssl_mode and ssl_mode not in {"DISABLED", "PREFERRED", "VERIFY_CA", "VERIFY_IDENTITY"}:
+        raise ValueError
+    if ssl_mode == "DISABLED":
+        settings["ssl_disabled"] = True
+    elif ssl_mode in {"VERIFY_CA", "VERIFY_IDENTITY"}:
+        ssl_ca = values.get("DB_SSL_CA", "").strip()
+        if not ssl_ca or not Path(ssl_ca).expanduser().is_file():
+            raise ValueError
+        settings.update(ssl_ca=str(Path(ssl_ca).expanduser()), ssl_verify_cert=True,
+                        ssl_verify_identity=ssl_mode == "VERIFY_IDENTITY")
+    return settings
 
 
 class Connection:

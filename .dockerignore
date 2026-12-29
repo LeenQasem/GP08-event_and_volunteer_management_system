@@ -1,0 +1,12 @@
+.git
+__pycache__
+**/__pycache__
+*.pyc
+**/*.pyc
+.env
+.env.*
+src/database/.env
+src/database/connection.env
+docs/
+uml/
+prompts/

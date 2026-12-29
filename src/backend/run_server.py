@@ -2,7 +2,7 @@
 
 from contextlib import closing
 from http import HTTPStatus
-from wsgiref.simple_server import make_server
+import os
 
 if __package__:
     from .app import _respond, create_app, create_app_from_connection
@@ -24,12 +24,31 @@ def application(environ, start_response):
         return create_app_from_connection(connection)(environ, start_response)
 
 
+def _server_settings():
+    port_text = os.environ.get("PORT", "8000")
+    try:
+        port = int(port_text)
+    except ValueError as error:
+        raise ValueError("PORT must be a valid TCP port.") from error
+    if not 1 <= port <= 65535:
+        raise ValueError("PORT must be between 1 and 65535.")
+    host = os.environ.get("HOST")
+    if not host:
+        host = "0.0.0.0" if "HOST" in os.environ or "PORT" in os.environ else "127.0.0.1"
+    return host, port
+
+
 if __name__ == "__main__":
     try:
         with closing(connect()):
             pass
     except DatabaseError as error:
         raise SystemExit(str(error)) from None
-    with make_server("127.0.0.1", 8000, application) as server:
-        print("Event & Volunteer Management API listening at http://127.0.0.1:8000/")
-        server.serve_forever()
+    try:
+        host, port = _server_settings()
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    from waitress import serve
+
+    print(f"Event & Volunteer Management API listening at http://{host}:{port}/")
+    serve(application, host=host, port=port)
