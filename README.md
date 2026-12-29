@@ -1,6 +1,11 @@
 # GP-08-event_and_volunteer_management_system
 
 # Event & Volunteer Management System
+
+**Live Application:** https://gp08-event-and-volunteer-management.onrender.com/
+
+*(Note: Hosted on Render's free tier; initial page loads may take 30–50 seconds if the server has spun down due to inactivity.)*
+
 ## 10.1 Group Information
 Group Number: 8
 Case-Study Title: Event & Volunteer Management System
@@ -94,7 +99,7 @@ Increment 2 implements FR-05–FR-10 in the backend and database. Organizers cre
 
 **Increment 3 (`v0.3.0`).** UC05 Application Management (FR-11–FR-13) provides organizer decisions and personal status. UC06 Participation Management (FR-14–FR-18) provides task assignment/views, attendance and hours. The MySQL migration, Python WSGI API and browser workflows are integrated and verified. Pending and Approved applications each occupy one place. Rejection frees the place, but the same volunteer cannot apply again. See the [Increment 3 API contracts](docs/architecture.md#increment-3-api), [verification results](docs/testing.md#increment-3-backend-verification) and [UC05/UC06 API demo](docs/testing.md#uc05-and-uc06-api-demo).
 
-Current unittest discovery found 259 tests: 231 offline unit/service/route tests passed, 28 opt-in MySQL integration tests were skipped, and there were zero failures or errors. Manual local browser end-to-end verification for FR-01–FR-21 is complete against the WSGI API at `http://127.0.0.1:8000/` and XAMPP MySQL database `event_volunteer_management`, including both statistics views; see [final integration verification](docs/testing.md#final-integration-verification). SQL smoke and the opt-in automated MySQL suite were not run in that verification. React migration, production hosting/TLS and external email/backup providers remain future work.
+Current unittest discovery found 259 tests: 231 offline unit/service/route tests passed, 28 opt-in MySQL integration tests were skipped, and there were zero failures or errors. Manual local browser end-to-end verification for FR-01–FR-21 is complete against the WSGI API at `http://127.0.0.1:8000/` and XAMPP MySQL database `event_volunteer_management`, including both statistics views; see [final integration verification](docs/testing.md#final-integration-verification). SQL smoke and the opt-in automated MySQL suite were not run in that verification. Production hosting with HTTPS/TLS is live on Render at https://gp08-event-and-volunteer-management.onrender.com/. React migration, automated backups, and recovery verification remain future work.
 
 ---
 
