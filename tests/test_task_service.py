@@ -8,7 +8,7 @@ from event_service import EventConflict, EventDatabaseError, EventNotFound, Inva
 from models import Role, User
 from rbac import AuthorizationError
 from task_service import TaskService
-from test_increment2_mysql import request
+from tests.test_increment2_mysql import request
 
 
 TASK = dict(volunteer_user_id=8, task_name=" Setup ", task_description=" Arrange chairs ")

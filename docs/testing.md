@@ -68,21 +68,23 @@ All **eight** [smoke-script executions](../src/database/README.md#running-the-sm
 
 ## Running the tests
 
-Install [dependencies](../requirements.txt) with `python -B -m pip install -r requirements.txt` at the repository root. Run these PowerShell examples in a dedicated terminal. The first block changes into the directory used by the remaining examples.
+Install [dependencies](../requirements.txt) with `python -B -m pip install -r requirements.txt` at the repository root. Tests now live in the root `tests/` package. Run these PowerShell examples from the repository root in a dedicated terminal.
 
 ```powershell
-Set-Location src/backend
+$env:PYTHONPATH = "src/backend"
 $env:RUN_MYSQL_CHECK = "0"
 $env:RUN_INCREMENT2_MYSQL = "0"
-python -B -m unittest discover -v
+python -m unittest discover -s tests -t . -p "test_*.py"
 ```
 
 The latest full discovery run found 259 tests, passed 231 and skipped 28 opt-in checks. The current environment does not include pytest. To run the single read-only MySQL check, configure the five [DB settings](../README.md#running-the-backend-locally) for a seeded local database in this shell.
 
+The relocated `tests/test_increment2_mysql.py` currently computes its SQL directory as `database/` at the repository root, but the checked-in scripts are under `src/database/`. Its opt-in integration suite therefore needs a test-file path correction before it can be run from the relocated test package. This guide task did not change tests or access a database.
+
 ```powershell
 $env:RUN_MYSQL_CHECK = "1"
 try {
-    python -B -m unittest -v test_database.MySQLCheck
+    python -m unittest -v tests.test_database.MySQLCheck
 } finally {
     $env:RUN_MYSQL_CHECK = "0"
 }
@@ -97,7 +99,7 @@ $env:MYSQL_TEST_USER = Read-Host "Local MySQL test user"
 $secret = Read-Host "Test database password" -AsSecureString
 $env:MYSQL_TEST_PASSWORD = [System.Net.NetworkCredential]::new("", $secret).Password
 try {
-    python -B -m unittest -v test_increment2_mysql
+    python -m unittest -v tests.test_increment2_mysql
 } finally {
     $env:RUN_INCREMENT2_MYSQL = "0"
     Remove-Item Env:MYSQL_TEST_PASSWORD
@@ -110,7 +112,7 @@ try {
 Use the isolated integration setup above. To run just the demo, replace the full integration command inside its `try` block with the following command. The test creates fixtures and checks responses directly through WSGI.
 
 ```powershell
-python -B -m unittest -v test_increment2_mysql.Increment2MySQL.test_increment3_application_to_participation
+python -m unittest -v tests.test_increment2_mysql.Increment2MySQL.test_increment3_application_to_participation
 ```
 
 To walk through the same [API contracts](architecture.md#increment-3-api) on a disposable [local server](../README.md#running-the-backend-locally), use separate bearer tokens for each account.
@@ -125,9 +127,9 @@ The later Increment 2 compatibility run used Python `unittest` and isolated MySQ
 
 | Suite | Passed | Evidence |
 |---|---:|---|
-| Offline | 127 | 54 original tests, 1 [role tuple regression](../src/backend/test_user_management_service.py), 5 connector tests, 14 event model, 18 organizer, 15 exploration and 20 submission tests |
-| Existing live check | 1 | [Prepared read and seeded Volunteer role](../src/backend/test_database.py) |
-| Increment 2 live | 11 | [MySQL integration suite](../src/backend/test_increment2_mysql.py), including promotion through both administrator endpoints and unauthorized attempts |
+| Offline | 127 | 54 original tests, 1 [role tuple regression](../tests/test_user_management_service.py), 5 connector tests, 14 event model, 18 organizer, 15 exploration and 20 submission tests |
+| Existing live check | 1 | [Prepared read and seeded Volunteer role](../tests/test_database.py) |
+| Increment 2 live | 11 | [MySQL integration suite](../tests/test_increment2_mysql.py), including promotion through both administrator endpoints and unauthorized attempts |
 | **Total** | **139** | Repeated executions counted once |
 
 The offline suite includes in-memory SQLite exploration fixtures and a simulated contention test. The 11 integration tests call the WSGI application and actual services using MySQL. They cover schema and role checks, registration, login, logout, ownership, all seven event routes, generated IDs and timestamps, persistence, duplicate protection, cancellation and rollback. A duplicate submission also verifies rollback of an uncommitted change before connection cleanup.

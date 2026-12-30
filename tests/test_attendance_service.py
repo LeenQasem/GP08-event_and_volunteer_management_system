@@ -11,7 +11,7 @@ from attendance_service import AttendanceService
 from event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData
 from models import Role, User
 from rbac import AuthorizationError
-from test_increment2_mysql import request
+from tests.test_increment2_mysql import request
 
 
 def actor(role="Event Organizer", uid=9):
