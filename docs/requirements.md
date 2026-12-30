@@ -9,7 +9,7 @@
 - **Description:** The system shall allow users to create an account.
 - **Input:** Name, email, and password.
 - **Process:** The system validates the registration information, checks whether the email is already registered, and saves the new account.
-- **Output:** Account creation confirmation.
+- **Output:** Account creation confirmation in the application. Registration and verification emails are **not implemented in v1.0.0/v1.0.1**.
 - **Constraints:** Email must be valid and unique. Passwords must not be stored in plain text.
 - **Priority:** High.
 
@@ -112,7 +112,7 @@
 - **Description:** The system shall allow Event Organizers to approve or reject volunteer applications.
 - **Input:** Application ID and approval or rejection decision.
 - **Process:** The system verifies event ownership, checks the application status and available capacity, and updates the application status.
-- **Output:** Updated application status.
+- **Output:** Updated application status. Application status emails are **not implemented in v1.0.0/v1.0.1**.
 - **Constraints:** Approved volunteers must not exceed the event's required capacity.
 - **Priority:** High.
 
@@ -211,8 +211,8 @@
 
 ### 2.2 Availability and Reliability
 
-- **NFR-02:** The system shall perform automated backups of application data at least once every 24 hours and retain backups for a minimum of 30 days.
-- **NFR-03:** The system shall recover from a service failure and restore normal operation within 4 hours of a declared incident.
+- **NFR-02:** The system shall perform automated backups of application data at least once every 24 hours and retain backups for a minimum of 30 days. **Not implemented in v1.0.0/v1.0.1**.
+- **NFR-03:** The system shall recover from a service failure and restore normal operation within 4 hours of a declared incident. Restoration from Cloud Backup Storage is **not implemented in v1.0.0/v1.0.1**. The four-hour target is unverified.
 - **NFR-04:** The system shall preserve data integrity when concurrent users register for the same event, approve applications, or record attendance.
 - **NFR-05:** The system shall display a user-friendly error message when a request fails and shall not expose stack traces, database details, or other internal implementation information.
 
@@ -243,7 +243,7 @@
 - **NFR-19:** The system shall use a modular architecture that separates presentation, business logic, data access, and authentication/authorization concerns.
 - **NFR-20:** The system shall maintain automated logs for application errors, performance issues, and important background processes, without recording passwords or unnecessary sensitive information.
 - **NFR-21:** The system shall provide automated tests for critical workflows, including authentication, event creation, volunteer registration, application approval, capacity enforcement, and attendance recording.
-- **NFR-22:** The system shall document its public APIs, database schema, deployment procedure, backup procedure, and configuration requirements.
+- **NFR-22:** The system shall document its public APIs, database schema, deployment procedure, backup procedure, and configuration requirements. The cloud backup procedure remains undocumented beyond the design targets.
 
 
 ### 2.7 Compatibility and Portability
@@ -254,5 +254,5 @@
 
 ## External Interfaces and Dependencies
 
-- The application backend integrates with an external Email Service over SMTP/HTTPS for account registration/verification and volunteer application status messages (FR-01, FR-12). External-service wait time is excluded as specified by NFR-03.
-- The application performs automated daily MySQL backups to offsite Cloud Backup Storage over HTTPS, with a minimum 30-day retention target and recovery support for the 4-hour restoration objective (NFR-06, NFR-07).
+- **Email Service (FR-01, FR-12)**. **Not implemented in v1.0.0/v1.0.1**. The design calls for registration, verification and application status emails over SMTP/HTTPS. NFR-01 excludes external-service wait time.
+- **Cloud Backup Storage (NFR-02, NFR-03)**. **Not implemented in v1.0.0/v1.0.1**. The design calls for daily offsite MySQL backups over HTTPS with at least 30 days of retention to support the four-hour recovery objective.

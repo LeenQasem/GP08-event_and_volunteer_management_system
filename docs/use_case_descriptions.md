@@ -27,7 +27,7 @@ Automated backup and recovery are operational requirements described separately 
 | Use Case ID | UC01 |
 | Use Case Name | Create a User Account |
 | Primary Actor | User |
-| Secondary Actors | Email Service |
+| Secondary Actors | Email Service (design only). Registration and verification emails are **not implemented in v1.0.0/v1.0.1**. |
 | Description | Allows a user to register an account with a name, email address, and password. |
 | Preconditions | The user is not currently registered with the supplied email address. |
 | Postconditions | On success, a new account is saved and account creation is confirmed. |
@@ -330,7 +330,7 @@ Automated backup and recovery are operational requirements described separately 
 | Use Case ID | UC05 |
 | Use Case Name | Approve or Reject Applications |
 | Primary Actor | Event Organizer |
-| Secondary Actors | Email Service |
+| Secondary Actors | Email Service (design only). Application status emails are **not implemented in v1.0.0/v1.0.1**. |
 | Description | Allows an Event Organizer to decide an application for an event they own, subject to application status and event capacity. |
 | Preconditions | The actor is authenticated, has the Event Organizer role, and the application belongs to an event they own. |
 | Postconditions | The application status is updated to Approved or Rejected. |
@@ -339,7 +339,7 @@ Automated backup and recovery are operational requirements described separately 
 | Exception Flows | **At step 2:** If the event is not owned by the organizer, the status does not change. If capacity is insufficient, approval cannot be completed. Behavior for other invalid statuses is unspecified. |
 | Related Functional Requirements | FR-12; FR-04 applies as a protected operation. |
 
-**Email Service clarification:** The diagram and external interfaces text associate the Email Service with application decisions and status messages. FR-12 does not specify whether a message must be sent, its content, or behavior if the service is unavailable.
+**Email Service clarification:** The system saves the approval or rejection and confirms the updated status to the organizer. Volunteers can view their status in the application. The system sends no email. FR-12 does not specify message content or how to handle delivery failures.
 
 ### UC05 — View Application Status
 
@@ -481,13 +481,13 @@ Automated backup and recovery are operational requirements described separately 
 | Use Case Name | Perform Automated Daily Backup |
 | Primary Actor | Not specified; the diagram shows no initiating human actor. |
 | Secondary Actors | Cloud Backup Storage |
-| Description | Represents the diagrammed daily backup of application data to offsite storage. |
+| Description | Automated daily offsite backup is **not implemented in v1.0.0/v1.0.1**. The steps below describe the intended design. |
 | Preconditions | Application data is available for backup and Cloud Backup Storage can be reached. The initiating mechanism is unspecified. |
 | Postconditions | On success, a backup is stored offsite. The stated retention target is at least 30 days. |
 | Main Success Scenario | 1. **System:** Initiates the automated daily backup. <br>2. **System:** Transfers the backup to Cloud Backup Storage over HTTPS, as stated in the external interfaces section. <br>3. **Cloud Backup Storage:** Stores the backup. |
 | Alternative Flows | None specified. |
 | Exception Flows | Retry, alerting, or recovery behavior if backup or storage fails is unspecified. |
-| Related Functional Requirements | None. Related non-functional requirement: NFR-02. The external interfaces section also cites NFR-06 and NFR-07 for backup behavior, but these IDs refer to scalability and capacity requirements in the SRS. |
+| Related Functional Requirements | None. Related non-functional requirement: NFR-02. |
 
 ### OPS-02 — Recover Service and Restore Data
 
@@ -497,7 +497,7 @@ Automated backup and recovery are operational requirements described separately 
 | Use Case Name | Recover Service and Restore Data |
 | Primary Actor | Not specified; the diagram shows no initiating human actor. |
 | Secondary Actors | Cloud Backup Storage |
-| Description | Represents service recovery and data restoration after a failure. |
+| Description | Restoration from Cloud Backup Storage is **not implemented in v1.0.0/v1.0.1**. The steps below describe the intended recovery process. The four-hour target is unverified. |
 | Preconditions | A service failure has occurred and a usable backup is available. Who declares an incident or initiates recovery is unspecified. |
 | Postconditions | Service is restored to normal operation within the stated four-hour objective after a declared incident. |
 | Main Success Scenario | 1. **Unspecified operations role/system:** Initiates recovery after an incident is declared. <br>2. **System:** Retrieves backup data from Cloud Backup Storage. <br>3. **System:** Restores data and service. <br>4. **System:** Resumes normal operation within the recovery objective. |
