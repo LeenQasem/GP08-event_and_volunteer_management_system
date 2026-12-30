@@ -5,11 +5,8 @@ import unittest
 from contextlib import closing
 from unittest.mock import Mock, patch
 
-if __package__:
-    from . import database, run_server
-else:
-    import database
-    import run_server
+import database
+import run_server
 
 
 class DatabaseTests(unittest.TestCase):

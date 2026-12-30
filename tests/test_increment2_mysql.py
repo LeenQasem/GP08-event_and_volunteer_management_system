@@ -19,16 +19,10 @@ from uuid import uuid4
 
 import mysql.connector
 
-if __package__:
-    from . import attendance_service
-    from .app import create_app_from_connection
-    from .bootstrap_admin import create_initial_admin
-    from .database import Connection
-else:
-    import attendance_service
-    from app import create_app_from_connection
-    from bootstrap_admin import create_initial_admin
-    from database import Connection
+import attendance_service
+from app import create_app_from_connection
+from bootstrap_admin import create_initial_admin
+from database import Connection
 
 
 SQL_DIR = Path(__file__).resolve().parents[1] / "database"
