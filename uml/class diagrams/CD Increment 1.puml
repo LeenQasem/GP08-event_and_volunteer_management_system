@@ -17,10 +17,10 @@ class User {
   - passwordHash: String
   - createdAt: DateTime?
   - updatedAt: DateTime?
-  + create(fullName: String, email: String, password: String, role: Role): User
-  + verifyPassword(password: String): Boolean
-  + hasRole(role: Role): Boolean
-  + addSession(session: UserSession): void
+  + create(full_name: String, email: String, password: String, role: Role): User
+  + verify_password(password: String): Boolean
+  + has_role(role: String | Role): Boolean
+  + add_session(session: UserSession): void
 }
 
 class Role {
@@ -34,7 +34,7 @@ class UserSession {
   - tokenHash: String
   - expiresAt: DateTime
   - revokedAt: DateTime?
-  + isActive(): Boolean
+  + is_active(): Boolean
 }
 
 enum UserRole {
@@ -50,8 +50,8 @@ class AuthController {
 }
 
 class AdminUserController {
-  + viewUsers(token: String): List<dict>
-  + assignRole(token: String, userId: BIGINT UNSIGNED, role: String): dict
+  + view_users(token: String): List<dict>
+  + assign_role(token: String, user_id: BIGINT UNSIGNED, role: String): dict
 }
 
 AuthController "1" --> "0..*" User

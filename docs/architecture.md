@@ -178,7 +178,7 @@ Errors use `{"error":"message"}`. Expect 400 for invalid input, 401 for missing 
 
 ### Implementation notes and limitations
 
-All valid stored attendance hours count, including Absent records. Cancellation blocks new applications; no additional participation restriction applies. Task assignments have no status field or status update method. The `Attendance` model includes a recording-time value that is not exposed by the API or persisted in the attendance table.
+All valid stored attendance hours count, including Absent records. Cancellation blocks new applications; no additional participation restriction applies. Although `models.py` defines an optional in-memory `Task.status`, task status is not persisted or exposed: the `task_assignments` table has no status column, the API endpoints omit it, and no `update_status()` operation exists. The `Attendance` model includes a recording-time value that is not exposed by the API or persisted in the attendance table.
 
 The [reference SQL](../src/database/operations.sql) documents current operations, including FR-19 and FR-21 on-demand aggregates. Increment 3 browser workflows are implemented. The account page requests platform statistics for FR-21; the event page requests owner-scoped event statistics for FR-19. See [verification](testing.md#final-integration-verification).
 
