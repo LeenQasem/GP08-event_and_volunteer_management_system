@@ -10,20 +10,20 @@
 Group Number: 8
 Case-Study Title: Event & Volunteer Management System
 Course & Instructor: Software Engineer (13477) -Samer ElKababji
-Name: Layan Alqardahji           StudentId: 20241109
+Name: Layan Alquardahji          StudentId: 20241109
 Name: Layan Sanabrah             StudentId: 20230638
 Name: Leen Qasem                 StudentId: 20230105
-Name: Layan Abu Salah            StudentId: 20241108
+Name: Layan Abusalah             StudentId: 20241108
 
 ## 10.2 Project Overview
 * **System Purpose:** Centralizes event organization and volunteer coordination into one web platform, replacing fragmented tools like spreadsheets, online forms, and messaging apps.
 * **Expected Final Outcome:** A functional web application supporting Administrators, Event Organizers, and Volunteers from event creation and registration through task assignment, attendance tracking, and volunteer hour reporting.
-* **Main Technologies & Tools:** HTML, CSS, JavaScript, React (planned stack), Python, MySQL, Git & GitHub, PlantUML.
+* **Main Technologies & Tools:** HTML, CSS, JavaScript, Python, MySQL, Git & GitHub, PlantUML (React migration planned).
 
 ---
 
 ## 10.3 Architecture and Diagrams
-* **System Architecture Diagrams:** [C3 Increment 1](uml/C4%20diagrams/C3%20Increment%201.puml), [C3 Increment 2](uml/C4%20diagrams/C3%20Increment%202.puml), [C3 Increment 3](uml/C4%20diagrams/C3%20Increment%203.puml), and [C3 Increment 4](uml/C4%20diagrams/C3%20Increment%204.puml) document backend component evolution through UC07.
+* **System Architecture Diagrams:** [C1 System Context](uml/C4%20diagrams/C1%20Increment%201.puml), [C2 Container](uml/C4%20diagrams/C2%20Increment%201.puml), [C3 Component Increment 1](uml/C4%20diagrams/C3%20Increment%201.puml), [C3 Component Increment 2](uml/C4%20diagrams/C3%20Increment%202.puml), [C3 Component Increment 3](uml/C4%20diagrams/C3%20Increment%203.puml), and [C3 Component Increment 4](uml/C4%20diagrams/C3%20Increment%204.puml) document the system context, container design, and backend component evolution through UC07.
 * **Use Case Diagrams:** [UCD Increment 1](uml/use%20case%20diagrams/UCD%20Increment%201.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%201.png)), [UCD Increment 2](uml/use%20case%20diagrams/UCD%20Increment%202.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%202.png)), [UCD Increment 3](uml/use%20case%20diagrams/UCD%20Increment%203.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%203.png)), [UCD Increment 4](uml/use%20case%20diagrams/UCD%20Increment%204.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%204.png)), and [UCD Overall Increment 4](uml/use%20case%20diagrams/UCD%20Overall%20Increment%204.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Overall%20Increment%204.png)) map the system's role interactions through Increment 4.
 * **Class Diagrams:** CD Increment 1-4 document the evolving account, event, participation and report model; see [CD Increment 4](uml/class%20diagrams/CD%20Increment%204.puml).
 * **Sequence Diagrams:** [`uml/sequence diagrams/`](uml/sequence%20diagrams/) contains high- and low-level workflows through Increment 4 statistics.
@@ -52,7 +52,7 @@ Open <http://localhost:5500/> for the static preview. Sign-in, administration, e
 
 ### Running the backend locally
 
-Use Python 3.11 or later, a running local MySQL 8 server and PowerShell at the repository root. Python 3.11 matches the Docker image and is required by `enum.StrEnum` in the backend. See the [installation guide](docs/installation.md) and follow the [database setup](src/database/README.md#setup) first to create the tables and seed roles. For an existing Increment 2 installation, follow the [upgrade sequence](docs/testing.md#database-initialization-and-migration) before running the API. Install the pinned connector and start the server in a dedicated shell.
+Use Python 3.11 (the recommended and Docker-aligned version). Use a running local MySQL 8 server and PowerShell at the repository root. Python 3.11 matches the Docker image and is required by `enum.StrEnum` in the backend. See the [installation guide](docs/installation.md) and follow the [database setup](src/database/README.md#setup) first to create the tables and seed roles. For an existing Increment 2 installation, follow the [upgrade sequence](docs/testing.md#database-initialization-and-migration) before running the API. Install the pinned connector and start the server in a dedicated shell.
 
 ```powershell
 python -B -m pip install -r requirements.txt
@@ -103,12 +103,30 @@ Current unittest discovery found 259 tests: 231 offline unit/service/route tests
 
 ---
 
+### Version History and Releases
+
+The repository's version-numbered tags record these design and implementation milestones:
+
+- **v0.1.0-design** — Account, authentication, and role-based access design.
+- **v0.1.0** — Account registration, authentication, and role-management implementation.
+- **v0.2.0-design** — Event management and event exploration design.
+- **v0.2.0** — Event management, exploration, and applications implementation.
+- **v0.3.0-design** — Application management, tasks, and attendance design.
+- **v0.3.0** — Application decisions, task workflows, attendance, and volunteer-hours implementation.
+- **v0.4.0-design** — Statistics and analytics design.
+- **v0.4.0** — Statistics and analytics implementation milestone.
+- **v1.0.0** — Final integration milestone for the four increments.
+
+`v1.0.1` is a planned maintenance release for repository and documentation finalization. It has not been tagged; the tag is planned only after the required pull requests are merged and final tests pass. The repository also contains the non-versioned tags `c1-c4-architecture-diagrams` and `try`.
+
 ## 10.6 Contributions
 
- Layan ALqardahji: Responsible for identifying and designing the system architecture and the class diagram.
- Leen Qasem: Responsible for defining and documenting the non-functional requirements, as well as creating the Use Case Diagram .
- Layan Sanabrah: Responsible for gathering and documenting the functional requirements, as well as creating the Sequence Diagram.
- Layan Abu Salah: The Activity Diagram and Database Diagram.
+- **Layan Abusalah (56 non-merge commits):** Contributed account and event frontend work, Increment 3 participation and Increment 4 statistics interfaces, UML activity and use-case diagrams, and integration, test-relocation, and release documentation.
+- **Layan Alquardahji (68 non-merge commits):** Contributed the initial system architecture and class/component diagrams, backend authentication and controller work, organizer event persistence, Increment 4 statistics backend work, and Docker Compose deployment configuration.
+- **Layan Sanabrah (37 non-merge commits):** Implemented MySQL-backed event management, event exploration and applications, then application decisions, task assignment, attendance and volunteer-hours services with associated tests; also contributed sequence diagrams and API documentation.
+- **Leen Qasem (35 non-merge commits):** Implemented registration, login and user-management services, database connection configuration, and Increment 3 schema migrations and smoke checks; contributed requirements, use-case, and ERD documentation.
+
+Commit counts are repository-wide non-merge commits. Git author-name variants were consolidated by matching author email addresses, including the `Leen Qasem` GitHub noreply identity.
 
 ---
 
