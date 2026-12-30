@@ -7,6 +7,7 @@ title C4 Level 3 — Backend Components (Increment 4: v0.4.0-design)
 skinparam wrapWidth 160
 skinparam padding 18
 LAYOUT_TOP_DOWN()
+scale max 3800 width
 
 Container_Boundary(api, "Application Backend (Python)") {
   Component(routes, "API Routes", "Python", "Dispatches HTTP requests to Increment 1, Increment 2, Increment 3, and Increment 4 controllers")

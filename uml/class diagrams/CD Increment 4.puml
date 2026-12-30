@@ -12,76 +12,76 @@ skinparam padding 4
 hide empty members
 
 class AuthController <<Increment 1>> {
-  + register(name: String, email: String, password: String): User
-  + login(email: String, password: String): Boolean
-  + logout(): void
+  + register(name: String, email: String, password: String): dict
+  + login(email: String, password: String): dict
+  + logout(token: String): void
 }
 
 class AdminUserController <<Increment 1>> {
-  + viewUsers(): List<User>
-  + assignRole(userId: BIGINT UNSIGNED, role: UserRole): User
+  + view_users(token: String): List<dict>
+  + assign_role(token: String, user_id: BIGINT UNSIGNED, role: String): dict
 }
 
 class EventController <<Increment 2>> {
-  + createEvent(actor: User, title: String, description: String, eventDate: LocalDate, location: String, requiredCapacity: int): Event
-  + editEvent(actor: User, eventId: BIGINT UNSIGNED, updatedDetails): Event
-  + cancelEvent(actor: User, eventId: BIGINT UNSIGNED): Event
-  + viewOrganizerEvents(organizer: User): List<Event>
+  + create_event(token: String, payload: dict): dict
+  + view_organizer_events(token: String): dict
+  + edit_event(token: String, event_id: BIGINT UNSIGNED, payload: dict): dict
+  + cancel_event(token: String, event_id: BIGINT UNSIGNED, payload: dict): dict
 }
 
 class EventExplorationController <<Increment 2>> {
-  + browseEvents(criteria): List<Event>
-  + searchEvents(query: String, date: LocalDate, location: String): List<Event>
-  + viewEventDetails(eventId: BIGINT UNSIGNED): Event
-  + applyForEvent(volunteer: User, eventId: BIGINT UNSIGNED): EventApplication
+  + browse_events(date: String?, location: String?): dict
+  + search_events(q: String?, date: String?, location: String?): dict
+  + view_event_details(event_id: BIGINT UNSIGNED): dict
+  + apply_for_event(token: String, event_id: BIGINT UNSIGNED, payload: dict): dict
 }
 
 class AnalyticsController <<Increment 4>> {
-  + viewEventParticipationStatistics(actor: User, eventId: BIGINT UNSIGNED): EventStatisticsReport
-  + viewPlatformStatistics(actor: User, startDate: LocalDate, endDate: LocalDate): PlatformStatisticsReport
+  + view_event_participation_statistics(token: String, event_id: BIGINT UNSIGNED): dict
+  + view_platform_statistics(token: String, start_date: String?, end_date: String?): dict
 }
 
 class RegistrationService <<Increment 1>> {
   - connection: MySQLConnection
-  + register(fullName: String, email: String, password: String, **extra: Any): dict
+  + register(full_name: String?, email: String?, password: String?, **extra: Any): dict
 }
 
 class LoginService <<Increment 1>> {
   - connection: MySQLConnection
   - sessionLifetime: timedelta
-  + login(email: String, password: String): dict
-  + authenticateToken(token: String): User?
+  + login(email: String?, password: String?): dict
+  + authenticate_token(token: String?): User?
 }
 
 class UserManagementService <<Increment 1>> {
   - connection: MySQLConnection
-  + getUser(userId: int, actorId: int, actorRole: String): dict
-  + getMyProfile(actorId: int): dict
-  + listUsers(actorId: int, actorRole: String, limit: int, offset: int): List<dict>
-  + viewUsers(actor: User, limit: int, offset: int): List<dict>
-  + assignRole(actor: User, targetUserId: int, newRole: String): dict
-  + updateProfile(userId: int, changes: dict, actorId: int, actorRole: String): dict
+  + get_user(user_id: int, actor_id: int, actor_role: String): dict
+  + get_my_profile(actor_id: int): dict
+  + list_users(actor_id: int, actor_role: String, limit: int = 100, offset: int = 0): List<dict>
+  + view_users(acting_user: User?, limit: int = 100, offset: int = 0): List<dict>
+  + assign_role(acting_user: User?, target_user_id: int, new_role: String): dict
+  + update_profile(user_id: int, changes: dict, actor_id: int, actor_role: String): dict
 }
 
 class EventService <<Increment 2>> {
   - connection: MySQLConnection
-  + createEvent(actor: User, payload: dict): dict
-  + listOrganizerEvents(actor: User): List<dict>
-  + editEvent(actor: User, eventId: int, payload: dict): dict
-  + cancelEvent(actor: User, eventId: int): dict
+  + create_event(actor: User, payload: dict): dict
+  + list_organizer_events(actor: User): List<dict>
+  + edit_event(actor: User, event_id: int, payload: dict): dict
+  + cancel_event(actor: User, event_id: int): dict
 }
 
 class AnalyticsService <<Increment 4>> {
   - connection: MySQLConnection
-  + getEventParticipationStatistics(actor: User, eventId: int): EventStatisticsReport
-  + getPlatformStatistics(actor: User, startDate: LocalDate?, endDate: LocalDate?): PlatformStatisticsReport
+  + get_event_participation_statistics(actor: User, event_id: int): EventStatisticsReport
+  + get_platform_statistics(actor: User, start_date: LocalDate?, end_date: LocalDate?): PlatformStatisticsReport
 }
 
 class EventExplorationService <<Increment 2>> {
   - connection: MySQLConnection
-  + browseEvents(eventDate: LocalDate?, location: String?): List<dict>
-  + searchEvents(query: String, eventDate: LocalDate?, location: String?): List<dict>
-  + viewEventDetails(eventId: int): dict
+  + browse_events(event_date: String?, location: String?): List<dict>
+  + search_events(query: String, event_date: String?, location: String?): List<dict>
+  + view_event_details(event_id: int): dict
 }
 
 class Report <<Increment 4>> {
@@ -112,6 +112,7 @@ class PlatformStatisticsReport <<Increment 4>> {
   - openEvents: int
   - cancelledEvents: int
   - totalApplications: int
+  - approved_applications: int
   - totalVolunteerHours: Decimal
 }
 
@@ -121,38 +122,39 @@ enum ReportType {
 }
 
 class ApplicationController <<Increment 3>> {
-  + viewEventApplications(organizer: User, eventId: BIGINT UNSIGNED): List<EventApplication>
-  + decideApplication(organizer: User, applicationId: BIGINT UNSIGNED, decision: ApplicationStatus): EventApplication
-  + viewApplicationStatuses(volunteer: User): List<EventApplication>
+  + view_event_applications(token: String, event_id: BIGINT UNSIGNED): dict
+  + decide_application(token: String, application_id: BIGINT UNSIGNED, payload: dict): dict
+  + view_application_statuses(token: String): dict
 }
 
 class TaskController <<Increment 3>> {
-  + assignTask(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, name: String, description: String): Task
-  + viewAssignedTasks(volunteer: User): List<Task>
+  + assign_task(token: String, event_id: BIGINT UNSIGNED, payload: dict): dict
+  + view_assigned_tasks(token: String): dict
 }
 
 class AttendanceController <<Increment 3>> {
-  + recordAttendance(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, status: AttendanceStatus): Attendance
-  + recordVolunteerHours(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, hours: Decimal): Attendance
-  + viewAttendanceAndHours(volunteer: User): VolunteerParticipationSummary
+  + record_attendance(token: String, event_id: BIGINT UNSIGNED, volunteer_id: BIGINT UNSIGNED, payload: dict): dict
+  + record_volunteer_hours(token: String, event_id: BIGINT UNSIGNED, volunteer_id: BIGINT UNSIGNED, payload: dict): dict
+  + view_attendance_and_hours(token: String): dict
 }
 
 class ApplicationService <<Increment 3>> {
-  + viewEventApplications(organizer: User, eventId: BIGINT UNSIGNED): List<EventApplication>
-  + decideApplication(organizer: User, applicationId: BIGINT UNSIGNED, decision: ApplicationStatus): EventApplication
-  + viewApplicationStatuses(volunteer: User): List<EventApplication>
+  + view_event_applications(actor: User, event_id: BIGINT UNSIGNED): List<dict>
+  + decide_application(actor: User, application_id: BIGINT UNSIGNED, decision: ApplicationStatus): dict
+  + view_application_statuses(actor: User): List<dict>
+  + apply_for_event(actor: User, event_id: BIGINT UNSIGNED): dict
 }
 
 class TaskService <<Increment 3>> {
-  + assignTask(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, name: String, description: String): Task
-  + viewAssignedTasks(volunteer: User): List<Task>
+  + assign_task(actor: User, event_id: BIGINT UNSIGNED, volunteer_user_id: BIGINT UNSIGNED, task_name: String, task_description: String): dict
+  + view_assigned_tasks(actor: User): List<dict>
 }
 
 class AttendanceService <<Increment 3>> {
-  + recordAttendance(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, status: AttendanceStatus): Attendance
-  + recordVolunteerHours(organizer: User, eventId: BIGINT UNSIGNED, volunteerId: BIGINT UNSIGNED, hours: Decimal): Attendance
-  + viewAttendanceAndHours(volunteer: User): VolunteerParticipationSummary
-  + calculateTotalHours(volunteerId: BIGINT UNSIGNED): Decimal
+  + record_attendance(actor: User, event_id: BIGINT UNSIGNED, volunteer_id: BIGINT UNSIGNED, status: AttendanceStatus): dict
+  + record_volunteer_hours(actor: User, event_id: BIGINT UNSIGNED, volunteer_id: BIGINT UNSIGNED, hours: Decimal): dict
+  + view_attendance_and_hours(actor: User): dict
+  + calculate_total_hours(volunteer_id: BIGINT UNSIGNED, records: List<Attendance>?): Decimal
 }
 
 class User <<Increment 1>> {
@@ -160,8 +162,22 @@ class User <<Increment 1>> {
   - fullName: String
   - email: String
   - passwordHash: String
-  - role: UserRole
-  + hasRole(role: UserRole): Boolean
+  - role: Role
+  + has_role(role: String | Role): Boolean
+}
+
+class Role <<Increment 1>> {
+  - roleId: BIGINT UNSIGNED
+  - roleName: String
+}
+
+class UserSession <<Increment 1>> {
+  - sessionId: BIGINT UNSIGNED
+  - userId: BIGINT UNSIGNED
+  - tokenHash: String
+  - expiresAt: DateTime
+  - revokedAt: DateTime?
+  + is_active(): Boolean
 }
 
 enum UserRole {
@@ -173,10 +189,13 @@ enum UserRole {
 class Event <<Increment 2>> {
   - eventId: BIGINT UNSIGNED
   - title: String
+  - description: String
   - eventDate: LocalDate
+  - location: String
   - requiredCapacity: int
+  - organizerUserId: BIGINT UNSIGNED
   - status: EventStatus
-  + hasAvailableCapacity(): Boolean
+  + has_available_capacity(consumed_capacity: int): Boolean
 }
 
 enum EventStatus {
@@ -186,10 +205,12 @@ enum EventStatus {
 
 class EventApplication <<Increment 2>> {
   - applicationId: BIGINT UNSIGNED
+  - volunteerUserId: BIGINT UNSIGNED
+  - eventId: BIGINT UNSIGNED
   - status: ApplicationStatus
   - submittedAt: DateTime
-  + getStatus(): ApplicationStatus
-  + decide(status: ApplicationStatus): void
+  + get_status(): ApplicationStatus
+  + decide(status: ApplicationStatus): EventApplication
 }
 
 enum ApplicationStatus {
@@ -208,11 +229,13 @@ class Task <<Increment 3>> {
 
 class Attendance <<Increment 3>> {
   - attendanceId: BIGINT UNSIGNED
+  - eventId: BIGINT UNSIGNED
+  - volunteerUserId: BIGINT UNSIGNED
   - status: AttendanceStatus
   - hoursWorked: Decimal
-  - recordedAt: DateTime
-  + updateStatus(status: AttendanceStatus): void
-  + recordHours(hours: Decimal): void
+  - recordedAt: DateTime?
+  + update_status(status: AttendanceStatus): Attendance
+  + record_hours(hours: Decimal): Attendance
 }
 
 enum AttendanceStatus {
@@ -258,6 +281,8 @@ AttendanceService ..> Attendance : record / retrieve
 AttendanceService ..> VolunteerParticipationSummary : calculate / return
 
 User "1" <-- "0..*" Event : organizer
+User "1" <-- "0..*" UserSession : sessions
+User "0..*" --> "1" Role : role
 User "1" <-- "0..*" EventApplication : volunteer
 Event "1" <-- "0..*" EventApplication : event
 Event --> EventStatus
@@ -267,12 +292,11 @@ Event "1" <-- "0..*" Task : event
 User "1" <-- "0..*" Attendance : volunteer
 Event "1" <-- "0..*" Attendance : event
 Attendance --> AttendanceStatus
-User "0..*" --> "1" UserRole : role
 
 note right of EventController
   Event management and organizer event listings require
   EVENT_ORGANIZER authorization. Editing, cancellation,
-  and viewOrganizerEvents verify event ownership.
+  and view_organizer_events verify event ownership.
 end note
 
 note right of AnalyticsController
