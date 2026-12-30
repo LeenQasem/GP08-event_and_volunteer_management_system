@@ -98,7 +98,7 @@ The roadmap separates design milestones (`-design`) from working releases. UC01-
 **Acceptance Criteria:**
 
 - Application decisions/status, task assignment/views, attendance and hours implement FR-11–FR-18 across MySQL, the WSGI API and browser UI.
-- `src/backend/test_application_service.py`, `test_task_service.py`, `test_attendance_service.py`, `test_api_routes.py` and `test_increment2_mysql.py` cover authorization, capacity, eligibility and hour calculations.
+- `tests/test_application_service.py`, `test_task_service.py`, `test_attendance_service.py`, `test_api_routes.py` and `test_increment2_mysql.py` cover authorization, capacity, eligibility and hour calculations.
 - Browser workflows cover the Volunteer Workspace and Organizer Volunteer Coordination, including validation and API error responses. `GET /api/organizer/events` loads saved events across sessions.
 
 ### v0.4.0-design — Statistics & Analytics design

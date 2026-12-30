@@ -33,11 +33,11 @@ Name: Layan Abu Salah            StudentId: 20241108
 ---
 
 ## 10.4 Repository Structure
-* `/docs` - Requirements, system architecture, incremental development plan, traceability matrix, AI development log, and [Use Case Descriptions](docs/use_case_descriptions.md), including the v0.2.0-design scope.
+* `/docs` - Requirements, [installation guide](docs/installation.md), system architecture, incremental development plan, traceability matrix, AI development log, and [Use Case Descriptions](docs/use_case_descriptions.md), including the v0.2.0-design scope.
 * `/uml` - Editable PlantUML sources and rendered PNGs for Increments 1-4, including UCD, C3, class, sequence, activity, ERD and deployment diagrams.
 * `/prompts` - Mandatory task prompt records for AI-assisted increments.
 * `/src/frontend` - Static HTML/CSS/JavaScript account, administration, event, participation and statistics workflows. FR-19 organizer statistics and FR-21 administrator statistics use same-origin backend API requests.
-* `/src/backend` - Python WSGI API, authentication, event and participation services, Increment 4 analytics service/controller/routes, and automated tests.
+* `/src/backend` - Python WSGI API, authentication, event and participation services, and Increment 4 analytics service/controller/routes. Automated tests are in [`/tests`](tests/).
 * `/src/database` - MySQL schema, role seed, parameterized operations through Increment 4, migrations and smoke checks.
 
 ### Previewing the frontend
@@ -52,7 +52,7 @@ Open <http://localhost:5500/> for the static preview. Sign-in, administration, e
 
 ### Running the backend locally
 
-Use Python 3.12, a running local MySQL 8 server and PowerShell at the repository root. Follow the [database setup](src/database/README.md#setup) first to create the tables and seed roles. For an existing Increment 2 installation, follow the [upgrade sequence](docs/testing.md#database-initialization-and-migration) before running the API. Install the pinned connector and start the server in a dedicated shell.
+Use Python 3.11 or later, a running local MySQL 8 server and PowerShell at the repository root. Python 3.11 matches the Docker image and is required by `enum.StrEnum` in the backend. See the [installation guide](docs/installation.md) and follow the [database setup](src/database/README.md#setup) first to create the tables and seed roles. For an existing Increment 2 installation, follow the [upgrade sequence](docs/testing.md#database-initialization-and-migration) before running the API. Install the pinned connector and start the server in a dedicated shell.
 
 ```powershell
 python -B -m pip install -r requirements.txt
