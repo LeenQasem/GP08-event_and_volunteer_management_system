@@ -2,19 +2,19 @@
 !define C4P https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master
 !includeurl C4P/C4_Deployment.puml
 
-title C4 Deployment View - Event & Volunteer Management System
+title Deployment View (Early Plan)
 
-Deployment_Node(clientDevice, "Client Browser Node", "User device / supported browser", "Desktop, tablet, or mobile browser; responsive UI and browser compatibility per NFR-21 and NFR-30") {
+Deployment_Node(clientDevice, "Client Browser Node", "User device / supported browser", "Desktop, tablet, or mobile browser; responsive browser client") {
   Container(browserApp, "React Web Frontend", "React SPA", "Runs in the browser; receives the frontend bundle over HTTPS/TLS")
 }
 
-Deployment_Node(appNode, "Application Server Node (xN)", "Vendor-neutral application compute", "Replicate horizontally as traffic grows (NFR-10, NFR-12); portable deployment configuration (NFR-31)") {
+Deployment_Node(appNode, "Application Server Node (xN)", "Vendor-neutral application compute", "Replicate horizontally as traffic grows; portable deployment configuration") {
   Container(reactBundle, "React Frontend Bundle", "Static HTML / CSS / JavaScript", "Serves the frontend bundle to client browsers over HTTPS/TLS")
   Container(api, "Application Backend", "Python", "Application API, business logic, email integration, and scheduled backup process")
 }
 
 Deployment_Node(privateNetwork, "Private Network", "Restricted network segment", "Database is not publicly reachable; inbound SQL access is limited to the application backend") {
-  Deployment_Node(dbNode, "Database Server Node", "Vendor-neutral database compute", "Encrypted storage at rest; portable database/deployment configuration (NFR-15, NFR-31)") {
+  Deployment_Node(dbNode, "Database Server Node", "Vendor-neutral database compute", "Encrypted storage at rest; portable database/deployment configuration") {
     ContainerDb(mysql, "MySQL Relational Database", "MySQL", "Application data; SQL access restricted to the backend (NFR-16)")
   }
 }

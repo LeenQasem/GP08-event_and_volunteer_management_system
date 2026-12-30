@@ -1,0 +1,25 @@
+@startuml deployment_final
+title Deployment View (Final v1.0.1)
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+node "User Device" as Client {
+  artifact "Modern Web Browser" as Browser
+}
+node "Application Host\n(optional Docker / cloud)" as Host {
+  artifact "Static Frontend\nVanilla HTML / CSS / JavaScript" as Frontend
+  artifact "Python 3 WSGI Application\nWaitress HTTP server" as Backend
+  artifact "Nginx reverse proxy\n(optional)" as Nginx
+}
+database "MySQL 8.0 Host" as MySQL
+Browser --> Frontend : HTTPS (when configured)
+Frontend --> Backend : same-origin JSON / HTTP(S)
+Nginx ..> Frontend : optional static serving
+Nginx ..> Backend : optional proxying
+Backend --> MySQL : MySQL protocol
+note bottom
+  Docker Compose configuration is available for a local container deployment.
+  Production cloud hosting, TLS and network hardening require deployment configuration.
+  External email notifications and automated cloud backups are not implemented.
+end note
+@enduml

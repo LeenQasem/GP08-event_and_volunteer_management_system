@@ -2,6 +2,7 @@
 title Event & Volunteer Management System — Increment 4 Class Diagram
 
 top to bottom direction
+scale max 2500 width
 skinparam linetype polyline
 skinparam nodesep 28
 skinparam ranksep 38
@@ -38,6 +39,49 @@ class EventExplorationController <<Increment 2>> {
 class AnalyticsController <<Increment 4>> {
   + viewEventParticipationStatistics(actor: User, eventId: BIGINT UNSIGNED): EventStatisticsReport
   + viewPlatformStatistics(actor: User, startDate: LocalDate, endDate: LocalDate): PlatformStatisticsReport
+}
+
+class RegistrationService <<Increment 1>> {
+  - connection: MySQLConnection
+  + register(fullName: String, email: String, password: String, **extra: Any): dict
+}
+
+class LoginService <<Increment 1>> {
+  - connection: MySQLConnection
+  - sessionLifetime: timedelta
+  + login(email: String, password: String): dict
+  + authenticateToken(token: String): User?
+}
+
+class UserManagementService <<Increment 1>> {
+  - connection: MySQLConnection
+  + getUser(userId: int, actorId: int, actorRole: String): dict
+  + getMyProfile(actorId: int): dict
+  + listUsers(actorId: int, actorRole: String, limit: int, offset: int): List<dict>
+  + viewUsers(actor: User, limit: int, offset: int): List<dict>
+  + assignRole(actor: User, targetUserId: int, newRole: String): dict
+  + updateProfile(userId: int, changes: dict, actorId: int, actorRole: String): dict
+}
+
+class EventService <<Increment 2>> {
+  - connection: MySQLConnection
+  + createEvent(actor: User, payload: dict): dict
+  + listOrganizerEvents(actor: User): List<dict>
+  + editEvent(actor: User, eventId: int, payload: dict): dict
+  + cancelEvent(actor: User, eventId: int): dict
+}
+
+class AnalyticsService <<Increment 4>> {
+  - connection: MySQLConnection
+  + getEventParticipationStatistics(actor: User, eventId: int): EventStatisticsReport
+  + getPlatformStatistics(actor: User, startDate: LocalDate?, endDate: LocalDate?): PlatformStatisticsReport
+}
+
+class EventExplorationService <<Increment 2>> {
+  - connection: MySQLConnection
+  + browseEvents(eventDate: LocalDate?, location: String?): List<dict>
+  + searchEvents(query: String, eventDate: LocalDate?, location: String?): List<dict>
+  + viewEventDetails(eventId: int): dict
 }
 
 class Report <<Increment 4>> {
@@ -155,17 +199,11 @@ enum ApplicationStatus {
 }
 
 class Task <<Increment 3>> {
-  - taskId: BIGINT UNSIGNED
-  - name: String
-  - description: String
-  - status: TaskStatus
-  + updateStatus(status: TaskStatus): void
-}
-
-enum TaskStatus {
-  ASSIGNED
-  IN_PROGRESS
-  COMPLETED
+  - taskAssignmentId: BIGINT UNSIGNED
+  - eventId: BIGINT UNSIGNED
+  - volunteerUserId: BIGINT UNSIGNED
+  - taskName: String
+  - taskDescription: String
 }
 
 class Attendance <<Increment 3>> {
@@ -191,20 +229,26 @@ AuthController "1" --> "0..*" User
 AdminUserController "1" --> "0..*" User
 EventController ..> User : authenticated actor
 EventController ..> Event : create / edit / cancel / list owned
+EventController ..> EventService
 EventExplorationController ..> User : authenticated Volunteer for apply
 EventExplorationController ..> Event : browse / search / view
 EventExplorationController ..> EventApplication : create application
+EventExplorationController ..> EventExplorationService
 
 AnalyticsController ..> User : authenticated actor
 AnalyticsController ..> Event : event scope
 AnalyticsController ..> EventApplication : aggregate counts
 AnalyticsController ..> Attendance : aggregate attendance / hours
+AnalyticsController ..> AnalyticsService
 AnalyticsController ..> Report : generate
 EventStatisticsReport --|> Report
 PlatformStatisticsReport --|> Report
 Report --> ReportType
 
 ApplicationController ..> ApplicationService
+AuthController ..> RegistrationService
+AuthController ..> LoginService
+AdminUserController ..> UserManagementService
 TaskController ..> TaskService
 AttendanceController ..> AttendanceService
 
@@ -220,7 +264,6 @@ Event --> EventStatus
 EventApplication --> ApplicationStatus
 User "1" <-- "0..*" Task : assigned volunteer
 Event "1" <-- "0..*" Task : event
-Task --> TaskStatus
 User "1" <-- "0..*" Attendance : volunteer
 Event "1" <-- "0..*" Attendance : event
 Attendance --> AttendanceStatus

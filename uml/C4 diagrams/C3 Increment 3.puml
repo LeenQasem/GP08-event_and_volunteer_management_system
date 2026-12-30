@@ -28,7 +28,7 @@ Container_Boundary(api, "Application Backend (Python)") {
   Component(attendanceController, "AttendanceController", "Controller", "Handles recordAttendance(), recordVolunteerHours(), and viewAttendanceAndHours()")
   Component(taskService, "TaskService", "Service", "Assigns tasks to Approved volunteers and retrieves assigned tasks")
   Component(attendanceService, "AttendanceService", "Service", "Records attendance and non-negative hours for Approved volunteers; calculates total hours")
-  Component(taskDomain, "Task Domain Model", "Task, TaskStatus", "Models task details, assignments, and task status")
+  Component(taskDomain, "Task Assignment Model", "Task", "Models assigned task details; assignments have no persisted task status")
   Component(attendanceDomain, "Attendance Domain Model", "Attendance, AttendanceStatus, VolunteerParticipationSummary", "Models attendance status, recorded hours, attendance history, and volunteer total hours")
 }
 

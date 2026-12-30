@@ -1,0 +1,23 @@
+@startuml C2_final
+title C2 Container View (Final v1.0.1)
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+actor Volunteer
+actor "Event Organizer" as Organizer
+actor Administrator
+rectangle "Event & Volunteer Management System" {
+  rectangle "Browser Frontend\nVanilla HTML / CSS / JavaScript" as Web
+  rectangle "Application Backend\nPython 3 WSGI / Waitress" as API
+  database "Relational Database\nMySQL 8.0" as DB
+}
+Volunteer --> Web : HTTPS browser UI
+Organizer --> Web : HTTPS browser UI
+Administrator --> Web : HTTPS browser UI
+Web --> API : same-origin JSON API
+API --> DB : MySQL SQL queries and transactions
+note bottom of API
+  No external email integration or automated backup service.
+  Docker, Nginx and cloud hosting are optional deployment choices.
+end note
+@enduml

@@ -2,6 +2,7 @@
 title Event & Volunteer Management System — Increment 3 Class Diagram
 
 top to bottom direction
+scale max 2500 width
 skinparam linetype polyline
 skinparam nodesep 28
 skinparam ranksep 38
@@ -89,17 +90,11 @@ enum ApplicationStatus {
 }
 
 class Task <<Increment 3>> {
-  - taskId: BIGINT UNSIGNED
-  - name: String
-  - description: String
-  - status: TaskStatus
-  + updateStatus(status: TaskStatus): void
-}
-
-enum TaskStatus {
-  ASSIGNED
-  IN_PROGRESS
-  COMPLETED
+  - taskAssignmentId: BIGINT UNSIGNED
+  - eventId: BIGINT UNSIGNED
+  - volunteerUserId: BIGINT UNSIGNED
+  - taskName: String
+  - taskDescription: String
 }
 
 class Attendance <<Increment 3>> {
@@ -137,7 +132,6 @@ Event --> EventStatus
 EventApplication --> ApplicationStatus
 User "1" <-- "0..*" Task : assigned volunteer
 Event "1" <-- "0..*" Task : event
-Task --> TaskStatus
 User "1" <-- "0..*" Attendance : volunteer
 Event "1" <-- "0..*" Attendance : event
 Attendance --> AttendanceStatus

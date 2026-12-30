@@ -1,7 +1,7 @@
 @startuml container
 !define C4P https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master
 !includeurl C4P/C4_Container.puml
- title C4 Level 2 - Containers
+ title C2 Container View (Early Plan)
 Person(volunteer, "Volunteer", "Uses the platform")
 Person(organizer, "Event Organizer", "Coordinates events")
 Person(admin, "Administrator", "Oversees the platform")

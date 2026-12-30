@@ -1,0 +1,19 @@
+@startuml C1_final
+title C1 System Context (Final v1.0.1)
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+actor Volunteer
+actor "Event Organizer" as Organizer
+actor Administrator
+rectangle "Event & Volunteer Management System" as EVM {
+  note right
+    Browser application: vanilla HTML, CSS and JavaScript
+    Backend: Python 3 WSGI API served by Waitress
+    Persistent data: MySQL 8.0 relational database
+  end note
+}
+Volunteer --> EVM : browse, apply, track participation
+Organizer --> EVM : manage events and participation
+Administrator --> EVM : manage users and view statistics
+@enduml
