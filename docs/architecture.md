@@ -1,17 +1,18 @@
-# System Architecture - Increments 1-4
+# System Architecture - v1.0.1
 
 ## Scope and technology
 
-The browser client includes the Increment 1 account interface, Increment 2-3 event and participation workflows, and Increment 4 organizer and administrator statistics views. Both statistics views call the existing protected endpoints. The [WSGI application](../src/backend/app.py) serves current static assets and implements UC01-UC07 with Python and MySQL. React remains a planned client technology. [Local setup](../README.md#running-the-backend-locally) uses the pinned MySQL connector.
+The implemented stack is a vanilla HTML/CSS/JavaScript browser client, a Python 3 WSGI JSON API served by Waitress, and a MySQL 8.0 relational database. The WSGI application serves current static assets and implements the integrated UC01-UC07 workflows. The repository also contains optional Docker and Nginx deployment configuration.
 
-Increment 1 covers accounts, authentication and role management. Increment 2 adds organizer event management (UC03) and public discovery with authenticated volunteer submission (UC04). Increment 3 adds application decisions/status, task assignment/views, attendance/hours, and persistent organizer event loading. Increments 1-3 are integrated across database, WSGI API and standalone browser client. Increment 4 UML, on-demand SQL aggregates, backend services, routes, automated coverage, and organizer/administrator statistics requests are implemented. Live browser and database verification for this final integration run remain pending. React migration and production deployment remain planned.
+Increment 1 covers accounts, authentication and role management. Increment 2 adds organizer event management and public event discovery with volunteer applications. Increment 3 adds application decisions, tasks, attendance/hours, and organizer event loading. Increment 4 adds event and platform statistics. These workflows are implemented across the standalone browser client, WSGI API, services, and MySQL persistence.
 
 ## Simplified architectural structure
 
-1. **Presentation / Boundary (static browser UI):** `src/frontend/index.html` provides registration, login/logout, and administrator user-management screens. It calls same-origin JSON API routes with `fetch`; HTTPS is required when deployed beyond local development.
-2. **Control Layer:** `AuthController` handles `register()`, `login()`, and `logout()`. `AdminUserController` handles administrator-only `viewUsers()` and `assignRole()` operations.
-3. **Domain / Entity Layer:** `User` holds `id`, `name`, `email`, `passwordHash`, and one role reference; its helper methods are `verifyPassword()` and `hasRole()`. `Role` defines the three supported roles. `UserSession` represents a user's persisted authentication session.
-4. **Persistence (MySQL):** [run_server.py](../src/backend/run_server.py) opens a connection per API request. Services use prepared statements. [Database documentation](../src/database/README.md) covers the seven tables, indexes and reservation transaction.
+1. **Presentation / Boundary:** `src/frontend/index.html`, `events.html`, their CSS, and vanilla JavaScript provide account, event, participation, coordination, and statistics screens. The client uses same-origin JSON API requests; it does not use React.
+2. **Control Layer:** `AuthController`, `AdminUserController`, `EventController`, `EventExplorationController`, `ApplicationController`, `TaskController`, `AttendanceController`, and `AnalyticsController` handle request-level authentication, authorization, validation, and delegation.
+3. **Service Layer:** `RegistrationService`, `LoginService`, `UserManagementService`, `EventService`, `EventExplorationService`, `ApplicationService`, `TaskService`, `AttendanceService`, and `AnalyticsService` implement account/session, role/profile, event, application, task, attendance, and reporting operations.
+4. **Domain / Entity Layer:** `models.py` defines `Role`, `User`, `UserSession`, `Event`, `EventApplication`, `Task`, `Attendance`, `VolunteerParticipationSummary`, `Report`, `EventStatisticsReport`, and `PlatformStatisticsReport`, plus status/type enums and validation helpers. `rbac.py` defines `UserRole` and shared authorization functions.
+5. **Persistence (MySQL 8.0):** `run_server.py` opens a connection per API request. Services use parameterized statements. Database documentation covers the seven tables, indexes, and reservation transaction.
 
 ## Registration, roles, and persisted sessions
 
@@ -25,9 +26,15 @@ Public signup cannot grant Administrator or Event Organizer privileges. Use the 
 
 The backend uses parameterized MySQL statements. Deployment still requires verified transport security, appropriate storage access controls and protection of database credentials (NFR-11).
 
-Automated tests exercise input validation, safe database errors, access control, concurrency, and Increment 4 report aggregation and access. See [verification scope](testing.md#increment-4-backend-verification). Performance, audit and operational logging, browser accessibility, backup and recovery require separate evidence.
+Automated tests exercise input validation, safe database errors, access control, concurrency, and Increment 4 report aggregation and access. See [verification scope](testing.md#increment-4-backend-verification). Performance, audit and operational logging, browser accessibility, and recovery processes require separate operational evidence.
 
-Increment 1 registration and Increment 3 decisions do not send email. The team has yet to confirm delivery requirements and select a provider.
+**External email notifications: Not Implemented in v1.0.1.** Registration and application status changes do not send email; no external provider is integrated.
+
+## Deployment choices
+
+The application runs locally with Waitress and MySQL 8.0. The repository includes Docker configuration; `Dockerfile.frontend` and `nginx.conf` support optional Nginx static serving and reverse proxying. Docker, Nginx, and cloud hosting are deployment options, not application requirements. Production TLS, host hardening, secrets management, and database network restrictions must be configured for the target environment.
+
+**Automated backups: Not Implemented in v1.0.1.** No automated cloud backup service or application backup scheduler is configured. Backup and recovery require a separately configured operational process.
 
 ## Increment 2 API
 
@@ -59,7 +66,7 @@ Example creation body and 201 response, using illustrative IDs throughout.
 
 Text must be nonblank. Title and location allow 150 and 255 characters respectively. Description allows 65,535 UTF-8 bytes. Use a valid MySQL calendar date in `YYYY-MM-DD` format and a positive unsigned 32-bit integer capacity. No future-date restriction applies.
 
-For `PATCH /api/events/7`, send `{"location":"Irbid","required_capacity":4}`. The response has the same shape as creation with both changes applied. Omitted fields remain unchanged. A reduction below existing Pending reservations fails. To cancel, send `{}` to `PATCH /api/events/7/cancel`. The same event returns with `"status":"Cancelled"`. Repeating cancellation succeeds. Existing applications remain stored.
+For `PATCH /api/events/7`, send `{"location":"Irbid","required_capacity":4}`. The response has the same shape as creation with both changes applied. Omitted fields remain unchanged. A reduction below the number of Pending and Approved applications fails. To cancel, send `{}` to `PATCH /api/events/7/cancel`. The same event returns with `"status":"Cancelled"`. Repeating cancellation succeeds. Existing applications remain stored.
 
 ### Public reads
 
@@ -89,7 +96,7 @@ Check HTTP status before rendering results. Failures use a JSON object such as `
 
 As shown in the [class diagram](../uml/class%20diagrams/CD%20Increment%202.puml), `EventExplorationController` handles browsing, searching, details and applications. Only `apply_for_event()` authenticates the Volunteer and delegates the transaction to `ApplicationService`. `EventController` handles organizer writes.
 
-The approved Pending reservation rule resolves an open question in the [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml). `Event.has_available_capacity(consumed_capacity)` accepts an explicit occupied-place count. The services and SQL implement the same comparison using current counts. The [event-first lock order](../src/database/README.md#reservation-integrity) and transactional readback add detail beyond the sequence diagrams.
+The original Increment 2 design used Pending-only reservations; the current implementation counts both Pending and Approved applications, as documented in the participation rules below. `Event.has_available_capacity(consumed_capacity)` accepts an explicit occupied-place count. The services and SQL implement the same comparison using current counts. The [event-first lock order](../src/database/README.md#reservation-integrity) and transactional readback add detail beyond the sequence diagrams.
 ## Increment 2 — Event Management & Exploration (`v0.2.0`)
 
 Increment 2 covers **UC03 Event Management** and **UC04 Event Exploration**, implementing the design scope for **FR-05–FR-10**: Create Events, Edit & Cancel Events, Browse Events, Search Events, View Event Details, and Apply for Events. Its related non-functional requirements are **NFR-04, NFR-05, NFR-09, NFR-12, NFR-13, NFR-19, and NFR-21**. These address concurrent data integrity, safe errors, event capacity, role/ownership authorization, input validation, layered modularity, and automated critical-workflow tests.
@@ -97,10 +104,10 @@ Increment 2 covers **UC03 Event Management** and **UC04 Event Exploration**, imp
 The Increment 2 design extends the architecture with:
 
 1. **Control Layer:** `EventController` handles `createEvent()`, `editEvent()`, and `cancelEvent()` for authenticated `EVENT_ORGANIZER` users. `EventExplorationController` handles `browseEvents()`, `searchEvents()`, `viewEventDetails()`, and `applyForEvent()`.
-2. **Service Layer:** `EventService` validates event input and ownership, and provides event creation, editing, cancellation, browsing, searching, and detail retrieval. `ApplicationService` validates volunteer eligibility, duplicate applications, event status, and capacity before creating an application.
-3. **Domain / Persistence:** `Event` has `EventStatus` values `Open` and `Cancelled`. In Increment 2, `EventApplication` has `ApplicationStatus` value `Pending`. The Increment 2 ERD extends the existing `Role`, `User`, and `UserSession` persistence with `Event` and `EventApplication` and enforces unique volunteer/event applications. The implemented capacity policy counts each Pending application as one reserved place.
+2. **Service Layer:** `EventService` validates event input and ownership, and provides event creation, editing, cancellation, and organizer event listing. `EventExplorationService` provides public browsing, searching, and detail retrieval. `ApplicationService` validates volunteer eligibility, duplicate applications, event status, and capacity before creating an application.
+3. **Domain / Persistence:** `Event` has `EventStatus` values `Open` and `Cancelled`. In Increment 2, `EventApplication` has `ApplicationStatus` value `Pending`. The Increment 2 ERD extends the existing `Role`, `User`, and `UserSession` persistence with `Event` and `EventApplication` and enforces unique volunteer/event applications. In the current implementation, each Pending or Approved application reserves one place.
 
-This section records the Increment 2 design and implementation. The backend API, MySQL persistence, browser client, automated tests, and local browser verification are complete. Production deployment remains separate. The diagram sources are:
+This section records the Increment 2 design and implementation history. The current backend API, MySQL persistence, and browser client are integrated. Optional Docker and Nginx deployment configuration is included in the repository. The diagram sources are:
 
 - [C3 Increment 2 backend components](../uml/C4%20diagrams/C3%20Increment%202.puml)
 - [CD Increment 2 class diagram](../uml/class%20diagrams/CD%20Increment%202.puml)
@@ -169,9 +176,9 @@ Errors use `{"error":"message"}`. Expect 400 for invalid input, 401 for missing 
 - **Concurrency.** Writers lock the event first, then check current applications. FR-17 locks the shared volunteer row before individual attendance and the locking SUM, serializing cross-event hours writes for that person. Writes commit on success and roll back on failure.
 - **Totals.** `calculate_total_hours` is internal. FR-17 sums the volunteer’s current hours in MySQL. FR-18 sums the exact records from one volunteer-scoped read with Decimal, avoiding a second query that could observe a newer commit. This differs from the [LL sequence](../uml/sequence%20diagrams/SD%20Increment%203%20%28Attendance%20and%20Volunteer%20Hours%29%20LL.puml). Totals are computed on demand and can exceed 999.99.
 
-### Outstanding design and integration work
+### Implementation notes and limitations
 
-The team must clarify application email delivery and failure handling ([UC05](use_case_descriptions.md)), hours policy for Absent records and participation after cancellation. Currently all valid stored hours count, including Absent records. Cancellation still blocks new applications. No additional participation restriction applies. The [class diagram](../uml/class%20diagrams/CD%20Increment%203.puml) includes task status and attendance recording time, which the [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%203.puml) and schema omit. Neither field appears in the API.
+All valid stored attendance hours count, including Absent records. Cancellation blocks new applications; no additional participation restriction applies. Task assignments have no status field or status update method. The `Attendance` model includes a recording-time value that is not exposed by the API or persisted in the attendance table.
 
 The [reference SQL](../src/database/operations.sql) documents current operations, including FR-19 and FR-21 on-demand aggregates. Increment 3 browser workflows are implemented. The account page requests platform statistics for FR-21; the event page requests owner-scoped event statistics for FR-19. See [verification](testing.md#final-integration-verification).
 
@@ -194,6 +201,13 @@ The Administrator account page sends optional `start_date` and `end_date` values
 
 
 ## Diagram sources and rendering
+
+Architecture diagrams for this release:
+
+- [C1 System Context (Early Plan)](../uml/C4%20diagrams/C1%20Increment%201.puml) and [C1 Final](../uml/C4%20diagrams/C1%20Final.puml)
+- [C2 Container View (Early Plan)](../uml/C4%20diagrams/C2%20Increment%201.puml) and [C2 Final](../uml/C4%20diagrams/C2%20Final.puml)
+- [Deployment View (Early Plan)](../uml/deployment%20diagram/deployment.puml) and [Deployment Final](../uml/deployment%20diagram/deployment%20Final.puml)
+- [CD Increment 3](../uml/class%20diagrams/CD%20Increment%203.puml) and [CD Increment 4](../uml/class%20diagrams/CD%20Increment%204.puml)
 
 Finalized Increment 1 PlantUML sources:
 

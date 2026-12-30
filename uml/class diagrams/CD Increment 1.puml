@@ -11,16 +11,30 @@ skinparam padding 4
 hide empty members
 
 class User {
-  - id: UUID
-  - name: String
+  - userId: BIGINT UNSIGNED
+  - fullName: String
   - email: String
   - passwordHash: String
-  - role: UserRole
-  + User(name: String, email: String, passwordHash: String, role: UserRole)
+  - createdAt: DateTime?
+  - updatedAt: DateTime?
+  + create(fullName: String, email: String, password: String, role: Role): User
   + verifyPassword(password: String): Boolean
-  + hasRole(role: UserRole): Boolean
-  + getAllUsers(): List<User>
-  + setRole(role: UserRole): User
+  + hasRole(role: Role): Boolean
+  + addSession(session: UserSession): void
+}
+
+class Role {
+  - roleId: BIGINT UNSIGNED
+  - roleName: String
+}
+
+class UserSession {
+  - sessionId: BIGINT UNSIGNED
+  - userId: BIGINT UNSIGNED
+  - tokenHash: String
+  - expiresAt: DateTime
+  - revokedAt: DateTime?
+  + isActive(): Boolean
 }
 
 enum UserRole {
@@ -30,17 +44,19 @@ enum UserRole {
 }
 
 class AuthController {
-  + register(name: String, email: String, password: String): User
-  + login(email: String, password: String): Boolean
-  + logout(): void
+  + register(name: String, email: String, password: String): dict
+  + login(email: String, password: String): dict
+  + logout(token: String): void
 }
 
 class AdminUserController {
-  + viewUsers(): List<User>
-  + assignRole(userId: UUID, role: UserRole): User
+  + viewUsers(token: String): List<dict>
+  + assignRole(token: String, userId: BIGINT UNSIGNED, role: String): dict
 }
 
 AuthController "1" --> "0..*" User
 AdminUserController "1" --> "0..*" User
-User "0..*" --> "1" UserRole : role
+User "0..*" --> "1" Role : role
+User "1" <-- "0..*" UserSession : sessions
+User "0..*" --> "1" UserRole : authorization role
 @enduml

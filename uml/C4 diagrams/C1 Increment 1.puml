@@ -1,7 +1,7 @@
 @startuml system_context
 !define C4P https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master
 !includeurl C4P/C4_Context.puml
- title C4 Level 1 - System Context
+ title C1 System Context (Early Plan)
 Person(volunteer, "Volunteer", "Browses events, applies, views assignments, attendance and hours")
 Person(organizer, "Event Organizer", "Creates events, reviews applications, assigns tasks and records attendance")
 Person(admin, "Administrator", "Manages user accounts and views platform statistics")
