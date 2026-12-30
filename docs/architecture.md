@@ -209,21 +209,12 @@ Architecture diagrams for this release:
 - [Deployment View (Early Plan)](../uml/deployment%20diagram/deployment.puml) and [Deployment Final](../uml/deployment%20diagram/deployment%20Final.puml)
 - [CD Increment 3](../uml/class%20diagrams/CD%20Increment%203.puml) and [CD Increment 4](../uml/class%20diagrams/CD%20Increment%204.puml)
 
-Finalized Increment 1 PlantUML sources:
+PlantUML sources and renders use the repository's current folders: `uml/C4 diagrams/`, `uml/class diagrams/`, `uml/deployment diagram/`, `uml/sequence diagrams/`, `uml/use case diagrams/`, `uml/activity diagrams/`, and `uml/entity relationship diagrams/`. generated PNGs are stored in each folder's `rendered/` subdirectory.
 
-- `uml/use_case.puml`
-- `uml/class_diagram.puml`
-- `uml/sequence-diagrams/SD01_High_Level_UC01_Auth.puml`
-- `uml/sequence-diagrams/SD02_High_Level_UC02_UserManagement.puml`
-- `uml/sequence-diagrams/SD03_Low_Level_UC01_Auth.puml`
-- `uml/sequence-diagrams/SD04_Low_Level_UC02_UserManagement.puml`
-- `uml/activity-diagrams/AD_Increment1_Combined.puml`
-- `uml/erd_increment1.puml`
-
-From the repository root, with Java and `plantuml.jar` available, render all finalized Increment 1 diagrams into `uml/rendered/` with one command:
+From the repository root, with Java and PlantUML available, render the four increment component diagrams into `uml/C4 diagrams/rendered/`:
 
 ```powershell
-java -jar plantuml.jar -tpng -o rendered uml/use_case.puml uml/class_diagram.puml uml/sequence-diagrams/SD01_High_Level_UC01_Auth.puml uml/sequence-diagrams/SD02_High_Level_UC02_UserManagement.puml uml/sequence-diagrams/SD03_Low_Level_UC01_Auth.puml uml/sequence-diagrams/SD04_Low_Level_UC02_UserManagement.puml uml/activity-diagrams/AD_Increment1_Combined.puml uml/erd_increment1.puml
+java -jar plantuml.jar -tpng -o "uml/C4 diagrams/rendered" "uml/C4 diagrams/C3 Increment 1.puml" "uml/C4 diagrams/C3 Increment 2.puml" "uml/C4 diagrams/C3 Increment 3.puml" "uml/C4 diagrams/C3 Increment 4.puml"
+1..4 | ForEach-Object { Move-Item -LiteralPath "uml/C4 diagrams/rendered/c3_increment_$_.png" -Destination "uml/C4 diagrams/rendered/C3 Increment $_.png" -Force }
 ```
-
 The generated PNGs are diagram renders, not evidence of working application behavior.
