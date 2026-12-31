@@ -1,5 +1,7 @@
 ﻿# Step 6 Prompt: Project Description
 
+**Agent:** Codex
+
 ## Task
 Write a complete, formal project description for the CS13477 project, Event & Volunteer Management System, in `docs/project_description.md`.
 
