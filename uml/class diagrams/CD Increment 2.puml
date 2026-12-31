@@ -17,21 +17,21 @@ class AuthController <<Increment 1>> {
 }
 
 class AdminUserController <<Increment 1>> {
-  + viewUsers(token: String): List<dict>
-  + assignRole(token: String, userId: BIGINT UNSIGNED, role: String): dict
+  + view_users(token: String): List<dict>
+  + assign_role(token: String, user_id: BIGINT UNSIGNED, role: String): dict
 }
 
 class EventController <<Increment 2>> {
-  + createEvent(actor: User, title: String, description: String, eventDate: LocalDate, location: String, requiredCapacity: int): Event
-  + editEvent(actor: User, eventId: BIGINT UNSIGNED, updatedDetails): Event
-  + cancelEvent(actor: User, eventId: BIGINT UNSIGNED): Event
+  + create_event(token: String, payload: dict): dict
+  + edit_event(token: String, event_id: BIGINT UNSIGNED, payload: dict): dict
+  + cancel_event(token: String, event_id: BIGINT UNSIGNED, payload: dict): dict
 }
 
 class EventExplorationController <<Increment 2>> {
-  + browseEvents(criteria): List<Event>
-  + searchEvents(query: String, date: LocalDate, location: String): List<Event>
-  + viewEventDetails(eventId: BIGINT UNSIGNED): Event
-  + applyForEvent(volunteer: User, eventId: BIGINT UNSIGNED): EventApplication
+  + browse_events(date: String?, location: String?): dict
+  + search_events(q: String?, date: String?, location: String?): dict
+  + view_event_details(event_id: BIGINT UNSIGNED): dict
+  + apply_for_event(token: String, event_id: BIGINT UNSIGNED, payload: dict): dict
 }
 
 class User <<Increment 1>> {
@@ -41,10 +41,10 @@ class User <<Increment 1>> {
   - passwordHash: String
   - createdAt: DateTime?
   - updatedAt: DateTime?
-  + create(fullName: String, email: String, password: String, role: Role): User
-  + verifyPassword(password: String): Boolean
-  + hasRole(role: Role): Boolean
-  + addSession(session: UserSession): void
+  + create(full_name: String, email: String, password: String, role: Role): User
+  + verify_password(password: String): Boolean
+  + has_role(role: String | Role): Boolean
+  + add_session(session: UserSession): void
 }
 
 class Role <<Increment 1>> {
@@ -58,7 +58,7 @@ class UserSession <<Increment 1>> {
   - tokenHash: String
   - expiresAt: DateTime
   - revokedAt: DateTime?
-  + isActive(): Boolean
+  + is_active(): Boolean
 }
 
 enum UserRole {
@@ -75,10 +75,10 @@ class Event <<Increment 2>> {
   - location: String
   - requiredCapacity: int
   - status: EventStatus
-  + updateDetails(title: String, description: String, eventDate: LocalDate, location: String, requiredCapacity: int): void
+  + update_details(title: String, description: String, event_date: LocalDate, location: String, required_capacity: int): void
   + cancel(): void
-  + isOpenForApplications(): Boolean
-  + hasAvailableCapacity(consumedCapacity: int): Boolean
+  + is_open_for_applications(): Boolean
+  + has_available_capacity(consumed_capacity: int): Boolean
 }
 
 enum EventStatus {
@@ -90,8 +90,8 @@ class EventApplication <<Increment 2>> {
   - applicationId: BIGINT UNSIGNED
   - status: ApplicationStatus
   - submittedAt: DateTime
-  + submit(volunteerUserId: BIGINT UNSIGNED, eventId: BIGINT UNSIGNED): EventApplication
-  + getStatus(): ApplicationStatus
+  + submit(volunteer_user_id: BIGINT UNSIGNED, event_id: BIGINT UNSIGNED): EventApplication
+  + get_status(): ApplicationStatus
   + decide(status: ApplicationStatus): EventApplication
 }
 

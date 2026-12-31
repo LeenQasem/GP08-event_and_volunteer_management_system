@@ -8,11 +8,11 @@ Increment 1 covers accounts, authentication and role management. Increment 2 add
 
 ## Simplified architectural structure
 
-1. **Presentation / Boundary:** `src/frontend/index.html`, `events.html`, their CSS, and vanilla JavaScript provide account, event, participation, coordination, and statistics screens. The client uses same-origin JSON API requests; it does not use React.
+1. **Presentation / Boundary:** `src/frontend/index.html`, `src/frontend/events.html`, their CSS, and vanilla JavaScript provide account, event, participation, coordination, and statistics screens. The client uses same-origin JSON API requests; it does not use React.
 2. **Control Layer:** `AuthController`, `AdminUserController`, `EventController`, `EventExplorationController`, `ApplicationController`, `TaskController`, `AttendanceController`, and `AnalyticsController` handle request-level authentication, authorization, validation, and delegation.
 3. **Service Layer:** `RegistrationService`, `LoginService`, `UserManagementService`, `EventService`, `EventExplorationService`, `ApplicationService`, `TaskService`, `AttendanceService`, and `AnalyticsService` implement account/session, role/profile, event, application, task, attendance, and reporting operations.
-4. **Domain / Entity Layer:** `models.py` defines `Role`, `User`, `UserSession`, `Event`, `EventApplication`, `Task`, `Attendance`, `VolunteerParticipationSummary`, `Report`, `EventStatisticsReport`, and `PlatformStatisticsReport`, plus status/type enums and validation helpers. `rbac.py` defines `UserRole` and shared authorization functions.
-5. **Persistence (MySQL 8.0):** `run_server.py` opens a connection per API request. Services use parameterized statements. Database documentation covers the seven tables, indexes, and reservation transaction.
+4. **Domain / Entity Layer:** `src/backend/models.py` defines `Role`, `User`, `UserSession`, `Event`, `EventApplication`, `Task`, `Attendance`, `VolunteerParticipationSummary`, `Report`, `EventStatisticsReport`, and `PlatformStatisticsReport`, plus status/type enums and validation helpers. `src/backend/rbac.py` defines `UserRole` and shared authorization functions.
+5. **Persistence (MySQL 8.0):** `src/backend/run_server.py` opens a connection per API request. Services use parameterized statements. Database documentation covers the seven tables, indexes, and reservation transaction.
 
 ## Registration, roles, and persisted sessions
 
@@ -94,7 +94,7 @@ Check HTTP status before rendering results. Failures use a JSON object such as `
 
 ## Increment 2 design differences
 
-As shown in the [class diagram](../uml/class%20diagrams/CD%20Increment%202.puml), `EventExplorationController` handles browsing, searching, details and applications. Only `apply_for_event()` authenticates the Volunteer and delegates the transaction to `ApplicationService`. `EventController` handles organizer writes.
+As shown in the [class diagram source](../uml/class%20diagrams/CD%20Increment%202.puml) ([rendered PNG](../uml/class%20diagrams/rendered/CD%20Increment%202.png)), `EventExplorationController` handles browsing, searching, details and applications. Only `apply_for_event()` authenticates the Volunteer and delegates the transaction to `ApplicationService`. `EventController` handles organizer writes.
 
 The original Increment 2 design used Pending-only reservations; the current implementation counts both Pending and Approved applications, as documented in the participation rules below. `Event.has_available_capacity(consumed_capacity)` accepts an explicit occupied-place count. The services and SQL implement the same comparison using current counts. The [event-first lock order](../src/database/README.md#reservation-integrity) and transactional readback add detail beyond the sequence diagrams.
 ## Increment 2 — Event Management & Exploration (`v0.2.0`)
@@ -109,23 +109,23 @@ The Increment 2 design extends the architecture with:
 
 This section records the Increment 2 design and implementation history. The current backend API, MySQL persistence, and browser client are integrated. Optional Docker and Nginx deployment configuration is included in the repository. The diagram sources are:
 
-- [C3 Increment 2 backend components](../uml/C4%20diagrams/C3%20Increment%202.puml)
-- [CD Increment 2 class diagram](../uml/class%20diagrams/CD%20Increment%202.puml)
-- [ERD Increment 2](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml)
-- [UCD Increment 2](../uml/use%20case%20diagrams/UCD%20Increment%202.puml)
-- [UCD Overall Increment 2](../uml/use%20case%20diagrams/UCD%20Overall%20Increment%202.puml)
-- [AD Increment 2 — Event Application](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Application%29.puml)
-- [AD Increment 2 — Event Browsing](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Browsing%29.puml)
-- [AD Increment 2 — Event Creation](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Creation%29.puml)
-- [AD Increment 2 — Event Editing & Cancellation](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Editing%20%26%20Cancellation%29.puml)
-- [AD Increment 2 — Event Search](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Search%29.puml)
-- [AD Increment 2 — Event Viewing](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Viewing%29.puml)
-- [SD Increment 2 — App HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28App%29%20HL.puml) and [App LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28App%29%20LL.puml)
-- [SD Increment 2 — Browsing HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Browsing%29%20HL.puml) and [Browsing LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Browsing%29%20LL.puml)
-- [SD Increment 2 — Creation HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Creation%29%20HL.puml) and [Creation LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Creation%29%20LL.puml)
-- [SD Increment 2 — Editing & Cancellation HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20HL.puml) and [Editing & Cancellation LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20LL.puml)
-- [SD Increment 2 — Search HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20HL.puml) and [Search LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20LL.puml)
-- [SD Increment 2 — Viewing HL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20HL.puml) and [Viewing LL](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20LL.puml)
+- [C3 Increment 2 backend components source](../uml/C4%20diagrams/C3%20Increment%202.puml) ([rendered PNG](../uml/C4%20diagrams/rendered/C3%20Increment%202.png))
+- [CD Increment 2 class diagram source](../uml/class%20diagrams/CD%20Increment%202.puml) ([rendered PNG](../uml/class%20diagrams/rendered/CD%20Increment%202.png))
+- [ERD Increment 2 source](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml) ([rendered PNG](../uml/entity%20relationship%20diagrams/rendered/ERD%20Increment%202.png))
+- [UCD Increment 2 source](../uml/use%20case%20diagrams/UCD%20Increment%202.puml) ([rendered PNG](../uml/use%20case%20diagrams/rendered/UCD%20Increment%202.png))
+- [UCD Overall Increment 2 source](../uml/use%20case%20diagrams/UCD%20Overall%20Increment%202.puml) (no rendered PNG is present in the repository)
+- [AD Increment 2 — Event Application source](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Application%29.puml) ([rendered PNG](../uml/activity%20diagrams/rendered/AD%20Increment%202%20%28Event%20Application%29.png))
+- [AD Increment 2 — Event Browsing source](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Browsing%29.puml) ([rendered PNG](../uml/activity%20diagrams/rendered/AD%20Increment%202%20%28Event%20Browsing%29.png))
+- [AD Increment 2 — Event Creation source](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Creation%29.puml) ([rendered PNG](../uml/activity%20diagrams/rendered/AD%20Increment%202%20%28Event%20Creation%29.png))
+- [AD Increment 2 — Event Editing & Cancellation source](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Editing%20%26%20Cancellation%29.puml) ([rendered PNG](../uml/activity%20diagrams/rendered/AD%20Increment%202%20%28Event%20Editing%20%26%20Cancellation%29.png))
+- [AD Increment 2 — Event Search source](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Search%29.puml) ([rendered PNG](../uml/activity%20diagrams/rendered/AD%20Increment%202%20%28Event%20Search%29.png))
+- [AD Increment 2 — Event Viewing source](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Viewing%29.puml) ([rendered PNG](../uml/activity%20diagrams/rendered/AD%20Increment%202%20%28Event%20Viewing%29.png))
+- [SD Increment 2 — App HL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28App%29%20HL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28App%29%20HL.png)) and [App LL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28App%29%20LL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28App%29%20LL.png))
+- [SD Increment 2 — Browsing HL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28Browsing%29%20HL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28Browsing%29%20HL.png)) and [Browsing LL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28Browsing%29%20LL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28Browsing%29%20LL.png))
+- [SD Increment 2 — Creation HL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28Creation%29%20HL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28Creation%29%20HL.png)) and [Creation LL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28Creation%29%20LL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28Creation%29%20LL.png))
+- [SD Increment 2 — Editing & Cancellation HL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20HL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20HL.png)) and [Editing & Cancellation LL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20LL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28Editing%20%26%20Cancellation%29%20LL.png))
+- [SD Increment 2 — Search HL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20HL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28Search%29%20HL.png)) and [Search LL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28Search%29%20LL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28Search%29%20LL.png))
+- [SD Increment 2 — Viewing HL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20HL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28Viewing%29%20HL.png)) and [Viewing LL source](../uml/sequence%20diagrams/SD%20Increment%202%20%28Viewing%29%20LL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%202%20%28Viewing%29%20LL.png))
 
 ## Increment 3 API
 
@@ -174,11 +174,11 @@ Errors use `{"error":"message"}`. Expect 400 for invalid input, 401 for missing 
 - **Eligibility.** Organizers can assign multiple tasks and record participation only for volunteers Approved for that event. Trimmed task fields must be nonblank. Names allow 150 characters and descriptions allow 65,535 UTF-8 bytes.
 - **Independent updates.** FR-16 inserts or updates one row per event and volunteer. New rows default to `0.00` hours. Status changes preserve hours. FR-17 requires that row and replaces only hours, preserving ID and status. JSON fractions parse directly as Decimal. Decimal strings and numbers must be finite, non-negative and fit `DECIMAL(5,2)` (0–999.99, at most two decimal places). Booleans and excess precision are rejected.
 - **Concurrency.** Writers lock the event first, then check current applications. FR-17 locks the shared volunteer row before individual attendance and the locking SUM, serializing cross-event hours writes for that person. Writes commit on success and roll back on failure.
-- **Totals.** `calculate_total_hours` is internal. FR-17 sums the volunteer’s current hours in MySQL. FR-18 sums the exact records from one volunteer-scoped read with Decimal, avoiding a second query that could observe a newer commit. This differs from the [LL sequence](../uml/sequence%20diagrams/SD%20Increment%203%20%28Attendance%20and%20Volunteer%20Hours%29%20LL.puml). Totals are computed on demand and can exceed 999.99.
+- **Totals.** `calculate_total_hours` is internal. FR-17 sums the volunteer’s current hours in MySQL. FR-18 sums the exact records from one volunteer-scoped read with Decimal, avoiding a second query that could observe a newer commit. This differs from the [LL sequence source](../uml/sequence%20diagrams/SD%20Increment%203%20%28Attendance%20and%20Volunteer%20Hours%29%20LL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%203%20%28Attendance%20and%20Volunteer%20Hours%29%20LL.png)). Totals are computed on demand and can exceed 999.99.
 
 ### Implementation notes and limitations
 
-All valid stored attendance hours count, including Absent records. Cancellation blocks new applications; no additional participation restriction applies. Task assignments have no status field or status update method. The `Attendance` model includes a recording-time value that is not exposed by the API or persisted in the attendance table.
+All valid stored attendance hours count, including Absent records. Cancellation blocks new applications; no additional participation restriction applies. Although `src/backend/models.py` defines an optional in-memory `Task.status`, task status is not persisted or exposed: the `task_assignments` table has no status column, the API endpoints omit it, and no `update_status()` operation exists. The `Attendance` model includes a recording-time value that is not exposed by the API or persisted in the attendance table.
 
 The [reference SQL](../src/database/operations.sql) documents current operations, including FR-19 and FR-21 on-demand aggregates. Increment 3 browser workflows are implemented. The account page requests platform statistics for FR-21; the event page requests owner-scoped event statistics for FR-19. See [verification](testing.md#final-integration-verification).
 
@@ -193,7 +193,7 @@ The [reference SQL](../src/database/operations.sql) documents current operations
 
 Missing events return 404, wrong roles or event ownership return 403, and malformed or reversed dates return 400. User counts remain platform-wide when event-date bounds are supplied; application and attendance metrics follow the related event date.
 
-The [Increment 4 C3](../uml/C4%20diagrams/C3%20Increment%204.puml), [class diagram](../uml/class%20diagrams/CD%20Increment%204.puml), [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%204.puml), [use case diagram](../uml/use%20case%20diagrams/UCD%20Increment%204.puml), and [high-level statistics sequence](../uml/sequence%20diagrams/SD%20Increment%204%20%28Statistics%20and%20Analytics%29%20HL.puml) document the design. Participation and platform activity diagrams are also under `uml/activity diagrams/`.
+The [Increment 4 C3 source](../uml/C4%20diagrams/C3%20Increment%204.puml) ([rendered PNG](../uml/C4%20diagrams/rendered/C3%20Increment%204.png)), [class diagram source](../uml/class%20diagrams/CD%20Increment%204.puml) ([rendered PNG](../uml/class%20diagrams/rendered/CD%20Increment%204.png)), [ERD source](../uml/entity%20relationship%20diagrams/ERD%20Increment%204.puml) ([rendered PNG](../uml/entity%20relationship%20diagrams/rendered/ERD%20Increment%204.png)), [use case diagram source](../uml/use%20case%20diagrams/UCD%20Increment%204.puml) ([rendered PNG](../uml/use%20case%20diagrams/rendered/UCD%20Increment%204.png)), and [high-level statistics sequence source](../uml/sequence%20diagrams/SD%20Increment%204%20%28Statistics%20and%20Analytics%29%20HL.puml) ([rendered PNG](../uml/sequence%20diagrams/rendered/SD%20Increment%204%20%28Statistics%20and%20Analytics%29%20HL.png)) document the design. Participation and platform activity diagrams are also under `uml/activity diagrams/`.
 
 ## Integrated statistics frontends
 
@@ -202,28 +202,51 @@ The Administrator account page sends optional `start_date` and `end_date` values
 
 ## Diagram sources and rendering
 
-Architecture diagrams for this release:
+Architecture diagram sources and available rendered PNGs for this release:
 
-- [C1 System Context (Early Plan)](../uml/C4%20diagrams/C1%20Increment%201.puml) and [C1 Final](../uml/C4%20diagrams/C1%20Final.puml)
-- [C2 Container View (Early Plan)](../uml/C4%20diagrams/C2%20Increment%201.puml) and [C2 Final](../uml/C4%20diagrams/C2%20Final.puml)
-- [Deployment View (Early Plan)](../uml/deployment%20diagram/deployment.puml) and [Deployment Final](../uml/deployment%20diagram/deployment%20Final.puml)
-- [CD Increment 3](../uml/class%20diagrams/CD%20Increment%203.puml) and [CD Increment 4](../uml/class%20diagrams/CD%20Increment%204.puml)
+- C1: [Increment 1 source](../uml/C4%20diagrams/C1%20Increment%201.puml) ([PNG](../uml/C4%20diagrams/rendered/C1%20Increment%201.png)); [Final source](../uml/C4%20diagrams/C1%20Final.puml) ([PNG](../uml/C4%20diagrams/rendered/C1%20Final.png))
+- C2: [Increment 1 source](../uml/C4%20diagrams/C2%20Increment%201.puml) ([PNG](../uml/C4%20diagrams/rendered/C2%20Increment%201.png)); [Final source](../uml/C4%20diagrams/C2%20Final.puml) ([PNG](../uml/C4%20diagrams/rendered/C2%20Final.png))
+- C3: [Increment 1 source](../uml/C4%20diagrams/C3%20Increment%201.puml) ([PNG](../uml/C4%20diagrams/rendered/C3%20Increment%201.png)); [Increment 2 source](../uml/C4%20diagrams/C3%20Increment%202.puml) ([PNG](../uml/C4%20diagrams/rendered/C3%20Increment%202.png)); [Increment 3 source](../uml/C4%20diagrams/C3%20Increment%203.puml) ([PNG](../uml/C4%20diagrams/rendered/C3%20Increment%203.png)); [Increment 4 source](../uml/C4%20diagrams/C3%20Increment%204.puml) ([PNG](../uml/C4%20diagrams/rendered/C3%20Increment%204.png))
+- Deployment: [Early Plan source](../uml/deployment%20diagram/deployment.puml) ([PNG](../uml/deployment%20diagram/rendered/deployment.png)); [Final source](../uml/deployment%20diagram/deployment%20Final.puml) ([PNG](../uml/deployment%20diagram/rendered/deployment%20Final.png))
+- Class diagrams: [Increment 1 source](../uml/class%20diagrams/CD%20Increment%201.puml) ([PNG](../uml/class%20diagrams/rendered/CD%20Increment%201.png)); [Increment 2 source](../uml/class%20diagrams/CD%20Increment%202.puml) ([PNG](../uml/class%20diagrams/rendered/CD%20Increment%202.png)); [Increment 3 source](../uml/class%20diagrams/CD%20Increment%203.puml) ([PNG](../uml/class%20diagrams/rendered/CD%20Increment%203.png)); [Increment 4 source](../uml/class%20diagrams/CD%20Increment%204.puml) ([PNG](../uml/class%20diagrams/rendered/CD%20Increment%204.png))
 
-Finalized Increment 1 PlantUML sources:
+PlantUML sources and renders use the repository's current folders: `uml/C4 diagrams/`, `uml/class diagrams/`, `uml/deployment diagram/`, `uml/sequence diagrams/`, `uml/use case diagrams/`, `uml/activity diagrams/`, and `uml/entity relationship diagrams/`. Generated PNGs are stored in each folder's `rendered/` subdirectory.
 
-- `uml/use_case.puml`
-- `uml/class_diagram.puml`
-- `uml/sequence-diagrams/SD01_High_Level_UC01_Auth.puml`
-- `uml/sequence-diagrams/SD02_High_Level_UC02_UserManagement.puml`
-- `uml/sequence-diagrams/SD03_Low_Level_UC01_Auth.puml`
-- `uml/sequence-diagrams/SD04_Low_Level_UC02_UserManagement.puml`
-- `uml/activity-diagrams/AD_Increment1_Combined.puml`
-- `uml/erd_increment1.puml`
-
-From the repository root, with Java and `plantuml.jar` available, render all finalized Increment 1 diagrams into `uml/rendered/` with one command:
+From the repository root, with Java and `plantuml.jar` available, render each source into its folder's `rendered/` directory. Process sources individually so repeated internal identifiers cannot overwrite one another. PlantUML names output from the `@startuml` identifier when present, so the command renames each generated image to match its source basename.
 
 ```powershell
-java -jar plantuml.jar -tpng -o rendered uml/use_case.puml uml/class_diagram.puml uml/sequence-diagrams/SD01_High_Level_UC01_Auth.puml uml/sequence-diagrams/SD02_High_Level_UC02_UserManagement.puml uml/sequence-diagrams/SD03_Low_Level_UC01_Auth.puml uml/sequence-diagrams/SD04_Low_Level_UC02_UserManagement.puml uml/activity-diagrams/AD_Increment1_Combined.puml uml/erd_increment1.puml
+$diagramFolders = @(
+  "uml/C4 diagrams",
+  "uml/class diagrams",
+  "uml/deployment diagram",
+  "uml/sequence diagrams",
+  "uml/use case diagrams",
+  "uml/activity diagrams",
+  "uml/entity relationship diagrams"
+)
+
+foreach ($folder in $diagramFolders) {
+  $rendered = (Resolve-Path (Join-Path $folder "rendered")).Path
+  Get-ChildItem -LiteralPath $folder -Filter "*.puml" -File | ForEach-Object {
+    $source = $_
+    $line = Get-Content -LiteralPath $source.FullName -TotalCount 1
+    $generatedBase = $source.BaseName
+    if ($line -match '^\s*@startuml\s+"([^"]+)"') {
+      $generatedBase = $Matches[1]
+    } elseif ($line -match '^\s*@startuml\s+(\S+)') {
+      $generatedBase = $Matches[1]
+    }
+
+    java -jar plantuml.jar -tpng -o $rendered $source.FullName
+    if ($LASTEXITCODE -ne 0) { throw "PlantUML failed for $($source.FullName)" }
+
+    $generated = Join-Path $rendered "$generatedBase.png"
+    $expected = Join-Path $rendered "$($source.BaseName).png"
+    if ($generated -ne $expected) {
+      Move-Item -LiteralPath $generated -Destination $expected -Force
+    }
+  }
+}
 ```
 
 The generated PNGs are diagram renders, not evidence of working application behavior.
