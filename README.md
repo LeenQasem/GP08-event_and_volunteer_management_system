@@ -94,8 +94,7 @@ The repository's version-numbered tags record these design and implementation mi
 - **v0.4.0-design** — Statistics and analytics design.
 - **v0.4.0** — Statistics and analytics implementation milestone.
 - **v1.0.0** — Final integration milestone for the four increments.
-
-`v1.0.1` is a planned maintenance release for repository and documentation finalization. It has not been tagged; the tag is planned only after the required pull requests are merged and final tests pass.
+- **v1.0.1** — Maintenance release: account editing and deletion, saved organizer tasks and attendance, security event logging, audit corrections, and updated diagrams and documentation. The tag is created on `main` after the final pull request is reviewed and merged.
 
 ## 10.6 Contributions
 
