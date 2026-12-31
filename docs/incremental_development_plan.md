@@ -14,7 +14,7 @@ The roadmap separates design milestones (`-design`) from working releases. UC01-
 | v0.3.0 | Working | Applications, Tasks & Attendance (UC05, UC06) | MySQL migration, WSGI API, Volunteer Workspace, Organizer Volunteer Coordination workflows and persistent organizer event loading; tests and browser verification | [FR-11–FR-18](requirements.md); [API](architecture.md#increment-3-api); [verification](testing.md#increment-3-backend-verification) |
 | v0.4.0-design | Design | Statistics & Analytics (UC07) | [UCD](../uml/use%20case%20diagrams/UCD%20Increment%204.puml), [overall UCD](../uml/use%20case%20diagrams/UCD%20Overall%20Increment%204.puml), [C3](../uml/C4%20diagrams/C3%20Increment%204.puml), [CD](../uml/class%20diagrams/CD%20Increment%204.puml), [ERD](../uml/entity%20relationship%20diagrams/ERD%20Increment%204.puml), activity and sequence diagrams | [FR-19, FR-21](requirements.md); categorized UML sources and renders |
 | v0.4.0 | Working | Statistics & Analytics (UC07) | Backend/database, automated tests and administrator/organizer statistics API requests implemented; final local browser and database verification recorded in the testing documentation; production deployment and operational verification remain separate. | [FR-19, FR-21](requirements.md); [API and SQL](architecture.md#increment-4-api-and-reporting); [verification](testing.md#final-integration-verification) |
-| v1.0.0 | Final Integration | Full Event & Volunteer Management System | Integrated code, full test suite, release demo | [FR-01–FR-21](requirements.md); all modules; `tests/e2e/` |
+| v1.0.0 | Final Integration | Full Event & Volunteer Management System | Integrated code, full test suite, release demo | [FR-01–FR-21](requirements.md); all modules; [`tests/`](../tests/); [manual browser verification](testing.md#final-integration-verification-v100) |
 | v1.0.1 | Planned Maintenance | Repository and documentation finalization | Relocated Python tests from `src/backend/` to root `tests/`; updated root-level test discovery and imports; updated README and project documentation; added the installation/local-development guide; aligned traceability; root discovery verified 259 tests (231 passed, 28 opt-in skipped, zero failures/errors); final release review remains pending | [Installation guide](installation.md); [testing instructions](testing.md#running-the-tests); [traceability matrix](traceability_matrix.md) |
 
 ## Version Acceptance Criteria
@@ -45,7 +45,7 @@ The roadmap separates design milestones (`-design`) from working releases. UC01-
 - Passwords are salted and hashed; duplicate/invalid email and invalid credentials are rejected with safe messages.
 - New public accounts always receive `VOLUNTEER`; the backend ignores/rejects submitted privileged roles.
 - Administrator provisioning is a guarded manual setup; role assignment is administrator-only and validated server-side.
-- `tests/auth/` and `tests/admin/` cover registration, hash verification, login/logout, forced default role, authorization, role updates, and provisioning safeguards.
+- `test_registration_service.py`, `test_login_service.py`, `test_rbac.py`, `test_user_management_service.py`, and `test_bootstrap_admin.py` cover registration, hash verification, login/logout, forced default role, authorization, role updates, and provisioning safeguards.
 - A demo shows UC01 and UC02; no later-increment workflow is included.
 
 ### v0.2.0-design — Event Management & Exploration design
@@ -88,7 +88,7 @@ The roadmap separates design milestones (`-design`) from working releases. UC01-
 
 - Planned Increment 3 UML and ERD cover UC05/UC06 and FR-11–FR-18.
 - Approval capacity, approved-volunteer task eligibility, attendance ownership, and hour calculation are explicit.
-- Planned diagrams are stored under `uml/increment3/`; earlier increments remain traceable.
+- Planned diagrams are stored by diagram type under `uml/` with `Increment 3` in their names; earlier increments remain traceable.
 
 ### v0.3.0 — Applications, Tasks & Attendance implementation
 
@@ -138,7 +138,7 @@ The roadmap separates design milestones (`-design`) from working releases. UC01-
 **Acceptance Criteria:**
 
 - UC01–UC07 and FR-01–FR-21 work across integrated frontend, API, and database layers.
-- The complete unit, integration, security, and end-to-end suites pass; `tests/e2e/` covers primary role journeys.
+- The unit, service, route, and opt-in MySQL integration suites pass. `tests/test_increment2_mysql.py` covers the primary role journeys through the API and MySQL. Browser end-to-end journeys are verified manually; there is no automated browser suite.
 - Release demo, deployment/configuration instructions, final diagrams, and requirement traceability are reviewed.
 - Security and performance NFR evidence is recorded; no requirement is marked satisfied without verification.
 

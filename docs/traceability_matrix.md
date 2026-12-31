@@ -68,7 +68,7 @@ All eight participation operations share `app.py`, `controllers.py`, `rbac.py` a
 | NFR-22 | Architecture, schema, API, migration and backup docs | `README.md`, `docs/`, `src/database/README.md`, SQL scripts | Documentation audit in this change | API/schema/config documented; backup procedure needs operational detail |
 | NFR-23 | Browser-facing UI scope | Existing static UI; supported browser versions are not configured here | No latest-two-browser matrix run | Not browser-compatibility verified |
 | NFR-24 | Database/connection abstraction and deployment diagrams | MySQL Connector/Python boundary and schema scripts | No cross-host migration/restore exercise | Portability exercise pending |
-| NFR-25 | DATE, UTC session and date-filter query design | Event dates use MySQL DATE; DB sessions set UTC; FR-21 bounds validate ISO dates | Backend date tests and MySQL timestamp checks; browser timezone presentation not audited | Backend handling implemented; UI timezone verification pending |
+| NFR-25 | DATE, UTC session and date-filter query design | Event dates use MySQL DATE; DB sessions set UTC; FR-21 bounds validate ISO dates; `events.js` converts UTC timestamps to the browser's local time | Backend date tests, MySQL timestamp checks, and a scripted check of `formatTimestamp` in the Asia/Amman time zone | Implemented; no automated frontend test |
 
 ### NFR gaps in v1.0.1
 

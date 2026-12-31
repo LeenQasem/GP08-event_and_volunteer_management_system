@@ -9,7 +9,7 @@
 ## 10.1 Group Information
 Group Number: 8
 Case-Study Title: Event & Volunteer Management System
-Course & Instructor: Software Engineer (13477) -Samer ElKababji
+Course & Instructor: Software Engineering (CS13477) - Samer ElKababji
 Name: Layan Alquardahji          StudentId: 20241109
 Name: Layan Sanabrah             StudentId: 20230638
 Name: Leen Qasem                 StudentId: 20230105
@@ -73,6 +73,8 @@ try {
 
 [database.py](src/backend/database.py) reads these five settings from the environment, falling back to `src/database/.env` for missing keys. Keep local overrides out of version control. The password is available to the process while it runs. Use a local account with only the application privileges it needs.
 
+Public signup only creates Volunteers. To use the administrator and organizer features on a new database, first [create the first administrator](docs/installation.md#create-the-first-administrator).
+
 Open <http://127.0.0.1:8000/> for the account and administration interface, <http://127.0.0.1:8000/events.html> for event and participation workspaces, or <http://127.0.0.1:8000/api/events> for the public event list. Organizer and administrator statistics require the corresponding authenticated role. Stop the server with Ctrl+C. See [API contracts](docs/architecture.md#increment-2-api), [Increment 3 APIs](docs/architecture.md#increment-3-api), [Increment 4 APIs](docs/architecture.md#increment-4-api-and-reporting), and [test instructions](docs/testing.md#running-the-tests).
 
 ### Running with Docker Compose (3 Containers) & Cloud Deployment
@@ -99,7 +101,7 @@ Increment 2 implements FR-05–FR-10 in the backend and database. Organizers cre
 
 **Increment 3 (`v0.3.0`).** UC05 Application Management (FR-11–FR-13) provides organizer decisions and personal status. UC06 Participation Management (FR-14–FR-18) provides task assignment/views, attendance and hours. The MySQL migration, Python WSGI API and browser workflows are integrated and verified. Pending and Approved applications each occupy one place. Rejection frees the place, but the same volunteer cannot apply again. See the [Increment 3 API contracts](docs/architecture.md#increment-3-api), [verification results](docs/testing.md#increment-3-backend-verification) and [UC05/UC06 API demo](docs/testing.md#uc05-and-uc06-api-demo).
 
-Current unittest discovery found 259 tests: 231 offline unit/service/route tests passed, 28 opt-in MySQL integration tests were skipped, and there were zero failures or errors. Manual local browser end-to-end verification for FR-01–FR-21 is complete against the WSGI API at `http://127.0.0.1:8000/` and XAMPP MySQL database `event_volunteer_management`, including both statistics views; see [final integration verification](docs/testing.md#final-integration-verification). SQL smoke and the opt-in automated MySQL suite were not run in that verification. Production hosting with HTTPS/TLS is live on Render at https://gp08-event-and-volunteer-management.onrender.com/. React migration, automated backups, and recovery verification remain future work.
+Current unittest discovery finds 262 tests: 234 offline unit/service/route tests pass and 28 opt-in MySQL tests are skipped by default. The 28 opt-in tests also pass against MySQL 8.0.46; see the [live MySQL results](docs/testing.md#live-mysql-verification-31-december-2026). Manual local browser end-to-end verification for FR-01–FR-21 is complete against the WSGI API at `http://127.0.0.1:8000/` and XAMPP MySQL database `event_volunteer_management`, including both statistics views; see [final integration verification](docs/testing.md#final-integration-verification). Production hosting with HTTPS/TLS is live on Render at https://gp08-event-and-volunteer-management.onrender.com/. React migration, automated backups, and recovery verification remain future work.
 
 ---
 
@@ -117,16 +119,16 @@ The repository's version-numbered tags record these design and implementation mi
 - **v0.4.0** — Statistics and analytics implementation milestone.
 - **v1.0.0** — Final integration milestone for the four increments.
 
-`v1.0.1` is a planned maintenance release for repository and documentation finalization. It has not been tagged; the tag is planned only after the required pull requests are merged and final tests pass. The repository also contains the non-versioned tags `c1-c4-architecture-diagrams` and `try`.
+`v1.0.1` is a planned maintenance release for repository and documentation finalization. It has not been tagged; the tag is planned only after the required pull requests are merged and final tests pass.
 
 ## 10.6 Contributions
 
-- **Layan Abusalah (56 non-merge commits):** Contributed account and event frontend work, Increment 3 participation and Increment 4 statistics interfaces, UML activity and use-case diagrams, and integration, test-relocation, and release documentation.
-- **Layan Alquardahji (68 non-merge commits):** Contributed the initial system architecture and class/component diagrams, backend authentication and controller work, organizer event persistence, Increment 4 statistics backend work, and Docker Compose deployment configuration.
-- **Layan Sanabrah (37 non-merge commits):** Implemented MySQL-backed event management, event exploration and applications, then application decisions, task assignment, attendance and volunteer-hours services with associated tests; also contributed sequence diagrams and API documentation.
-- **Leen Qasem (35 non-merge commits):** Implemented registration, login and user-management services, database connection configuration, and Increment 3 schema migrations and smoke checks; contributed requirements, use-case, and ERD documentation.
+- **Layan Abusalah (53 non-merge commits):** Contributed account and event frontend work, Increment 3 participation and Increment 4 statistics interfaces, UML activity and use-case diagrams, and integration, test-relocation, and release documentation.
+- **Layan Alquardahji (64 non-merge commits):** Contributed the initial system architecture and class/component diagrams, backend authentication and controller work, organizer event persistence, Increment 4 statistics backend work, and Docker Compose deployment configuration.
+- **Layan Sanabrah (40 non-merge commits):** Implemented MySQL-backed event management, event exploration and applications, then application decisions, task assignment, attendance and volunteer-hours services with associated tests; also contributed sequence diagrams and API documentation.
+- **Leen Qasem (44 non-merge commits):** Implemented registration, login and user-management services, database connection configuration, and Increment 3 schema migrations and smoke checks; contributed requirements, use-case, and ERD documentation.
 
-Commit counts are repository-wide non-merge commits. Git author-name variants were consolidated by matching author email addresses, including the `Leen Qasem` GitHub noreply identity.
+Commit counts are non-merge commits in the `main` history as of 31 December 2026, including the final documentation and fix branches. Git author-name variants were consolidated by matching author email addresses, including the `Leen Qasem` GitHub noreply identity.
 
 ---
 

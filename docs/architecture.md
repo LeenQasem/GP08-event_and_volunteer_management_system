@@ -20,7 +20,7 @@ Public registration accepts a name, email, and password. The backend validates a
 
 `AuthController.login()` verifies the password hash and establishes a persisted session with a default 12-hour lifetime. MySQL stores a SHA-256 token digest, expiry and optional revocation time. Each protected request resolves the current user and role from an active session. Logout revokes the token.
 
-Public signup cannot grant Administrator or Event Organizer privileges. Use the [initial administrator helper](../src/backend/bootstrap_admin.py) only through a controlled setup process. An authenticated Administrator can assign the Event Organizer role to a registered user through the existing role-management API. The backend checks the role against `UserRole` and enforces access through `User.has_role()`.
+Public signup cannot grant Administrator or Event Organizer privileges. Create the first administrator with the [setup command](installation.md#create-the-first-administrator). An authenticated Administrator can assign the Event Organizer role to a registered user through the existing role-management API. The backend checks the role against `UserRole` and enforces access through `User.has_role()`.
 
 ## Persistence and security
 
@@ -88,7 +88,7 @@ Send `{}` to `POST /api/events/7/applications`. Example 201 response for the res
 {"application_id":31,"volunteer_user_id":8,"event_id":7,"status":"Pending","submitted_at":"2032-05-01T14:30:00"}
 ```
 
-MySQL generates the timestamp in a UTC session. The JSON string has no offset suffix. Interpret it as UTC and keep date-only event values separate from timestamps.
+MySQL generates the timestamp in a UTC session. The JSON string has no offset suffix. Interpret it as UTC; the events page converts it to the browser's local time. Keep date-only event values separate from timestamps.
 
 Check HTTP status before rendering results. Failures use a JSON object such as `{"error":"event is full"}`. Handle 400 for invalid input, 401 for missing or invalid sessions, 403 for wrong role or ownership, 404 for missing events or unmatched paths, 409 for conflicts and 500 for unexpected failures. A stale availability display can lead to 409. Refresh details after writes or conflicts. Duplicate submissions, cancelled-event edits or submissions, and reductions below reserved places also return 409.
 
