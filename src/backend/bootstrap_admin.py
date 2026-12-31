@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from contextlib import closing
+from getpass import getpass
 import re
 from typing import Any
 
 try:
+    from .database import DatabaseError, connect
     from .models import Role, User, hash_password
 except ImportError:  # pragma: no cover - backend-dir test discovery
+    from database import DatabaseError, connect
     from models import Role, User, hash_password
 
 
@@ -80,4 +84,29 @@ def create_initial_admin(connection: Any, full_name: str, email: str, password: 
                 pass
 
 
-__all__ = ["BootstrapAdminError", "create_initial_admin"]
+def main() -> int:
+    """Prompt for the first administrator and create it in the DB_* database."""
+    full_name = input("Administrator full name: ")
+    email = input("Administrator email: ")
+    password = getpass("Administrator password: ")
+    if password != getpass("Repeat password: "):
+        print("Passwords do not match. No account was created.")
+        return 1
+    try:
+        with closing(connect()) as connection:
+            user = create_initial_admin(connection, full_name, email, password)
+    except (BootstrapAdminError, DatabaseError, ValueError) as error:
+        print(f"No account was created: {error}")
+        return 1
+    if user is None:
+        print("An administrator already exists. No account was created.")
+        return 1
+    print(f"Administrator created: {user['email']}")
+    return 0
+
+
+__all__ = ["BootstrapAdminError", "create_initial_admin", "main"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

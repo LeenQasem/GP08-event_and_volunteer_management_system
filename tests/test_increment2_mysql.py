@@ -119,10 +119,10 @@ class Increment2MySQL(unittest.TestCase):
         self.assertNotIn("password_hash", login["user"])
         return uid, login["access_token"]
 
-    def event(self, capacity=2, method="PATCH"):
+    def event(self, capacity=2, method="PATCH", event_date="2032-05-12"):
         self.owner, self.organizer = self.account(organizer=True, method=method)
         self.title = "Park " + uuid4().hex
-        self.fields = dict(title=self.title, description="Collect litter", event_date="2032-05-12",
+        self.fields = dict(title=self.title, description="Collect litter", event_date=event_date,
                            location="Amman", required_capacity=capacity)
         created = self.api("POST", "events", 201, self.organizer, self.fields)
         self.assertGreater(created["event_id"], 0)
@@ -647,7 +647,8 @@ class Increment2MySQL(unittest.TestCase):
                     self.assertEqual(failure.exception.errno, 1452)
 
     def test_increment4_event_and_platform_statistics(self):
-        self.event(2)
+        # All tests share one schema, so date-bounded totals need a date no other test uses.
+        self.event(2, event_date="2033-03-17")
         volunteer_id, volunteer = self.account()
         application = self.api("POST", self.apply, 201, volunteer)
         self.api("PATCH", f"applications/{application['application_id']}/decision", 200,
@@ -673,7 +674,7 @@ class Increment2MySQL(unittest.TestCase):
         self.assertEqual((summary["total_users"], summary["total_events"],
                           summary["total_applications"], summary["total_volunteer_hours"]),
                          (expected[0], expected[1], expected[2], str(expected[3])))
-        bounded = self.api("GET", "admin/statistics?start_date=2032-05-12&end_date=2032-05-12", 200, admin)
+        bounded = self.api("GET", "admin/statistics?start_date=2033-03-17&end_date=2033-03-17", 200, admin)
         self.assertEqual((bounded["total_events"], bounded["total_applications"],
                           bounded["total_volunteer_hours"]), (2, 1, "2.75"))
         self.api("GET", "admin/statistics", 403, volunteer)
