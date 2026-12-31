@@ -66,7 +66,7 @@ For Docker Compose, run it inside the backend container while the stack is up:
 docker compose exec backend python src/backend/bootstrap_admin.py
 ```
 
-The command asks for a name, email, and password. The password is not displayed and is stored only as a salted hash. If an administrator already exists, the command changes nothing.
+The command asks for a name, email, and password (at most 1,024 characters, the same limit as login). The password is not displayed and is stored only as a salted hash. If an administrator already exists, the command changes nothing.
 
 Then sign in at the application's home page. To create an organizer, register a normal account and have the administrator change its role to Event Organizer. That user should then sign in again to see the organizer screens.
 

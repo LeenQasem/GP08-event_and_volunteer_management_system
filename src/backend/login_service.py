@@ -8,9 +8,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 try:
-    from .models import Role, User, UserSession
+    from .models import MAX_PASSWORD_LENGTH, Role, User, UserSession
 except ImportError:  # pragma: no cover - supports discovery from backend/
-    from models import Role, User, UserSession
+    from models import MAX_PASSWORD_LENGTH, Role, User, UserSession
 
 
 class LoginError(Exception):
@@ -159,7 +159,7 @@ class LoginService:
     def _validate_password(value: str | None) -> None:
         if not isinstance(value, str) or not value:
             raise InvalidLoginData("password is required")
-        if len(value) > 1024:
+        if len(value) > MAX_PASSWORD_LENGTH:
             raise InvalidLoginData("password is too long")
 
 

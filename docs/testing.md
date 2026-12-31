@@ -19,9 +19,9 @@ The requested command `python -m unittest discover -s src/backend -p "test_*.py"
 
 | Run | Passed | Skipped | Coverage / result |
 |---|---:|---:|---|
-| Current full unittest discovery | 231 | 28 | 259 discovered; zero failures/errors. FR-19/FR-21 service, route and offline aggregation tests included. |
-| Increment 4 live MySQL integration | Not run | Opt-in | `test_increment2_mysql.py::test_increment4_event_and_platform_statistics`; requires `RUN_INCREMENT2_MYSQL=1` and disposable MySQL credentials. |
-| Increment 4 SQL smoke | Not run | ? | `increment_4_smoke.sql` is read-only. `seed.sql` creates roles only; event and participation fixture rows are needed for FR-19 rows. |
+| Full unittest discovery at the v0.4.0 checkpoint | 231 | 28 | 259 discovered; zero failures/errors. FR-19/FR-21 service, route and offline aggregation tests included. |
+| Increment 4 live MySQL integration | Not run at this checkpoint; [passed later](#live-mysql-verification-31-december-2026) | Opt-in | `test_increment2_mysql.py::test_increment4_event_and_platform_statistics`; requires `RUN_INCREMENT2_MYSQL=1` and disposable MySQL credentials. |
+| Increment 4 SQL smoke | Not run at this checkpoint; [run later](#live-mysql-verification-31-december-2026) | ? | `increment_4_smoke.sql` is read-only. `seed.sql` creates roles only; event and participation fixture rows are needed for FR-19 rows. |
 
 The Increment 4 backend provides `GET /api/organizer/events/{event_id}/statistics` and `GET /api/admin/statistics`. Reports aggregate existing `users`, `events`, `event_applications`, and `attendance` rows; no report table is created. Date-bounded FR-21 application/attendance metrics follow the related event date, while user counts remain platform-wide. Both browser pages call the corresponding endpoints and render returned values.
 
@@ -46,12 +46,20 @@ The opt-in tests ran against a disposable MySQL 8.0.46 server.
 
 | Test level | Check | Result |
 |---|---|---|
-| Unit, service and route | Full discovery | 262 found; 234 passed; 28 opt-in tests skipped |
+| Unit, service and route | Full discovery | 264 found; 236 passed; 28 opt-in tests skipped |
 | Integration (API and MySQL) | `tests/test_increment2_mysql.py` | 27 of 27 passed |
 | Database | `tests.test_database.MySQLCheck` | 1 of 1 passed |
 | Database | SQL smoke scripts for Increments 1-4 | Ran without errors. The Increment 4 script ran on a seeded database with no events, so its totals were zero. |
 
 **Failure found and corrected:** the first run passed 26 of 27 integration tests. `test_increment4_event_and_platform_statistics` counted every event on 2032-05-12, a date that other tests in the shared schema also use. The test now uses its own date. The application code was correct.
+
+**Concurrency:** the 27 passing integration tests include nine race tests and one snapshot test on separate MySQL connections. They cover the last available place, capacity reduction, cancellation, approvals, task assignment, attendance and volunteer hours (NFR-04, NFR-9). They do not measure load.
+
+**After the PR #35 review:** the administrator setup command gained a 1,024-character password limit, the same as login, and two regression tests. This raised the offline total from 262 to 264. The offline suite was rerun after this change; the live MySQL tests were not.
+
+### Time zone verification
+
+MySQL sessions use UTC, and `formatTimestamp` in `events.js` converts API timestamps to the browser's local time (NFR-25). A scripted Node.js check of this function showed 13:59 UTC as 4:59 PM in Asia/Amman. This check is not part of the automated suite, and the display was not checked in a browser.
 
 There is no automated browser end-to-end suite. Browser workflows were verified manually, as recorded above.
 
@@ -96,7 +104,7 @@ $env:RUN_INCREMENT2_MYSQL = "0"
 python -m unittest discover -s tests -t . -p "test_*.py"
 ```
 
-The latest full discovery run found 262 tests, passed 234 and skipped 28 opt-in checks. The current environment does not include pytest. To run the single read-only MySQL check, configure the five [DB settings](../README.md#running-the-backend-locally) for a seeded local database in this shell.
+The latest full discovery run found 264 tests, passed 236 and skipped 28 opt-in checks. The current environment does not include pytest. To run the single read-only MySQL check, configure the five [DB settings](../README.md#running-the-backend-locally) for a seeded local database in this shell.
 
 ```powershell
 $env:RUN_MYSQL_CHECK = "1"

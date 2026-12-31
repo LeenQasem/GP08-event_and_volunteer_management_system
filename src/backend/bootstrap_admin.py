@@ -9,10 +9,10 @@ from typing import Any
 
 try:
     from .database import DatabaseError, connect
-    from .models import Role, User, hash_password
+    from .models import MAX_PASSWORD_LENGTH, Role, User, hash_password
 except ImportError:  # pragma: no cover - backend-dir test discovery
     from database import DatabaseError, connect
-    from models import Role, User, hash_password
+    from models import MAX_PASSWORD_LENGTH, Role, User, hash_password
 
 
 _ROLE_SQL = "SELECT role_id, role_name FROM roles WHERE role_name = ? FOR UPDATE"
@@ -40,6 +40,9 @@ def create_initial_admin(connection: Any, full_name: str, email: str, password: 
         raise ValueError("full_name must be nonempty and at most 150 characters")
     if not isinstance(email, str) or not _EMAIL_RE.fullmatch(email.strip()):
         raise ValueError("email must be a valid email address")
+    # Login rejects longer passwords, so such an administrator could never sign in.
+    if isinstance(password, str) and len(password) > MAX_PASSWORD_LENGTH:
+        raise ValueError(f"password must be at most {MAX_PASSWORD_LENGTH} characters")
     # Generate a secure hash before touching the database; plaintext is never
     # sent to SQL or retained by this helper.
     password_hash = hash_password(password)

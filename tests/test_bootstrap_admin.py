@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 import bootstrap_admin
+from login_service import InvalidLoginData, LoginService
 
 
 class BootstrapAdminCommandTests(unittest.TestCase):
@@ -38,6 +39,39 @@ class BootstrapAdminCommandTests(unittest.TestCase):
         self.assertEqual(code, 1)
         connect.assert_not_called()
         create.assert_not_called()
+
+
+class BootstrapAdminPasswordLimitTests(unittest.TestCase):
+    """The setup command must not accept a password that login would reject."""
+
+    def test_command_rejects_a_password_longer_than_login_accepts(self):
+        password = "x" * 1025
+        with self.assertRaises(InvalidLoginData):
+            LoginService._validate_password(password)
+        output = io.StringIO()
+        connection = MagicMock()
+        with patch("builtins.input", side_effect=["Site Admin", "admin@example.invalid"]), \
+                patch.object(bootstrap_admin, "getpass", side_effect=[password, password]), \
+                patch.object(bootstrap_admin, "connect", return_value=connection), \
+                redirect_stdout(output):
+            code = bootstrap_admin.main()
+        self.assertEqual(code, 1)
+        self.assertIn("at most 1024 characters", output.getvalue())
+        self.assertNotIn(password, output.getvalue())
+        connection.cursor.assert_not_called()
+        connection.commit.assert_not_called()
+
+    def test_longest_password_login_accepts_creates_the_administrator(self):
+        password = "x" * 1024
+        LoginService._validate_password(password)
+        connection = MagicMock()
+        cursor = connection.cursor.return_value
+        cursor.fetchone.side_effect = [(1, "Administrator"), (0,)]
+        cursor.lastrowid = 1
+        user = bootstrap_admin.create_initial_admin(
+            connection, "Site Admin", "admin@example.invalid", password)
+        self.assertEqual(user["email"], "admin@example.invalid")
+        connection.commit.assert_called_once_with()
 
 
 if __name__ == "__main__":

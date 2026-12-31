@@ -42,6 +42,10 @@ def _require_matching_timezone_awareness(*values: datetime | None) -> None:
         raise ValueError("datetime values must be consistently timezone-aware or timezone-naive")
 
 
+# Longest password login accepts; account creation must not exceed it.
+MAX_PASSWORD_LENGTH = 1024
+
+
 def hash_password(password: str) -> str:
     """Return a salted scrypt password hash; plaintext is never retained."""
     if not isinstance(password, str) or not password:
