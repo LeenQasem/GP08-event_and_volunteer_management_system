@@ -54,7 +54,10 @@
   function roleName() { return user?.role?.role_name || ''; }
   function formatTimestamp(isoString) {
     let date;
-    try { date = new Date(isoString); }
+    // The API sends UTC timestamps without an offset; a bare value would be read as local time.
+    const value = String(isoString ?? '');
+    const hasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
+    try { date = new Date(value.includes('T') && !hasOffset ? `${value}Z` : value); }
     catch { return String(isoString ?? ''); }
     if (!isoString || Number.isNaN(date.getTime())) return String(isoString ?? '');
     const options = {
