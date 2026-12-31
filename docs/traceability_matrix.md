@@ -45,11 +45,11 @@ All eight participation operations share `app.py`, `controllers.py`, `rbac.py` a
 | Requirement ID | Design / architecture mapping | Implementation or operational artifacts | Verification evidence | Status |
 |---|---|---|---|---|
 | NFR-01 | Auth and request paths in C3 Increment 1-4 | WSGI services/routes | No 95th-percentile load measurement | Not performance-verified |
-| NFR-02 | Database/deployment diagrams and OPS-01 | No scheduled backup implementation/configuration | No retention or backup exercise | Deployment work |
-| NFR-03 | Deployment/recovery view and OPS-02 | No recovery automation documented in backend | No four-hour restore exercise | Deployment work |
+| NFR-02 | Database/deployment diagrams and OPS-01 | No scheduled backup implementation/configuration | No retention or backup exercise | Not implemented |
+| NFR-03 | Deployment/recovery view and OPS-02 | No recovery automation documented in backend | No four-hour restore exercise | Not implemented |
 | NFR-04 | Event/application/attendance sequence and C3 diagrams | Transactional service locks | Race/snapshot tests in `test_increment2_mysql.py` (opt-in) | Backend concurrency scenarios tested; latest live suite not run |
 | NFR-05 | WSGI error boundary and service layers | Sanitized `app.py` errors and safe service exceptions | `test_api_routes.py` plus service error tests | Covered request failures tested |
-| NFR-6* | C4 Increment 4 platform context; source describes 500 concurrent users | No load-scaling configuration claimed | Load test not run | Deployment verification needed; source label malformed |
+| NFR-6 | C4 Increment 4 platform context; source describes 500 concurrent users | No load-scaling configuration claimed | Load test not run | Deployment verification needed |
 | NFR-7 | C4 context and database capacity | MySQL schema; no scale benchmark | 10k/5k/100k volume test not run | Not scale-verified |
 | NFR-8 | C4/deployment horizontal scaling design | No production autoscaling configuration | No scale-out test | Deployment work |
 | NFR-9 | Increment 2/3 event/application sequence and ERD | `EventService`, `ApplicationService`, event/application constraints | Capacity and race tests in `test_event_management.py`, `test_application_service.py`, opt-in MySQL tests | Implemented; MySQL race checks are opt-in |
@@ -57,7 +57,7 @@ All eight participation operations share `app.py`, `controllers.py`, `rbac.py` a
 | NFR-11 | Deployment diagram | HTTPS/TLS and at-rest protection are deployment controls, not local API guarantees | No production transport/storage review | Deployment work |
 | NFR-12 | RBAC in C3/CD and protected workflow sequences | `rbac.py`, controllers and ownership-scoped services through FR-21 | RBAC, service, API and opt-in MySQL tests | Implemented for covered operations |
 | NFR-13 | Input-validation activities and service boundaries | Registration, event, application, attendance and analytics validators; parameterized SQL | Corresponding model/service/API tests, including date validation | Covered input validation tested; security review remains |
-| NFR-14 | Security/audit concern in requirements | No comprehensive security audit-event subsystem | No audit completeness test | Not implemented/verified |
+| NFR-14 | Security/audit concern in requirements | No comprehensive security audit-event subsystem | No audit completeness test | Not implemented|
 | NFR-15 | User/account model and administrator user management | Minimal account fields and admin account operations | User management tests; no privacy-policy/deletion audit | Partial; policy compliance needs review |
 | NFR-16 | Responsive UI design | Existing static UI covers Increments 1-3; Increment 4 Administrator panel structure added | No automated viewport sweep | Frontend structure implemented; 320px/browser evidence pending |
 | NFR-17 | Shared role and workflow terminology in use cases | Common API/domain vocabulary | No formal cross-role consistency test | Review pending |
@@ -70,7 +70,12 @@ All eight participation operations share `app.py`, `controllers.py`, `rbac.py` a
 | NFR-24 | Database/connection abstraction and deployment diagrams | MySQL Connector/Python boundary and schema scripts | No cross-host migration/restore exercise | Portability exercise pending |
 | NFR-25 | DATE, UTC session and date-filter query design | Event dates use MySQL DATE; DB sessions set UTC; FR-21 bounds validate ISO dates | Backend date tests and MySQL timestamp checks; browser timezone presentation not audited | Backend handling implemented; UI timezone verification pending |
 
-* `docs/requirements.md` labels the 500-concurrent-user requirement `NFR-6: NFR-10`. The matrix preserves the source label `NFR-6*` and notes the malformed identifier; NFR-10 remains the separate password-hashing requirement.
+### NFR gaps in v1.0.1
+
+- **Not implemented:** NFR-02 (automated backups), NFR-03 (backup restoration; four-hour recovery untested), NFR-14 (audit log; the code only logs unhandled errors).
+- **Partly implemented:** NFR-11 (at-rest protection unverified), NFR-13 (no full security review), NFR-15 (no account deletion in the backend), NFR-18, NFR-20 (no performance or background-process logs), NFR-22 (no backup procedure), NFR-25 (UI time zones unchecked).
+- **Not tested or measured:** NFR-01, NFR-6, NFR-7, NFR-8, NFR-16, NFR-17, NFR-23, NFR-24.
+- **MySQL concurrency tests not currently runnable:** NFR-04, and the race tests for NFR-9.
 
 ## Increment 2 Non-Functional Requirement Traceability
 
