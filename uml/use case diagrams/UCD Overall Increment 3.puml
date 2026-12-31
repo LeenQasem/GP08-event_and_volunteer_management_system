@@ -1,4 +1,4 @@
-@startuml use_case
+@startuml UCD Overall Increment 3
  title Overall Use Cases through Increment 3
  left to right direction
  skinparam shadowing false
@@ -16,7 +16,6 @@
  actor Administrator as Admin
  actor "Event Organizer" as Organizer
  actor Volunteer
- actor "Email Service" as Email
  Admin --|> User
  Organizer --|> User
  Volunteer --|> User
@@ -66,7 +65,6 @@
  Organizer -- UC05View
  Organizer -- UC05Decide
  Volunteer -- UC05Status
- Email -- UC05Decide
  Organizer -- UC06Assign
  Volunteer -- UC06Tasks
  Organizer -- UC06Record

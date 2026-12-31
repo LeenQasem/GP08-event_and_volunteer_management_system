@@ -1,4 +1,4 @@
-@startuml use_case
+@startuml UCD Overall Increment 4
  title Overall Use Cases through Increment 4
  left to right direction
  skinparam shadowing false
@@ -67,6 +67,9 @@
  Visitor -- UC04Browse
  Visitor -- UC04Search
  Visitor -- UC04Details
+ Volunteer -- UC04Browse
+ Volunteer -- UC04Search
+ Volunteer -- UC04Details
  Volunteer -- UC04Apply
  Organizer -- UC05View
  Organizer -- UC05Decide
