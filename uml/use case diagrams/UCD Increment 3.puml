@@ -9,7 +9,7 @@
  }
  actor "Event Organizer" as Organizer
  actor Volunteer
- actor "Email Service" as Email
+ actor "Email Service\n(planned, not implemented)" as Email
  rectangle "Volunteer Management System" {
    package "UC05 — Applications" {
      usecase "View Event Applications\n(FR-11)" as UC05View

@@ -9,7 +9,7 @@ from unittest.mock import Mock
 
 from app import create_app, create_app_from_connection
 from rbac import AuthorizationError
-from user_management_service import UnauthorizedUserManagement
+from user_management_service import AccountInUse, EmailAlreadyInUse, UnauthorizedUserManagement
 
 
 class FakeAuth:
@@ -32,12 +32,24 @@ class FakeAuth:
 
 
 class FakeAdmin:
-    def view_users(self, token):
+    def view_users(self, token, **page):
+        self.page = page
         if not token:
             raise AuthorizationError("authentication is required")
         if token != "admin-token":
             raise UnauthorizedUserManagement("administrator access is required")
         return [{"user_id": 3, "full_name": "A", "email": "a@example.com", "role": {"role_name": "Volunteer"}}]
+
+    def update_user(self, token, user_id, changes):
+        self.view_users(token)
+        if changes.get("email") == "taken@example.com":
+            raise EmailAlreadyInUse("email address is already in use")
+        return {"user_id": user_id, **changes}
+
+    def delete_user(self, token, user_id):
+        self.view_users(token)
+        if user_id == 4:
+            raise AccountInUse("account has event or participation records and cannot be deleted")
 
     def assign_role(self, token, user_id, role):
         if not token:
@@ -151,7 +163,7 @@ class ApiRouteTests(unittest.TestCase):
 
     def request(self, method, path, body=None, token=None):
         raw = json.dumps(body).encode() if body is not None else b""
-        environ = {"REQUEST_METHOD": method, "PATH_INFO": path, "CONTENT_LENGTH": str(len(raw)),
+        environ = {"REQUEST_METHOD": method, "PATH_INFO": path.partition("?")[0], "QUERY_STRING": path.partition("?")[2], "CONTENT_LENGTH": str(len(raw)),
                    "wsgi.input": io.BytesIO(raw), "CONTENT_TYPE": "application/json"}
         if token:
             environ["HTTP_AUTHORIZATION"] = f"Bearer {token}"
@@ -181,6 +193,22 @@ class ApiRouteTests(unittest.TestCase):
         result = self.request("GET", "/api/admin/users", token="admin-token")
         self.assertTrue(result["status"].startswith("200"))
         self.assertIn(b"Volunteer", result["body"])
+
+    def test_admin_list_accepts_paging(self):
+        self.assertTrue(self.request("GET", "/api/admin/users?limit=100&offset=200", token="admin-token")["status"].startswith("200"))
+        for query in ("limit=x", "offset=-1", "page=2"):
+            with self.subTest(query=query):
+                self.assertTrue(self.request("GET", "/api/admin/users?" + query, token="admin-token")["status"].startswith("400"))
+
+    def test_admin_updates_and_deletes_accounts(self):
+        path = "/api/admin/users/3"
+        for method in ("PATCH", "DELETE"):
+            self.assertTrue(self.request(method, path, {})["status"].startswith("401"))
+            self.assertTrue(self.request(method, path, {}, "user-token")["status"].startswith("403"))
+        self.assertTrue(self.request("PATCH", path, {"full_name": "B"}, "admin-token")["status"].startswith("200"))
+        self.assertTrue(self.request("PATCH", path, {"email": "taken@example.com"}, "admin-token")["status"].startswith("409"))
+        self.assertTrue(self.request("DELETE", path, token="admin-token")["status"].startswith("200"))
+        self.assertTrue(self.request("DELETE", "/api/admin/users/4", token="admin-token")["status"].startswith("409"))
 
     def test_validation_and_authentication_errors(self):
         self.assertTrue(self.request("POST", "/api/auth/register", {})["status"].startswith("400"))

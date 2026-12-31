@@ -92,13 +92,13 @@ Automated backup and recovery are operational requirements described separately 
 | Use Case Name | Manage User Accounts |
 | Primary Actor | Administrator |
 | Secondary Actors | None specified |
-| Description | Allows an Administrator to update a selected user account or perform an account management action. |
+| Description | Allows an Administrator to view accounts, edit a name or email, and delete an account. |
 | Preconditions | The actor is authenticated and has the Administrator role. The selected account exists. |
-| Postconditions | The account is updated and confirmation is provided. |
-| Main Success Scenario | 1. **Administrator:** Selects a user by ID and supplies account information or a management action. <br>2. **System:** Verifies administrator authorization. <br>3. **System:** Updates the selected account. <br>4. **System:** Confirms the update. |
-| Alternative Flows | The requirements permit account information changes or a management action but do not define the specific actions. |
-| Exception Flows | **At step 2:** If the actor is not authorized, account management is denied. Exact response unspecified. |
-| Related Functional Requirements | FR-20; FR-04 applies as a protected operation. |
+| Postconditions | The account is updated or deleted, and confirmation is provided. |
+| Main Success Scenario | 1. **Administrator:** Opens the account list and selects an account. <br>2. **System:** Verifies administrator authorization. <br>3. **Administrator:** Changes the name or email, or chooses to delete the account and confirms. <br>4. **System:** Updates or deletes the account. <br>5. **System:** Confirms the result. |
+| Alternative Flows | Role changes are described in User Roles Management. |
+| Exception Flows | **At step 2:** If the actor is not authorized, account management is denied. <br>**At step 4:** If the email is already in use, nothing is changed. If the account is the administrator's own, or has events or participation records, it is not deleted. |
+| Related Functional Requirements | FR-20; FR-04 applies as a protected operation. NFR-15 covers deletion of personal data. |
 
 ### UC03 - Event Management
 

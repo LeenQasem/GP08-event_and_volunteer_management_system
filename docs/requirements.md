@@ -229,7 +229,7 @@
 - **NFR-11:** The system shall encrypt sensitive data in transit using HTTPS/TLS and shall protect sensitive data at rest using appropriate encryption or equivalent access controls.
 - **NFR-12:** The system shall enforce role-based authorization for every protected operation and shall prevent users from accessing or modifying data belonging to unauthorized users or organizations.
 - **NFR-13:** The system shall validate and sanitize user input to protect against common web vulnerabilities, including injection, cross-site scripting, and cross-site request forgery.
-- **NFR-14:** The system shall record security-relevant events, including successful and failed logins, authorization failures, account changes, and administrative actions, in an audit log.
+- **NFR-14:** The system shall record security-relevant events, including successful and failed logins, authorization failures, account changes, and administrative actions, in an audit log. **Partly implemented in v1.0.1**: these events are written to the server's log output. There is no separate stored audit log or retention period.
 - **NFR-15:** The system shall collect only personal information necessary for event and volunteer management and shall provide authorized administrators with the ability to manage or delete personal data in accordance with applicable privacy policies.
 
 ### 2.5 Usability and Accessibility

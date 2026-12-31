@@ -4,11 +4,11 @@ from contextlib import closing, suppress
 from decimal import Decimal
 
 if __package__:
-    from .event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData
+    from .event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData, require_event_owner
     from .models import ApplicationStatus, Attendance, AttendanceStatus, VolunteerParticipationSummary
     from .rbac import AuthorizationError, UserRole, require_role
 else:
-    from event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData
+    from event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData, require_event_owner
     from models import ApplicationStatus, Attendance, AttendanceStatus, VolunteerParticipationSummary
     from rbac import AuthorizationError, UserRole, require_role
 
@@ -140,6 +140,30 @@ class AttendanceService:
                 return Decimal(total).quantize(Decimal("0.01"))
         except Exception as error:
             raise EventDatabaseError("volunteer hours could not be calculated") from error
+
+    def view_event_attendance(self, actor, event_id):
+        """List saved attendance and hours for one of the organizer's own events."""
+        organizer = require_role(actor, UserRole.EVENT_ORGANIZER)
+        if organizer.user_id is None:
+            raise AuthorizationError("authentication is required")
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                require_event_owner(cursor, organizer.user_id, event_id)
+                cursor.execute("""SELECT attendance_id, event_id, volunteer_user_id, attendance_status, hours
+                    FROM attendance WHERE event_id = ? ORDER BY attendance_id""", (event_id,))
+                records = []
+                for row in cursor.fetchall():
+                    row = row if isinstance(row, dict) else dict(zip(_COLUMNS, row))
+                    record = Attendance.from_record(row).to_dict()
+                    record["hours"] = record["hours"].quantize(Decimal("0.01"))
+                    records.append(record)
+                return records
+        except (AuthorizationError, EventNotFound, InvalidEventData):
+            raise
+        except Exception as error:
+            with suppress(Exception):
+                self._connection.rollback()
+            raise EventDatabaseError("event attendance could not be retrieved") from error
 
     def view_attendance_and_hours(self, actor):
         volunteer = require_role(actor, UserRole.VOLUNTEER)

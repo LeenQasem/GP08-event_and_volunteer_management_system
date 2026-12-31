@@ -2,18 +2,20 @@
 
 from contextlib import closing
 from http import HTTPStatus
+import logging
 import os
 
 if __package__:
-    from .app import _respond, create_app, create_app_from_connection
+    from .app import STATIC_ASSETS, _respond, create_app, create_app_from_connection
     from .database import DatabaseError, connect
 else:
-    from app import _respond, create_app, create_app_from_connection
+    from app import STATIC_ASSETS, _respond, create_app, create_app_from_connection
     from database import DatabaseError, connect
 
 
 def application(environ, start_response):
-    if environ.get("PATH_INFO") == "/" and environ.get("REQUEST_METHOD") == "GET":
+    # Pages and their assets must load even when the database is unavailable.
+    if environ.get("REQUEST_METHOD") == "GET" and environ.get("PATH_INFO") in {"/", *STATIC_ASSETS}:
         return create_app(None, None)(environ, start_response)
     try:
         connection = connect()
@@ -50,5 +52,6 @@ if __name__ == "__main__":
         raise SystemExit(str(error)) from None
     from waitress import serve
 
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     print(f"Event & Volunteer Management API listening at http://{host}:{port}/")
     serve(application, host=host, port=port)

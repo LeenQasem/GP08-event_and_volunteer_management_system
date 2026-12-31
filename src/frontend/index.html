@@ -243,6 +243,8 @@
     .user-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, .8fr) auto; gap: 9px; align-items: center; padding: 11px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
     .user-name { overflow-wrap: anywhere; font-size: 13px; font-weight: 600; }
     .user-email { overflow-wrap: anywhere; color: var(--muted); font-size: 11px; }
+    .user-row input { min-height: 39px; width: 100%; margin-bottom: 6px; padding: 7px; border: 1px solid var(--border); border-radius: 9px; color: var(--ink); background: #FFFFFF; font: inherit; font-size: 12px; }
+    .user-actions { display: flex; flex-wrap: wrap; gap: 9px; grid-column: 1 / -1; }
     .user-row select { min-height: 39px; padding: 7px; font-size: 12px; }
     .statistics-panel { margin-top: 22px; padding-top: 19px; border-top: 1px solid #E9E5DE; }
     .statistics-panel h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.025em; }
@@ -339,7 +341,7 @@
         <div class="user-line"><span id="account-email"></span><span class="role-pill" id="account-role"></span></div>
         <p class="switch-copy"><a class="load-button" href="/events.html">Explore and manage events</a></p>
         <div class="admin-panel" id="admin-panel" hidden>
-          <h2>User management</h2><p>View accounts and manage roles.</p><button class="load-button" id="load-users" type="button">Load users</button><div class="user-list" id="user-list" aria-live="polite"></div>
+          <h2>User management</h2><p>View, edit or delete accounts and manage roles.</p><button class="load-button" id="load-users" type="button">Load users</button><div class="user-list" id="user-list"></div><button class="load-button" id="more-users" type="button" hidden>Load more users</button>
           <section class="statistics-panel" aria-labelledby="statistics-title">
             <h2 id="statistics-title">Overall platform statistics</h2>
             <p>Review platform summaries with an optional event date range.</p>
@@ -513,20 +515,28 @@
           else showNotice(accountNotice, error.message, 'error');
         } finally { $('logout').disabled = false; }
       });
-      $('load-users').addEventListener('click', async () => {
-        const button = $('load-users');
+      const USERS_PER_PAGE = 100;
+      let loadedUsers = 0;
+      async function loadUsers(button, restart) {
+        const label = button.textContent;
+        if (restart) loadedUsers = 0;
         button.disabled = true;
         button.textContent = 'Loading…';
         showNotice(accountNotice, '');
         try {
-          const data = await api('/api/admin/users');
-          renderUsers(data.users || []);
-          showNotice(accountNotice, `${(data.users || []).length} accounts loaded.`, 'success');
+          const data = await api(`/api/admin/users?limit=${USERS_PER_PAGE}&offset=${loadedUsers}`);
+          const users = data.users || [];
+          renderUsers(users, restart);
+          loadedUsers += users.length;
+          $('more-users').hidden = users.length < USERS_PER_PAGE;
+          showNotice(accountNotice, `${loadedUsers} accounts loaded.`, 'success');
         } catch (error) {
           if (error.status === 401) { leaveAccount(); showNotice(notice, 'Your session has ended. Sign in again.', 'warning'); }
           else showNotice(accountNotice, error.status === 403 ? 'Administrator access is required to manage accounts.' : error.message, 'error');
-        } finally { button.disabled = false; button.textContent = 'Load users'; }
-      });
+        } finally { button.disabled = false; button.textContent = label; }
+      }
+      $('load-users').addEventListener('click', event => loadUsers(event.currentTarget, true));
+      $('more-users').addEventListener('click', event => loadUsers(event.currentTarget, false));
       function showStatisticsState(message, kind = '') {
         const status = $('statistics-status');
         status.textContent = message;
@@ -606,9 +616,53 @@
           button.removeAttribute('aria-busy');
         }
       });
-      function renderUsers(users) {
+      function showManagementError(error) {
+        if (error.status === 401) { leaveAccount(); showNotice(notice, 'Your session has ended. Sign in again.', 'warning'); }
+        else showNotice(accountNotice, error.status === 403 ? 'Administrator access is required to manage accounts.' : error.message, 'error');
+      }
+      function userActions(user, row, info, name, email) {
+        const actions = document.createElement('div');
+        actions.className = 'user-actions';
+        const edit = document.createElement('button');
+        const remove = document.createElement('button');
+        for (const [button, text] of [[edit, 'Edit details'], [remove, 'Delete account']]) {
+          button.type = 'button'; button.className = 'save-button'; button.textContent = text; actions.append(button);
+        }
+        let fields = null;
+        edit.addEventListener('click', async () => {
+          if (!fields) {
+            fields = [['Name', user.full_name, 150], ['Email', user.email, 254]].map(([label, value, max]) => {
+              const input = document.createElement('input');
+              input.value = value; input.maxLength = max; input.setAttribute('aria-label', `${label} for ${user.full_name}`);
+              return input;
+            });
+            info.replaceChildren(...fields); edit.textContent = 'Save details'; fields[0].focus();
+            return;
+          }
+          edit.disabled = true;
+          try {
+            const saved = await api(`/api/admin/users/${encodeURIComponent(user.user_id)}`, { method: 'PATCH', body: JSON.stringify({ full_name: fields[0].value, email: fields[1].value }) });
+            Object.assign(user, { full_name: saved.full_name, email: saved.email });
+            name.textContent = user.full_name; email.textContent = user.email;
+            info.replaceChildren(name, email); fields = null; edit.textContent = 'Edit details';
+            showNotice(accountNotice, `Account updated for ${user.full_name}.`, 'success');
+          } catch (error) { showManagementError(error); }
+          finally { edit.disabled = false; }
+        });
+        remove.addEventListener('click', async () => {
+          if (!window.confirm(`Permanently delete the account of ${user.full_name}? This cannot be undone.`)) return;
+          remove.disabled = true;
+          try {
+            await api(`/api/admin/users/${encodeURIComponent(user.user_id)}`, { method: 'DELETE' });
+            row.remove(); loadedUsers -= 1;
+            showNotice(accountNotice, `Account deleted for ${user.full_name}.`, 'success');
+          } catch (error) { remove.disabled = false; showManagementError(error); }
+        });
+        return actions;
+      }
+      function renderUsers(users, restart) {
         const list = $('user-list');
-        list.replaceChildren();
+        if (restart) list.replaceChildren();
         users.forEach(user => {
           const row = document.createElement('div');
           row.className = 'user-row';
@@ -643,7 +697,7 @@
               if (error.status === 401) { leaveAccount(); showNotice(notice, 'Your session has ended. Sign in again.', 'warning'); }
             } finally { save.disabled = false; }
           });
-          row.append(info, select, save);
+          row.append(info, select, save, userActions(user, row, info, name, email));
           list.append(row);
         });
       }

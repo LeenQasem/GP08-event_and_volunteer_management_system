@@ -1,71 +1,73 @@
 @startuml
 title Increment 2 - Edit and Cancel Event (FR-06) - Low-Level Sequence
 autonumber
+hide footbox
 actor "Event Organizer" as Organizer
 participant ":EventController" as Controller
-participant ":User" as User
+participant "RBAC guard\n(rbac.py)" as Guard
+participant ":EventService" as Service
 participant ":Event" as Event
 database "MySQL persistence" as DB
 
-Organizer -> Controller : editEvent(actor, eventId, updatedDetails) / cancelEvent(actor, eventId)
+Organizer -> Controller : edit_event(token, event_id, payload)
 activate Controller
-Controller -> Controller : Validate authenticated actor
-alt Actor is authenticated
-    Controller -> User : hasRole(EVENT_ORGANIZER)
-    activate User
-    User --> Controller : true / false
-    deactivate User
-    alt Actor has EVENT_ORGANIZER role
-        Controller -> DB : SELECT event WHERE eventId
-        activate DB
-        DB --> Controller : Event / not found
-        deactivate DB
-        alt Event exists
-            Controller -> Event : Check organizer ownership (actor.id)
-            activate Event
-            Event --> Controller : owned / not owned
-            deactivate Event
-            alt Actor owns event
-                alt Edit path
-                    Controller --> Organizer : Current event details
-                    Organizer -> Controller : editEvent(actor, eventId, updatedDetails)
-                    Controller -> Controller : Validate required fields and capacity > 0 integer
-                    alt Updated details are valid
-                        Controller -> Event : updateDetails(title, description, date, location, capacity)
-                        activate Event
-                        Event --> Controller : Updated Event
-                        deactivate Event
-                        Controller -> DB : UPDATE event details
-                        activate DB
-                        DB --> Controller : Update saved
-                        deactivate DB
-                        Controller --> Organizer : Event updated
-                    else Validation fails
-                        Controller --> Organizer : Validation errors; changes not saved
-                    end
-                else Cancel path
-                    Organizer -> Controller : cancelEvent(actor, eventId)
-                    Controller -> Event : cancel()
-                    activate Event
-                    Event --> Controller : Event (status = Cancelled)
-                    deactivate Event
-                    Controller -> DB : UPDATE event status = Cancelled
-                    activate DB
-                    DB --> Controller : Cancellation saved
-                    deactivate DB
-                    Controller --> Organizer : Event cancelled
-                end
-            else Actor does not own event
-                Controller --> Organizer : Access denied
-            end
-        else Event not found
-            Controller --> Organizer : Event not found
+Controller -> Guard : authenticate_and_require_role(login_service, token, EVENT_ORGANIZER)
+Guard --> Controller : acting User / AuthorizationError
+alt Not signed in or wrong role
+    Controller --> Organizer : 401 / 403
+else Authorized
+    Controller -> Service : edit_event(actor, event_id, payload)
+    activate Service
+    Service -> DB : Lock the event row (FOR UPDATE)
+    DB --> Service : Event record / none
+    alt Event missing, owned by someone else or already Cancelled
+        Service -> DB : rollback()
+        Service --> Controller : EventNotFound / AuthorizationError / EventConflict
+        Controller --> Organizer : 404 / 403 / 409
+    else Owned Open event
+        Service -> Event : Apply and validate the changes
+        opt Required capacity is reduced
+            Service -> DB : Count Pending and Approved applications (FOR UPDATE)
+            DB --> Service : Reserved places
         end
-    else Role is not EVENT_ORGANIZER
-        Controller --> Organizer : Access denied
+        alt Invalid details or capacity below reserved places
+            Service -> DB : rollback()
+            Service --> Controller : InvalidEventData / EventConflict
+            Controller --> Organizer : 400 / 409
+        else Valid
+            Service -> DB : UPDATE event, then commit()
+            Service --> Controller : Updated event
+            Controller --> Organizer : 200 event
+        end
     end
-else Actor is unauthenticated
-    Controller --> Organizer : Authentication required
+    deactivate Service
+end
+deactivate Controller
+
+Organizer -> Controller : cancel_event(token, event_id, payload)
+activate Controller
+Controller -> Guard : authenticate_and_require_role(login_service, token, EVENT_ORGANIZER)
+Guard --> Controller : acting User / AuthorizationError
+alt Not signed in or wrong role
+    Controller --> Organizer : 401 / 403
+else Authorized
+    Controller -> Service : cancel_event(actor, event_id)
+    activate Service
+    Service -> DB : Lock the event row (FOR UPDATE)
+    DB --> Service : Event record / none
+    alt Event missing or owned by someone else
+        Service -> DB : rollback()
+        Service --> Controller : EventNotFound / AuthorizationError
+        Controller --> Organizer : 404 / 403
+    else Owned event
+        opt Event is still Open
+            Service -> DB : UPDATE status = Cancelled
+        end
+        Service -> DB : commit()
+        Service --> Controller : Cancelled event
+        Controller --> Organizer : 200 event
+    end
+    deactivate Service
 end
 deactivate Controller
 @enduml

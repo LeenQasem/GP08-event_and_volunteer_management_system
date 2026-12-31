@@ -1,27 +1,21 @@
 @startuml
 title Increment 2 - Search Events (FR-08) - Low-Level Sequence
 autonumber
+hide footbox
 actor Volunteer
 participant ":EventExplorationController" as Controller
-participant ":Event" as Event
+participant ":EventExplorationService" as Service
 database "MySQL persistence" as DB
 
-Volunteer -> Controller : searchEvents(query, date?, location?)
+Volunteer -> Controller : search_events(q, date?, location?)
 activate Controller
-Controller -> Controller : Process search text
-Controller -> DB : Search title, description, date, location
-activate DB
-DB --> Controller : Candidate events
-deactivate DB
-loop For each candidate event
-    Controller -> Event : isOpenForApplications()
-    activate Event
-    Event --> Controller : true / false
-    Controller -> Event : hasAvailableCapacity()
-    Event --> Controller : true / false
-    deactivate Event
-    Controller -> Controller : Keep only Open events with available capacity
-end
-Controller --> Volunteer : List<Event> (matching eligible results)
+Controller -> Service : search_events(query, event_date, location)
+activate Service
+Service -> Service : Validate the keyword and filters
+Service -> DB : SELECT Open events with free places whose title or\ndescription matches, filtered by date and location
+DB --> Service : Matching rows
+Service --> Controller : List of matching events
+deactivate Service
+Controller --> Volunteer : 200 event list (may be empty)
 deactivate Controller
 @enduml

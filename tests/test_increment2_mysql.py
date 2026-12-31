@@ -177,6 +177,58 @@ class Increment2MySQL(unittest.TestCase):
                 self.assertEqual(self.rows("SELECT r.role_name FROM users u JOIN roles r ON u.role_id=r.role_id "
                                            "WHERE u.user_id=?", (uid,)), [("Volunteer",)])
 
+    def test_admin_edits_and_deletes_accounts(self):
+        admin = self.api("POST", "auth/login", 200, data=self.admin)
+        token, admin_id = admin["access_token"], admin["user"]["user_id"]
+        uid, volunteer = self.account()
+        path, email = f"admin/users/{uid}", uuid4().hex + "@example.invalid"
+        self.api("PATCH", path, 403, volunteer, {"full_name": "No"})
+        saved = self.api("PATCH", path, 200, token, {"full_name": "New Name", "email": email})
+        self.assertEqual((saved["full_name"], saved["email"]), ("New Name", email))
+        self.api("PATCH", path, 409, token, {"email": self.admin["email"]})
+        self.api("PATCH", path, 400, token, {"role_id": 1})
+        self.api("DELETE", f"admin/users/{admin_id}", 400, token)
+        self.api("DELETE", path, 200, token)
+        self.api("DELETE", path, 404, token)
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM user_sessions WHERE user_id=?", (uid,)), [(0,)])
+        self.api("GET", "me/tasks", 401, volunteer)
+
+        self.event()
+        applicant, applicant_token = self.account()
+        self.api("POST", self.apply, 201, applicant_token)
+        for user_id in (self.owner, applicant):
+            self.api("DELETE", f"admin/users/{user_id}", 409, token)
+        first = self.api("GET", "admin/users?limit=1", 200, token)["users"]
+        second = self.api("GET", "admin/users?limit=1&offset=1", 200, token)["users"]
+        self.assertEqual((len(first), len(second)), (1, 1))
+        self.assertLess(first[0]["user_id"], second[0]["user_id"])
+
+    def test_organizer_reloads_saved_tasks_and_attendance(self):
+        self.event()
+        uid, volunteer = self.account()
+        saved = self.api("POST", self.apply, 201, volunteer)
+        tasks, attendance = self.path + "/tasks", self.path + "/attendance"
+        self.assertEqual(self.api("GET", tasks, 200, self.organizer), {"tasks": []})
+        self.assertEqual(self.api("GET", attendance, 200, self.organizer), {"attendance_records": []})
+        self.api("PATCH", f"applications/{saved['application_id']}/decision", 200, self.organizer,
+                 {"decision": "Approved"})
+        task = self.api("POST", tasks, 201, self.organizer,
+                        {"volunteer_user_id": uid, "task_name": "Setup", "task_description": "Chairs"})
+        record = self.api("PUT", f"{attendance}/{uid}", 200, self.organizer, {"attendance_status": "Present"})
+        self.api("PATCH", f"{attendance}/{uid}/hours", 200, self.organizer, {"hours": "2.5"})
+        self.assertEqual(self.api("GET", tasks, 200, self.organizer)["tasks"],
+                         [dict(task, full_name="Test User")])
+        self.assertEqual(self.api("GET", attendance, 200, self.organizer)["attendance_records"],
+                         [dict(record, hours="2.50")])
+        _, other = self.account(organizer=True)
+        for path in (tasks, attendance):
+            self.api("GET", path, 401)
+            self.api("GET", path, 403, volunteer)
+            self.api("GET", path, 403, other)
+        self.api("GET", f"events/{2**63}/tasks", 404, self.organizer)
+        with self.assertRaises(mysql.connector.Error):
+            self.rows("UPDATE attendance SET attendance_status='Maybe' WHERE volunteer_user_id=?", (uid,))
+
     def test_access_and_ownership(self):
         self.event()
         _, other = self.account(organizer=True)

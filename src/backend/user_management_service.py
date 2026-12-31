@@ -33,6 +33,10 @@ class EmailAlreadyInUse(UserManagementError):
     """The requested email is already assigned to another account."""
 
 
+class AccountInUse(UserManagementError):
+    """The account owns events or participation records and cannot be deleted."""
+
+
 class UserManagementDatabaseError(UserManagementError):
     """Persistence failed; database details are deliberately hidden."""
 
@@ -52,6 +56,7 @@ _SELECT_ALL = (
 _EMAIL_OWNER = "SELECT user_id FROM users WHERE email = ? AND user_id <> ?"
 _UPDATE_PROFILE = "UPDATE users SET full_name = ?, email = ? WHERE user_id = ?"
 _ROLE_SQL = "SELECT role_id, role_name FROM roles WHERE role_name = ?"
+_DELETE_USER = "DELETE FROM users WHERE user_id = ?"
 _ASSIGN_ROLE_SQL = "UPDATE users SET role_id = ? WHERE user_id = ?"
 
 
@@ -138,6 +143,21 @@ class UserManagementService:
         self._query(_UPDATE_PROFILE, (name, email, target), commit=True)
         return self._fetch_one(target)
 
+    def update_user(self, acting_user: User | None, target_user_id: int, changes: dict[str, Any]) -> dict[str, Any]:
+        """FR-20: an administrator edits another account's name or email."""
+        self._require_admin_user(acting_user)
+        return self.update_profile(target_user_id, changes, actor_id=acting_user.user_id,
+                                   actor_role="Administrator")
+
+    def delete_user(self, acting_user: User | None, target_user_id: int) -> None:
+        """FR-20/NFR-15: delete an account that has no event or participation records."""
+        self._require_admin_user(acting_user)
+        target = self._validate_id(target_user_id, "target_user_id")
+        if target == acting_user.user_id:
+            raise InvalidUserManagementData("administrators cannot delete their own account")
+        self._fetch_record(target)
+        self._query(_DELETE_USER, (target,), commit=True)
+
     def _fetch_one(self, user_id: int) -> dict[str, Any]:
         record = self._fetch_record(user_id)
         role = Role.from_record({"role_id": record["role_id"], "role_name": record["role_name"]})
@@ -173,6 +193,8 @@ class UserManagementService:
                 self._connection.rollback()
             except Exception:
                 pass
+            if _is_referenced(error):
+                raise AccountInUse("account has event or participation records and cannot be deleted") from error
             if _is_duplicate(error):
                 raise EmailAlreadyInUse("email address is already in use") from error
             raise UserManagementDatabaseError("user management request could not be completed") from error
@@ -229,12 +251,17 @@ class UserManagementService:
         return normalized
 
 
+def _is_referenced(error: Exception) -> bool:
+    args = getattr(error, "args", ())
+    return bool(args and args[0] == 1451) or "foreign key constraint fail" in str(error).lower()
+
+
 def _is_duplicate(error: Exception) -> bool:
     args = getattr(error, "args", ())
     return bool(args and args[0] == 1062) or "duplicate entry" in str(error).lower() or "unique constraint failed" in str(error).lower()
 
 
 __all__ = [
-    "EmailAlreadyInUse", "InvalidUserManagementData", "UnauthorizedUserManagement",
+    "AccountInUse", "EmailAlreadyInUse", "InvalidUserManagementData", "UnauthorizedUserManagement",
     "UserManagementDatabaseError", "UserManagementError", "UserManagementService", "UserNotFound",
 ]

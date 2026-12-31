@@ -1,67 +1,42 @@
 @startuml
 title Increment 2 - Apply for Event (FR-10) - Low-Level Sequence
 autonumber
+hide footbox
 actor Volunteer
 participant ":EventExplorationController" as Controller
-participant ":User" as User
-participant ":Event" as Event
+participant "RBAC guard\n(rbac.py)" as Guard
+participant ":ApplicationService" as Service
 participant ":EventApplication" as Application
 database "MySQL persistence" as DB
 
-Volunteer -> Controller : applyForEvent(volunteer, eventId)
+Volunteer -> Controller : apply_for_event(token, event_id, payload)
 activate Controller
-Controller -> Controller : Validate authenticated actor
-alt Actor is authenticated
-    Controller -> User : hasRole(VOLUNTEER)
-    activate User
-    User --> Controller : true / false
-    deactivate User
-    alt Actor has VOLUNTEER role
-        Controller -> DB : SELECT event WHERE eventId
-        activate DB
-        DB --> Controller : Event / not found
-        deactivate DB
-        alt Event exists
-            Controller -> Event : isOpenForApplications()
-            activate Event
-            Event --> Controller : true / false
-            alt Event is open
-                Controller -> Event : hasAvailableCapacity()
-                Event --> Controller : true / false
-                deactivate Event
-                alt Capacity is available
-                    Controller -> DB : SELECT application WHERE volunteerId AND eventId
-                    activate DB
-                    DB --> Controller : Existing application / none
-                    deactivate DB
-                    alt No duplicate exists
-                        Controller -> Application ** : <<create>> EventApplication(volunteer, event, Pending)
-                        activate Application
-                        Application --> Controller : Pending EventApplication
-                        deactivate Application
-                        Controller -> DB : INSERT application (status = Pending)
-                        activate DB
-                        DB --> Controller : Saved application (applicationId)
-                        deactivate DB
-                        Controller --> Volunteer : Application submitted (Pending)
-                    else Duplicate exists
-                        Controller --> Volunteer : Rejected; already applied
-                    end
-                else Event is full
-                    Controller --> Volunteer : Rejected; no capacity available
-                end
-            else Event is cancelled or closed
-                deactivate Event
-                Controller --> Volunteer : Rejected; event is not open
-            end
-        else Event not found
-            Controller --> Volunteer : Rejected; event not found
-        end
-    else Role is not VOLUNTEER
-        Controller --> Volunteer : Access denied
+Controller -> Guard : authenticate_and_require_role(login_service, token, VOLUNTEER)
+Guard --> Controller : acting User / AuthorizationError
+alt Not signed in or wrong role
+    Controller --> Volunteer : 401 / 403
+else Authorized
+    Controller -> Service : apply_for_event(actor, event_id)
+    activate Service
+    Service -> DB : Lock the event row (FOR UPDATE)
+    DB --> Service : Status and required capacity / none
+    Service -> DB : Count Pending and Approved applications\nand look for this volunteer (FOR UPDATE)
+    DB --> Service : Reserved places, already applied
+    alt Event missing, not Open or full, or already applied
+        Service -> DB : rollback()
+        Service --> Controller : EventNotFound / EventConflict
+        Controller --> Volunteer : 404 / 409 with reason
+    else Eligible
+        Service -> DB : INSERT application (default status Pending)
+        Service -> DB : Read the saved application
+        DB --> Service : Saved record
+        Service -> Application : from_record(record)
+        Application --> Service : EventApplication (Pending)
+        Service -> DB : commit()
+        Service --> Controller : Application
+        Controller --> Volunteer : 201 application (Pending)
     end
-else Actor is unauthenticated
-    Controller --> Volunteer : Authentication required
+    deactivate Service
 end
 deactivate Controller
 @enduml

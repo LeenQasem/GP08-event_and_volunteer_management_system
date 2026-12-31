@@ -4,11 +4,11 @@ from contextlib import closing, suppress
 from dataclasses import replace
 
 if __package__:
-    from .event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData
+    from .event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData, require_event_owner
     from .models import ApplicationStatus, Task
     from .rbac import AuthorizationError, UserRole, require_role
 else:
-    from event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData
+    from event_service import EventConflict, EventDatabaseError, EventNotFound, InvalidEventData, require_event_owner
     from models import ApplicationStatus, Task
     from rbac import AuthorizationError, UserRole, require_role
 
@@ -59,6 +59,28 @@ class TaskService:
             if isinstance(error, (AuthorizationError, InvalidEventData, EventNotFound, EventConflict)):
                 raise
             raise EventDatabaseError("task could not be assigned") from error
+
+    def view_event_tasks(self, actor, event_id):
+        """List every assignment for one of the organizer's own events."""
+        organizer = require_role(actor, UserRole.EVENT_ORGANIZER)
+        if organizer.user_id is None:
+            raise AuthorizationError("authentication is required")
+        columns = ("task_assignment_id", "event_id", "volunteer_user_id", "task_name", "task_description", "full_name")
+        try:
+            with closing(self._connection.cursor()) as cursor:
+                require_event_owner(cursor, organizer.user_id, event_id)
+                cursor.execute("""SELECT t.task_assignment_id, t.event_id, t.volunteer_user_id,
+                    t.task_name, t.task_description, u.full_name
+                    FROM task_assignments AS t JOIN users AS u ON u.user_id = t.volunteer_user_id
+                    WHERE t.event_id = ? ORDER BY t.task_assignment_id""", (event_id,))
+                rows = [row if isinstance(row, dict) else dict(zip(columns, row)) for row in cursor.fetchall()]
+                return [{**Task.from_record(row).to_dict(), "full_name": row["full_name"]} for row in rows]
+        except (AuthorizationError, EventNotFound, InvalidEventData):
+            raise
+        except Exception as error:
+            with suppress(Exception):
+                self._connection.rollback()
+            raise EventDatabaseError("event tasks could not be retrieved") from error
 
     def view_assigned_tasks(self, actor):
         volunteer = require_role(actor, UserRole.VOLUNTEER)

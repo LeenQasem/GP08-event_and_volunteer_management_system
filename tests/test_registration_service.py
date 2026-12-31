@@ -111,6 +111,7 @@ class RegistrationServiceTests(unittest.TestCase):
             {"full_name": "Alex", "email": "bad-email", "password": "secret"},
             {"full_name": "Alex", "email": "alex@example.com", "password": ""},
             {"full_name": "Alex", "email": "alex@example.com"},
+            {"full_name": "Alex", "email": "alex@example.com", "password": "x" * 1025},
             {},
         ):
             service, connection = self.service()

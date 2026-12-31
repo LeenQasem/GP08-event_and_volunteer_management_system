@@ -1,20 +1,25 @@
 @startuml
 title Increment 2 - View Event Details (FR-09) - Low-Level Sequence
 autonumber
+hide footbox
 actor Volunteer
 participant ":EventExplorationController" as Controller
+participant ":EventExplorationService" as Service
 database "MySQL persistence" as DB
 
-Volunteer -> Controller : viewEventDetails(eventId)
+Volunteer -> Controller : view_event_details(event_id)
 activate Controller
-Controller -> DB : SELECT event WHERE eventId
-activate DB
-DB --> Controller : Event(title, description, date, location, capacity, status) / not found
-deactivate DB
-alt Event ID identifies an existing Event
-    Controller --> Volunteer : Event details
-else Invalid or unknown eventId
-    Controller --> Volunteer : Event not found
+Controller -> Service : view_event_details(event_id)
+activate Service
+Service -> DB : SELECT the event and its reserved places
+DB --> Service : Event record / none
+alt Event exists
+    Service --> Controller : Event details and available capacity
+    Controller --> Volunteer : 200 event details
+else Unknown event
+    Service --> Controller : EventNotFound
+    Controller --> Volunteer : 404
 end
+deactivate Service
 deactivate Controller
 @enduml

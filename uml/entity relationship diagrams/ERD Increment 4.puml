@@ -85,6 +85,7 @@ entity "Attendance" as ATTENDANCE {
   attendance_status : VARCHAR(20) <<NOT NULL>>
   hours : DECIMAL(5,2) <<NOT NULL, DEFAULT 0.00>>
   {UNIQUE (event_id, volunteer_user_id)}
+  {CHECK attendance_status IN ('Present', 'Absent')}
   {CHECK hours >= 0}
 }
 ROLE ||--o{ USER : assigned to
