@@ -4,7 +4,7 @@ This matrix follows the four-increment roadmap in [the development plan](increme
 
 ## Functional Requirements (FR-01–FR-21)
 
-Final `v1.0.0` manual local browser end-to-end verification covers all four increments and FR-01–FR-21 against `http://127.0.0.1:8000/` and the XAMPP MySQL database `event_volunteer_management`. This verification includes FR-19 on the Organizer `events.html` page and FR-21 on the Administrator `index.html` page. Automated unittest results are distinct: 259 cases were discovered, 231 offline unit/service/route tests passed with zero failures/errors, and 28 opt-in MySQL integration tests were skipped.
+Final `v1.0.0` manual local browser end-to-end verification covers all four increments and FR-01–FR-21 against `http://127.0.0.1:8000/` and the XAMPP MySQL database `event_volunteer_management`. This verification includes FR-19 on the Organizer `events.html` page and FR-21 on the Administrator `index.html` page. Automated unittest results are distinct: the latest discovery found 264 tests, of which 236 offline tests passed and 28 opt-in MySQL tests were skipped. The 28 opt-in tests passed separately in the [live MySQL run](testing.md#live-mysql-verification-31-december-2026).
 
 | Requirement ID | Use Case / Design Element | Increment / Version | Implementation Module(s) | Test(s) | Status |
 |---|---|---|---|---|---|
@@ -47,12 +47,12 @@ All eight participation operations share `app.py`, `controllers.py`, `rbac.py` a
 | NFR-01 | Auth and request paths in C3 Increment 1-4 | WSGI services/routes | No 95th-percentile load measurement | Not performance-verified |
 | NFR-02 | Database/deployment diagrams and OPS-01 | No scheduled backup implementation/configuration | No retention or backup exercise | Not implemented |
 | NFR-03 | Deployment/recovery view and OPS-02 | No recovery automation documented in backend | No four-hour restore exercise | Not implemented |
-| NFR-04 | Event/application/attendance sequence and C3 diagrams | Transactional service locks | Race/snapshot tests in `test_increment2_mysql.py` (opt-in) | Backend concurrency scenarios tested; latest live suite not run |
+| NFR-04 | Event/application/attendance sequence and C3 diagrams | Transactional service locks | Nine race tests and one snapshot test in `test_increment2_mysql.py` (opt-in); [live results](testing.md#live-mysql-verification-31-december-2026) | Implemented; concurrency tests passed on MySQL 8.0.46 |
 | NFR-05 | WSGI error boundary and service layers | Sanitized `app.py` errors and safe service exceptions | `test_api_routes.py` plus service error tests | Covered request failures tested |
 | NFR-6 | C4 Increment 4 platform context; source describes 500 concurrent users | No load-scaling configuration claimed | Load test not run | Deployment verification needed |
 | NFR-7 | C4 context and database capacity | MySQL schema; no scale benchmark | 10k/5k/100k volume test not run | Not scale-verified |
 | NFR-8 | C4/deployment horizontal scaling design | No production autoscaling configuration | No scale-out test | Deployment work |
-| NFR-9 | Increment 2/3 event/application sequence and ERD | `EventService`, `ApplicationService`, event/application constraints | Capacity and race tests in `test_event_management.py`, `test_application_service.py`, opt-in MySQL tests | Implemented; MySQL race checks are opt-in |
+| NFR-9 | Increment 2/3 event/application sequence and ERD | `EventService`, `ApplicationService`, event/application constraints | Capacity and race tests in `test_event_management.py`, `test_application_service.py`, opt-in MySQL tests | Implemented; opt-in race tests passed on MySQL 8.0.46 ([live results](testing.md#live-mysql-verification-31-december-2026)) |
 | NFR-10 | User/authentication model and Increment 1 sequences | `models.py` scrypt hashing, registration/login services | `test_models.py`, registration and login tests | Implemented and unit tested |
 | NFR-11 | Deployment diagram | HTTPS/TLS and at-rest protection are deployment controls, not local API guarantees | No production transport/storage review | Deployment work |
 | NFR-12 | RBAC in C3/CD and protected workflow sequences | `rbac.py`, controllers and ownership-scoped services through FR-21 | RBAC, service, API and opt-in MySQL tests | Implemented for covered operations |
@@ -64,18 +64,18 @@ All eight participation operations share `app.py`, `controllers.py`, `rbac.py` a
 | NFR-18 | Registration/admin form activities | Existing UI and backend validators | Controller/service validation tests; full field-adjacent UI review not run | Partial |
 | NFR-19 | C3 component diagrams and layered CD | Separate WSGI routes, controllers, services, models and database layer | UML/code review and backend tests | Architecture implemented; deployment separation remains environment-dependent |
 | NFR-20 | C3 logging boundary | `app.py` logs unhandled request failures; service errors are sanitized | No comprehensive log redaction/retention test | Partial; operational logging policy remains |
-| NFR-21 | UC01-UC07 diagrams and critical flows | Backend test suite through FR-21; organizer and administrator statistics API connections | [Final integration verification](testing.md), opt-in MySQL integration | All FR-01–FR-21 manually verified end to end in the local browser with XAMPP MySQL; 231 offline tests pass and 28 opt-in MySQL tests are skipped |
+| NFR-21 | UC01-UC07 diagrams and critical flows | Backend test suite through FR-21; organizer and administrator statistics API connections | [Final integration verification](testing.md), opt-in MySQL integration | All FR-01–FR-21 manually verified end to end in the local browser with XAMPP MySQL; 236 offline tests pass, and the 28 opt-in MySQL tests passed in the [live run](testing.md#live-mysql-verification-31-december-2026) |
 | NFR-22 | Architecture, schema, API, migration and backup docs | `README.md`, `docs/`, `src/database/README.md`, SQL scripts | Documentation audit in this change | API/schema/config documented; backup procedure needs operational detail |
 | NFR-23 | Browser-facing UI scope | Existing static UI; supported browser versions are not configured here | No latest-two-browser matrix run | Not browser-compatibility verified |
 | NFR-24 | Database/connection abstraction and deployment diagrams | MySQL Connector/Python boundary and schema scripts | No cross-host migration/restore exercise | Portability exercise pending |
-| NFR-25 | DATE, UTC session and date-filter query design | Event dates use MySQL DATE; DB sessions set UTC; FR-21 bounds validate ISO dates | Backend date tests and MySQL timestamp checks; browser timezone presentation not audited | Backend handling implemented; UI timezone verification pending |
+| NFR-25 | DATE, UTC session and date-filter query design | Event dates use MySQL DATE; DB sessions set UTC; FR-21 bounds validate ISO dates; `events.js` converts UTC timestamps to the browser's local time | Backend date tests, MySQL timestamp checks, and a [scripted check](testing.md#time-zone-verification) of `formatTimestamp` in the Asia/Amman time zone | Implemented; no automated frontend test; display not checked in a browser |
 
 ### NFR gaps in v1.0.1
 
 - **Not Implemented:** external email notifications (FR-01 registration/verification and FR-12 application status emails), NFR-02 (automated backups), NFR-03 (backup restoration; four-hour recovery untested), NFR-14 (audit log; the code only logs unhandled errors).
-- **Partly implemented:** NFR-11 (at-rest protection unverified), NFR-13 (no full security review), NFR-15 (no account deletion in the backend), NFR-18, NFR-20 (no performance or background-process logs), NFR-22 (no backup procedure), NFR-25 (UI time zones unchecked).
+- **Partly implemented:** NFR-11 (at-rest protection unverified), NFR-13 (no full security review), NFR-15 (no account deletion in the backend), NFR-18, NFR-20 (no performance or background-process logs), NFR-22 (no backup procedure), NFR-25 (time zone conversion checked by script only, not in a browser).
 - **Not tested or measured:** NFR-01, NFR-6, NFR-7, NFR-8, NFR-16, NFR-17, NFR-23, NFR-24.
-- **MySQL concurrency tests not currently runnable:** NFR-04, and the race tests for NFR-9.
+- **MySQL concurrency tests (opt-in):** the NFR-04 and NFR-9 race tests passed in the [live run](testing.md#live-mysql-verification-31-december-2026). They are skipped by default.
 
 ## Increment 2 Non-Functional Requirement Traceability
 
@@ -87,7 +87,7 @@ All eight participation operations share `app.py`, `controllers.py`, `rbac.py` a
 | NFR-12 | Both Increment 2 controllers and services; organizer ownership and volunteer role checks | Role, ownership, and unauthorized-access tests |
 | NFR-13 | Input validation in registration, event, application, attendance and analytics services | Corresponding service, model and route tests, including analytics date tests | Validation implemented for tested inputs; deployment security review remains |
 | NFR-19 | C3 diagrams and controller/service/data boundaries through Increment 4 | UML/code responsibility review | Layered responsibilities present; review evidence documented |
-| NFR-21 | Critical workflow coverage across Increments 1-4 | [Full unittest discovery and final local E2E](testing.md), opt-in MySQL integration suite | Manual local browser E2E completed for FR-01–FR-21 with XAMPP MySQL; 231 offline unittest cases passed and 28 opt-in MySQL cases skipped |
+| NFR-21 | Critical workflow coverage across Increments 1-4 | [Full unittest discovery and final local E2E](testing.md), opt-in MySQL integration suite | Manual local browser E2E completed for FR-01–FR-21 with XAMPP MySQL; 236 offline tests passed, and the 28 opt-in MySQL tests passed in the [live run](testing.md#live-mysql-verification-31-december-2026) |
 
 ## Design-to-Code Synchronization Rule
 

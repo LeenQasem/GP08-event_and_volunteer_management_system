@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from contextlib import closing
+from getpass import getpass
 import re
 from typing import Any
 
 try:
-    from .models import Role, User, hash_password
+    from .database import DatabaseError, connect
+    from .models import MAX_PASSWORD_LENGTH, Role, User, hash_password
 except ImportError:  # pragma: no cover - backend-dir test discovery
-    from models import Role, User, hash_password
+    from database import DatabaseError, connect
+    from models import MAX_PASSWORD_LENGTH, Role, User, hash_password
 
 
 _ROLE_SQL = "SELECT role_id, role_name FROM roles WHERE role_name = ? FOR UPDATE"
@@ -36,6 +40,9 @@ def create_initial_admin(connection: Any, full_name: str, email: str, password: 
         raise ValueError("full_name must be nonempty and at most 150 characters")
     if not isinstance(email, str) or not _EMAIL_RE.fullmatch(email.strip()):
         raise ValueError("email must be a valid email address")
+    # Login rejects longer passwords, so such an administrator could never sign in.
+    if isinstance(password, str) and len(password) > MAX_PASSWORD_LENGTH:
+        raise ValueError(f"password must be at most {MAX_PASSWORD_LENGTH} characters")
     # Generate a secure hash before touching the database; plaintext is never
     # sent to SQL or retained by this helper.
     password_hash = hash_password(password)
@@ -80,4 +87,29 @@ def create_initial_admin(connection: Any, full_name: str, email: str, password: 
                 pass
 
 
-__all__ = ["BootstrapAdminError", "create_initial_admin"]
+def main() -> int:
+    """Prompt for the first administrator and create it in the DB_* database."""
+    full_name = input("Administrator full name: ")
+    email = input("Administrator email: ")
+    password = getpass("Administrator password: ")
+    if password != getpass("Repeat password: "):
+        print("Passwords do not match. No account was created.")
+        return 1
+    try:
+        with closing(connect()) as connection:
+            user = create_initial_admin(connection, full_name, email, password)
+    except (BootstrapAdminError, DatabaseError, ValueError) as error:
+        print(f"No account was created: {error}")
+        return 1
+    if user is None:
+        print("An administrator already exists. No account was created.")
+        return 1
+    print(f"Administrator created: {user['email']}")
+    return 0
+
+
+__all__ = ["BootstrapAdminError", "create_initial_admin", "main"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -50,6 +50,26 @@ try {
 
 The server listens at <http://127.0.0.1:8000/> by default. `HOST` and `PORT` can override the bind address and port. For TLS-verified MySQL connections, the implementation also accepts `DB_SSL_MODE` (`VERIFY_CA` or `VERIFY_IDENTITY`) and `DB_SSL_CA` (path to the CA file). Do not put credentials in source control or paste them into shared logs.
 
+## Create the first administrator
+
+Public signup always creates a Volunteer, so a new database has no administrator. Create the first one once, after the schema and role seed are applied.
+
+For a local backend, set the same `DB_*` variables as above and run this from the repository root:
+
+```powershell
+python src/backend/bootstrap_admin.py
+```
+
+For Docker Compose, run it inside the backend container while the stack is up:
+
+```powershell
+docker compose exec backend python src/backend/bootstrap_admin.py
+```
+
+The command asks for a name, email, and password (at most 1,024 characters, the same limit as login). The password is not displayed and is stored only as a salted hash. If an administrator already exists, the command changes nothing.
+
+Then sign in at the application's home page. To create an organizer, register a normal account and have the administrator change its role to Event Organizer. That user should then sign in again to see the organizer screens.
+
 ## Run the complete application with Docker Compose
 
 Docker Compose starts MySQL 8.0, the Python backend, and the Nginx frontend/reverse proxy. The database initialization scripts run when the named database volume is first created. The app is served at <http://localhost:8080/>.
