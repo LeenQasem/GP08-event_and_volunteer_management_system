@@ -1,5 +1,7 @@
 # Increment 1 Database Implementation Prompt
 
+**Agent:** Codex
+
 ## Objective
 
 Create the MySQL database implementation for the Event & Volunteer Management System's first development increment: Authentication and User Management.
