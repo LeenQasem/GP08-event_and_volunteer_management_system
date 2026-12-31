@@ -25,7 +25,7 @@ from bootstrap_admin import create_initial_admin
 from database import Connection
 
 
-SQL_DIR = Path(__file__).resolve().parents[1] / "database"
+SQL_DIR = Path(__file__).resolve().parents[1] / "src" / "database"
 
 
 def statements(filename):
