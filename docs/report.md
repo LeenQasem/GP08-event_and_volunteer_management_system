@@ -1,6 +1,6 @@
 # Event & Volunteer Management System — Project Report
 
-**Software Engineering (CS13477)**  
+**Software Engineering (CS13477)**\
 **Group 8**  
 **Instructor:** Samer ElKababji  
 **Case study:** Event & Volunteer Management System
