@@ -18,7 +18,9 @@ class AuthController <<Increment 1>> {
 }
 
 class AdminUserController <<Increment 1>> {
-  + view_users(token: String): List<dict>
+  + view_users(token: String, limit: int?, offset: int?): List<dict>
+  + update_user(token: String, user_id: int, changes: dict): dict
+  + delete_user(token: String, user_id: int): void
   + assign_role(token: String, user_id: BIGINT UNSIGNED, role: String): dict
 }
 
@@ -60,6 +62,8 @@ class UserManagementService <<Increment 1>> {
   + list_users(actor_id: int, actor_role: String, limit: int = 100, offset: int = 0): List<dict>
   + view_users(acting_user: User?, limit: int = 100, offset: int = 0): List<dict>
   + assign_role(acting_user: User?, target_user_id: int, new_role: String): dict
+  + update_user(acting_user: User?, target_user_id: int, changes: dict): dict
+  + delete_user(acting_user: User?, target_user_id: int): void
   + update_profile(user_id: int, changes: dict, actor_id: int, actor_role: String): dict
 }
 
@@ -112,7 +116,7 @@ class PlatformStatisticsReport <<Increment 4>> {
   - openEvents: int
   - cancelledEvents: int
   - totalApplications: int
-  - approved_applications: int
+  - approvedApplications: int
   - totalVolunteerHours: Decimal
 }
 
@@ -129,12 +133,14 @@ class ApplicationController <<Increment 3>> {
 
 class TaskController <<Increment 3>> {
   + assign_task(token: String, event_id: BIGINT UNSIGNED, payload: dict): dict
+  + view_event_tasks(token: String, event_id: BIGINT UNSIGNED): dict
   + view_assigned_tasks(token: String): dict
 }
 
 class AttendanceController <<Increment 3>> {
   + record_attendance(token: String, event_id: BIGINT UNSIGNED, volunteer_id: BIGINT UNSIGNED, payload: dict): dict
   + record_volunteer_hours(token: String, event_id: BIGINT UNSIGNED, volunteer_id: BIGINT UNSIGNED, payload: dict): dict
+  + view_event_attendance(token: String, event_id: BIGINT UNSIGNED): dict
   + view_attendance_and_hours(token: String): dict
 }
 
@@ -147,12 +153,14 @@ class ApplicationService <<Increment 3>> {
 
 class TaskService <<Increment 3>> {
   + assign_task(actor: User, event_id: BIGINT UNSIGNED, volunteer_user_id: BIGINT UNSIGNED, task_name: String, task_description: String): dict
+  + view_event_tasks(actor: User, event_id: BIGINT UNSIGNED): List<dict>
   + view_assigned_tasks(actor: User): List<dict>
 }
 
 class AttendanceService <<Increment 3>> {
   + record_attendance(actor: User, event_id: BIGINT UNSIGNED, volunteer_id: BIGINT UNSIGNED, status: AttendanceStatus): dict
   + record_volunteer_hours(actor: User, event_id: BIGINT UNSIGNED, volunteer_id: BIGINT UNSIGNED, hours: Decimal): dict
+  + view_event_attendance(actor: User, event_id: BIGINT UNSIGNED): List<dict>
   + view_attendance_and_hours(actor: User): dict
   + calculate_total_hours(volunteer_id: BIGINT UNSIGNED, records: List<Attendance>?): Decimal
 }
@@ -257,6 +265,7 @@ EventExplorationController ..> User : authenticated Volunteer for apply
 EventExplorationController ..> Event : browse / search / view
 EventExplorationController ..> EventApplication : create application
 EventExplorationController ..> EventExplorationService
+EventExplorationController ..> ApplicationService : apply
 
 AnalyticsController ..> User : authenticated actor
 AnalyticsController ..> Event : event scope

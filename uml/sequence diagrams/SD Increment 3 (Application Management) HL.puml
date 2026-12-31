@@ -3,7 +3,6 @@ title Increment 3 - Application Management (UC05 / FR-11, FR-12) - High-Level Se
 autonumber
 actor "Event Organizer" as Organizer
 participant "Event & Volunteer Management System" as System
-actor "Email Service" as Email
 
 == FR-11 - View Event Applications ==
 Organizer -> System : Select event and request applications

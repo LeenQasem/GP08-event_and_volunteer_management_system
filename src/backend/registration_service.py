@@ -6,9 +6,9 @@ import re
 from typing import Any
 
 try:  # Support both package imports and the repository's backend-dir test style.
-    from .models import Role, User
+    from .models import MAX_PASSWORD_LENGTH, Role, User
 except ImportError:  # pragma: no cover - exercised by unittest discovery in backend/
-    from models import Role, User
+    from models import MAX_PASSWORD_LENGTH, Role, User
 
 
 class RegistrationError(Exception):
@@ -174,6 +174,9 @@ class RegistrationService:
         # policy. Match the model's minimum (nonempty) rather than invent one.
         if not isinstance(value, str) or not value:
             raise ValueError("password is required")
+        # Login rejects longer passwords, so accepting one would lock the account out.
+        if len(value) > MAX_PASSWORD_LENGTH:
+            raise ValueError("password is too long")
 
 
 __all__ = [

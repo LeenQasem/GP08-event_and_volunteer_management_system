@@ -8,7 +8,6 @@ participant ":ApplicationService" as Service
 participant ":Event" as Event
 participant ":EventApplication" as Application
 database "MySQL persistence" as DB
-actor "Email Service" as Email
 
 == FR-11 - View Event Applications ==
 Organizer -> Controller : viewEventApplications(organizer, eventId)

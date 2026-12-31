@@ -1,40 +1,35 @@
 @startuml
 title Increment 2 - Create Event (FR-05) - Low-Level Sequence
 autonumber
+hide footbox
 actor "Event Organizer" as Organizer
 participant ":EventController" as Controller
-participant ":User" as User
+participant "RBAC guard\n(rbac.py)" as Guard
+participant ":EventService" as Service
 participant ":Event" as Event
 database "MySQL persistence" as DB
 
-Organizer -> Controller : createEvent(actor, title, description, date, location, capacity)
+Organizer -> Controller : create_event(token, payload)
 activate Controller
-Controller -> Controller : Validate authenticated actor
-alt Actor is authenticated
-    Controller -> User : hasRole(EVENT_ORGANIZER)
-    activate User
-    User --> Controller : true / false
-    deactivate User
-    alt Actor has EVENT_ORGANIZER role
-        Controller -> Controller : Validate required fields and positive whole-number capacity
-        alt All event fields are valid
-            Controller -> Event ** : <<create>> Event(details, organizer)
-            activate Event
-            Event --> Controller : Event
-            deactivate Event
-            Controller -> DB : INSERT event
-            activate DB
-            DB --> Controller : Saved event (eventId)
-            deactivate DB
-            Controller --> Organizer : Event created (eventId)
-        else Validation fails
-            Controller --> Organizer : Validation errors; no event saved
-        end
-    else Role is not EVENT_ORGANIZER
-        Controller --> Organizer : Access denied
+Controller -> Guard : authenticate_and_require_role(login_service, token, EVENT_ORGANIZER)
+Guard --> Controller : acting User / AuthorizationError
+alt Not signed in or wrong role
+    Controller --> Organizer : 401 / 403
+else Authorized
+    Controller -> Service : create_event(actor, payload)
+    activate Service
+    Service -> Event : Create and validate the event
+    Event --> Service : Event / ValueError
+    alt Invalid details or capacity
+        Service --> Controller : InvalidEventData
+        Controller --> Organizer : 400, nothing saved
+    else Valid
+        Service -> DB : INSERT event owned by the organizer
+        Service -> DB : commit()
+        Service --> Controller : Event with its new ID
+        Controller --> Organizer : 201 event
     end
-else Actor is unauthenticated
-    Controller --> Organizer : Authentication required
+    deactivate Service
 end
 deactivate Controller
 @enduml

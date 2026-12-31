@@ -1,5 +1,24 @@
 # Testing
 
+## Audit corrections verification (31 December 2026)
+
+These results cover the corrections made after the final project audit. They replace the older test counts below.
+
+| Test level | Check | Result |
+|---|---|---|
+| Unit, service and route | Full discovery | 276 found; 246 passed; 30 opt-in tests skipped; no failures |
+| Integration (API and MySQL 8.0.40) | `tests/test_increment2_mysql.py` | 29 of 29 passed |
+| Database (MySQL 8.0.40) | `tests.test_database`, including `MySQLCheck` | 6 of 6 passed |
+| Database | `attendance_status_migration.sql` on the previous schema | Ran without errors; the Present/Absent check was added |
+| JavaScript syntax | `node --check` on `events.js` and the script in `index.html` | Passed |
+| Browser (headless Chrome, scripted) | Administrator: load more than 100 users, edit and delete an account, refuse to delete an account with records | Passed |
+| Browser (headless Chrome, scripted) | Organizer: assign a task, record attendance and hours, see statistics update, reload and see saved records | Passed |
+| Browser (headless Chrome, scripted) | Sign-in, administrator, organizer and volunteer pages at 320px width | No content wider than the screen |
+
+New tests cover account editing and deletion, saved tasks and attendance, paging, the password length limit, and access by the wrong role or a different organizer.
+
+**Not checked:** the Docker images were not rebuilt, and these changes were not tested on the hosted site. The browser script was a one-time check and is not part of the repository. Firefox, Safari, Edge, load, backups and recovery were not tested.
+
 ## Increment 4 frontend implementation (v0.4.0)
 
 | Check | Result | Evidence / limitation |
@@ -61,7 +80,7 @@ The opt-in tests ran against a disposable MySQL 8.0.46 server.
 
 MySQL sessions use UTC, and `formatTimestamp` in `events.js` converts API timestamps to the browser's local time (NFR-25). A scripted Node.js check of this function showed 13:59 UTC as 4:59 PM in Asia/Amman. This check is not part of the automated suite, and the display was not checked in a browser.
 
-There is no automated browser end-to-end suite. Browser workflows were verified manually, as recorded above.
+The repository has no automated browser suite.
 
 <a id="increment-3-backend-verification"></a>
 
@@ -91,7 +110,7 @@ Use a disposable MySQL server for verification. The [database scripts](../src/da
 | Historical Increment 2 | Initialize with `schema.sql` from `ef570da`, seed roles and create accounts, sessions, an event and a Pending application. Save row snapshots. | Increments 1 and 2 |
 | Upgrade from Increment 2 | Apply current `schema.sql` to add missing tables, then run [increment_3_migration.sql](../src/database/increment_3_migration.sql) once to replace the Pending-only check. Compare complete rows. | Increments 1, 2 and 3 |
 
-All **eight** [smoke-script executions](../src/database/README.md#running-the-smoke-checks) passed and fixture rollback was verified. The upgrade preserved 3 roles, 3 users, 3 sessions, 1 event and 1 application exactly. Existing organizer and volunteer sessions then approved and retrieved the migrated application. Checks covered application and attendance uniqueness, foreign keys, event and application status constraints and non-negative hours. The backend validates Present and Absent.
+All **eight** [smoke-script executions](../src/database/README.md#running-the-smoke-checks) passed and fixture rollback was verified. The upgrade preserved 3 roles, 3 users, 3 sessions, 1 event and 1 application exactly. Existing organizer and volunteer sessions then approved and retrieved the migrated application. Checks covered application and attendance uniqueness, foreign keys, event and application status constraints and non-negative hours. At that time only the backend validated Present and Absent. The current schema also checks them; existing databases need [attendance_status_migration.sql](../src/database/attendance_status_migration.sql).
 
 ## Running the tests
 
@@ -104,7 +123,7 @@ $env:RUN_INCREMENT2_MYSQL = "0"
 python -m unittest discover -s tests -t . -p "test_*.py"
 ```
 
-The latest full discovery run found 264 tests, passed 236 and skipped 28 opt-in checks. The current environment does not include pytest. To run the single read-only MySQL check, configure the five [DB settings](../README.md#running-the-backend-locally) for a seeded local database in this shell.
+The latest full discovery run found 276 tests, passed 246 and skipped 30 opt-in checks. The current environment does not include pytest. To run the single read-only MySQL check, configure the five [DB settings](../README.md#running-the-backend-locally) for a seeded local database in this shell.
 
 ```powershell
 $env:RUN_MYSQL_CHECK = "1"
@@ -115,7 +134,7 @@ try {
 }
 ```
 
-For the 27 integration tests, use a dedicated local MySQL account allowed to create a database, tables, indexes and foreign keys and read/write fixture rows. The suite connects to `127.0.0.1` with separate test settings. Each run creates and retains a new `gp08_i2_test_<random ID>` schema. It skips the project database selection statements, seeds roles and creates fresh accounts. No running WSGI server or existing project schema is required.
+For the 29 integration tests, use a dedicated local MySQL account allowed to create a database, tables, indexes and foreign keys and read/write fixture rows. The suite connects to `127.0.0.1` with separate test settings. Each run creates and retains a new `gp08_i2_test_<random ID>` schema. It skips the project database selection statements, seeds roles and creates fresh accounts. No running WSGI server or existing project schema is required.
 
 ```powershell
 $env:RUN_INCREMENT2_MYSQL = "1"

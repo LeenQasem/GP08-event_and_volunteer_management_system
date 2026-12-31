@@ -82,8 +82,8 @@ SELECT event_id, title, description, event_date, location, required_capacity,
        status, organizer_user_id FROM events WHERE event_id = ? FOR UPDATE;
 
 -- On reduction reject capacity below this current count. Roll back on failure.
-SELECT COUNT(*) AS pending_count FROM event_applications
-WHERE event_id = ? AND status = 'Pending' FOR UPDATE;
+SELECT COUNT(*) AS occupied_count FROM event_applications
+WHERE event_id = ? AND status IN ('Pending', 'Approved') FOR UPDATE;
 
 -- Execute only the requested action, then commit.
 UPDATE events
@@ -95,26 +95,26 @@ WHERE event_id = ? AND organizer_user_id = ? AND status = 'Open';
 
 -- FR-07/08: bind date twice, location twice, then keyword twice.
 -- Use NULL for absent filters and an empty keyword for browsing.
--- Available places = required_capacity - pending_count.
+-- Available places = required_capacity - occupied_count.
 SELECT * FROM (
     SELECT e.event_id, e.title, e.description, e.event_date, e.location,
            e.required_capacity, e.status, e.organizer_user_id,
            (SELECT COUNT(*) FROM event_applications AS a
-            WHERE a.event_id = e.event_id AND a.status = 'Pending') AS pending_count
+            WHERE a.event_id = e.event_id AND a.status IN ('Pending', 'Approved')) AS occupied_count
     FROM events AS e
     WHERE e.status = 'Open'
       AND (? IS NULL OR e.event_date = ?)
       AND (? IS NULL OR LOCATE(?, e.location) > 0)
       AND (LOCATE(?, e.title) > 0 OR LOCATE(?, e.description) > 0)
 ) AS candidates
-WHERE pending_count < required_capacity
+WHERE occupied_count < required_capacity
 ORDER BY event_date, event_id;
 
 -- FR-09: retain full and cancelled events. Cancelled events offer zero places.
 SELECT e.event_id, e.title, e.description, e.event_date, e.location,
        e.required_capacity, e.status, e.organizer_user_id,
        (SELECT COUNT(*) FROM event_applications AS a
-        WHERE a.event_id = e.event_id AND a.status = 'Pending') AS pending_count
+        WHERE a.event_id = e.event_id AND a.status IN ('Pending', 'Approved')) AS occupied_count
 FROM events AS e
 WHERE e.event_id = ?;
 
@@ -128,7 +128,7 @@ SELECT status, required_capacity FROM events WHERE event_id = ? FOR UPDATE;
 -- capacity >= the locked event's required_capacity before inserting.
 SELECT COUNT(*) AS consumed_capacity,
        COUNT(CASE WHEN volunteer_user_id = ? THEN 1 END) AS already_applied
-FROM event_applications WHERE event_id = ? AND status = 'Pending' FOR UPDATE;
+FROM event_applications WHERE event_id = ? AND status IN ('Pending', 'Approved') FOR UPDATE;
 
 -- Bind authenticated volunteer and the same locked event. Require one
 -- inserted row before committing. The unique key also rejects duplicates.

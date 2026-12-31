@@ -1,26 +1,21 @@
 @startuml
 title Increment 2 - Browse Events (FR-07) - Low-Level Sequence
 autonumber
+hide footbox
 actor Volunteer
 participant ":EventExplorationController" as Controller
-participant ":Event" as Event
+participant ":EventExplorationService" as Service
 database "MySQL persistence" as DB
 
-Volunteer -> Controller : browseEvents(criteria?)
+Volunteer -> Controller : browse_events(date?, location?)
 activate Controller
-Controller -> DB : SELECT events matching optional criteria
-activate DB
-DB --> Controller : Candidate events
-deactivate DB
-loop For each candidate event
-    Controller -> Event : isOpenForApplications()
-    activate Event
-    Event --> Controller : true / false
-    Controller -> Event : hasAvailableCapacity()
-    Event --> Controller : true / false
-    deactivate Event
-    Controller -> Controller : Keep only Open events with available capacity
-end
-Controller --> Volunteer : List<Event> (eligible matches)
+Controller -> Service : browse_events(event_date, location)
+activate Service
+Service -> Service : Validate the optional filters
+Service -> DB : SELECT Open events with free places\n(capacity minus Pending and Approved applications)
+DB --> Service : Matching rows
+Service --> Controller : List of available events
+deactivate Service
+Controller --> Volunteer : 200 event list (may be empty)
 deactivate Controller
 @enduml

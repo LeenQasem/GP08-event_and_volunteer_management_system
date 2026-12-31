@@ -379,7 +379,8 @@
   let selectedManagedEvent = '';
   let managedApplications = [];
   const attendanceByVolunteer = new Map();
-  const managedTasks = [];
+  let managedTasks = [];
+  let recordsUnavailable = '';
   const eventDetailsById = new Map();
   const statusClass = value => String(value || '').toLowerCase();
   const eventTitle = id => eventDetailsById.get(Number(id))?.title || [...organizerEvents, ...availableEvents].find(item => eventId(item) === Number(id))?.title || `Event #${id}`;
@@ -421,14 +422,24 @@
     $('managed-attendance').innerHTML = '<div class="empty-state">Loading approved volunteers…</div>';
     notice($('management-note'), '');
     try {
-      const [applicationsResult, statisticsResult] = await Promise.allSettled([
+      const [applicationsResult, statisticsResult, tasksResult, attendanceResult] = await Promise.allSettled([
         api(`/api/events/${encodeURIComponent(eventId)}/applications`),
-        api(`/api/organizer/events/${encodeURIComponent(eventId)}/statistics`)
+        api(`/api/organizer/events/${encodeURIComponent(eventId)}/statistics`),
+        api(`/api/events/${encodeURIComponent(eventId)}/tasks`),
+        api(`/api/events/${encodeURIComponent(eventId)}/attendance`)
       ]);
       if ($('managed-event').value !== eventId) return;
       if (statisticsResult.status === 'fulfilled') renderEventStatistics(statisticsResult.value);
       else $('event-statistics-status').textContent = statisticsResult.reason.message || 'Event statistics could not be loaded.';
       if (applicationsResult.status === 'rejected') throw applicationsResult.reason;
+      managedTasks = tasksResult.status === 'fulfilled' ? tasksResult.value.tasks || [] : [];
+      attendanceByVolunteer.clear();
+      if (attendanceResult.status === 'fulfilled') {
+        (attendanceResult.value.attendance_records || []).forEach(item => attendanceByVolunteer.set(`${eventId}:${item.volunteer_user_id}`, item));
+      }
+      recordsUnavailable = [tasksResult, attendanceResult].some(result => result.status === 'rejected')
+        ? 'Saved tasks or attendance could not be loaded. Select the event again to retry.' : '';
+      if (recordsUnavailable) notice($('management-note'), recordsUnavailable, 'error');
       const data = applicationsResult.value;
       managedApplications = Array.isArray(data.applications) ? data.applications : [];
       const approved = managedApplications.filter(item => item.status === 'Approved');
@@ -442,6 +453,14 @@
       $('managed-attendance').innerHTML = '<div class="empty-state">Eligible volunteers could not be loaded.</div>';
       $('event-statistics-status').textContent = error.message;
       notice($('management-note'), error.message, 'error');
+    }
+  }
+  async function refreshStatistics(id) {
+    try {
+      const report = await api(`/api/organizer/events/${encodeURIComponent(id)}/statistics`);
+      if (selectedManagedEvent === id) renderEventStatistics(report);
+    } catch (error) {
+      if (selectedManagedEvent === id) $('event-statistics-status').textContent = error.message;
     }
   }
   function renderEventStatistics(report) {
@@ -493,9 +512,10 @@
     const target = $('managed-attendance'); target.replaceChildren();
     const approved = managedApplications.filter(item => item.status === 'Approved');
     if (!approved.length) { target.append(Object.assign(document.createElement('div'), { className: 'empty-state', textContent: 'Attendance is available after an application is approved.' })); return; }
+    const managedId = selectedManagedEvent;
     approved.forEach(item => {
       const current = attendanceByVolunteer.get(`${selectedManagedEvent}:${item.volunteer_user_id}`);
-      const row = record(item.full_name || `Volunteer #${item.volunteer_user_id}`, current ? `Hours: ${current.hours ?? 'Not recorded'}` : 'Organizer attendance history is unavailable. Records submitted during this page session appear here.', current?.attendance_status || 'History unavailable');
+      const row = record(item.full_name || `Volunteer #${item.volunteer_user_id}`, current ? `Hours: ${current.hours ?? 'Not recorded'}` : recordsUnavailable || 'No attendance has been recorded yet.', current?.attendance_status || 'Unrecorded');
       const actions = document.createElement('div'); actions.className = 'record-actions';
       for (const attendanceStatus of ['Present', 'Absent']) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary-button'; button.textContent = attendanceStatus;
@@ -504,7 +524,7 @@
           try {
             const saved = await api(`/api/events/${selectedManagedEvent}/attendance/${item.volunteer_user_id}`, { method: 'PUT', body: JSON.stringify({ attendance_status: attendanceStatus }) });
             attendanceByVolunteer.set(`${selectedManagedEvent}:${item.volunteer_user_id}`, saved);
-            notice($('management-note'), `Attendance marked ${attendanceStatus.toLowerCase()} for ${item.full_name || 'volunteer'}.`, 'success'); renderManagedAttendance();
+            notice($('management-note'), `Attendance marked ${attendanceStatus.toLowerCase()} for ${item.full_name || 'volunteer'}.`, 'success'); renderManagedAttendance(); refreshStatistics(managedId);
           } catch (error) { notice($('management-note'), error.message, 'error'); actions.querySelectorAll('button').forEach(control => control.disabled = false); }
         }); actions.append(button);
       }
@@ -518,7 +538,7 @@
         try {
           const saved = await api(`/api/events/${selectedManagedEvent}/attendance/${item.volunteer_user_id}/hours`, { method: 'PATCH', body: JSON.stringify({ hours: Number(value) }) });
           attendanceByVolunteer.set(`${selectedManagedEvent}:${item.volunteer_user_id}`, { ...current, ...saved });
-          notice($('management-note'), 'Volunteer hours saved.', 'success'); renderManagedAttendance();
+          notice($('management-note'), 'Volunteer hours saved.', 'success'); renderManagedAttendance(); refreshStatistics(managedId);
         } catch (error) { notice($('management-note'), error.message, 'error'); hours.disabled = false; actions.querySelectorAll('button').forEach(control => control.disabled = false); }
       });
       row.append(actions, hours, saveHours); target.append(row);
@@ -527,8 +547,8 @@
   function renderManagedTasks() {
     const target = $('managed-tasks'); target.replaceChildren();
     const tasks = managedTasks.filter(item => String(item.event_id) === String(selectedManagedEvent));
-    if (!tasks.length) { target.append(Object.assign(document.createElement('div'), { className: 'empty-state', textContent: 'Task history cannot be loaded for organizers. Tasks assigned during this page session appear here.' })); return; }
-    tasks.forEach(item => target.append(record(item.task_name, `${item.volunteer_name} · ${item.task_description}`, 'Assigned')));
+    if (!tasks.length) { target.append(Object.assign(document.createElement('div'), { className: 'empty-state', textContent: recordsUnavailable || 'No tasks have been assigned for this event yet.' })); return; }
+    tasks.forEach(item => target.append(record(item.task_name, `${item.full_name || `Volunteer #${item.volunteer_user_id}`} · ${item.task_description}`, 'Assigned')));
   }
   $('managed-event').addEventListener('change', loadManagedEvent);
   $('task-form').addEventListener('submit', async event => {
@@ -539,7 +559,7 @@
     const button = $('task-submit'); button.disabled = true;
     try {
       const result = await api(`/api/events/${encodeURIComponent(eventIdValue)}/tasks`, { method: 'POST', body: JSON.stringify({ volunteer_user_id: Number(volunteerId), task_name: taskName, task_description: taskDescription }) });
-      managedTasks.push({ ...result, volunteer_name: applicant.full_name || `Volunteer #${volunteerId}` }); $('task-form').reset();
+      managedTasks.push({ ...result, full_name: applicant.full_name }); $('task-form').reset();
       notice($('management-note'), 'Task assigned successfully.', 'success'); renderManagedTasks();
     } catch (error) { notice($('management-note'), error.message, 'error'); }
     finally { button.disabled = !managedApplications.some(item => item.status === 'Approved'); }

@@ -1,25 +1,103 @@
-﻿@startuml SD04_Low_Level_UC02_UserManagement
+@startuml SD04_Low_Level_UC02_UserManagement
 title SD04 - Low-Level Sequence Diagram: UC02 User Management & RBAC
 autonumber
+hide footbox
 actor Administrator as Admin
-participant ":AdminUserController" as AdminCtrl
-participant ":User" as U
+participant ":AdminUserController" as Ctrl
+participant "RBAC guard\n(rbac.py)" as Guard
+participant ":LoginService" as Login
+participant ":UserManagementService" as Users
+database "MySQL persistence" as DB
 
-Admin -> AdminCtrl : viewUsers()
-activate AdminCtrl
-AdminCtrl -> U : getAllUsers()
-activate U
-U --> AdminCtrl : List<User>
-deactivate U
-AdminCtrl --> Admin : List<User>
-deactivate AdminCtrl
+group Every request: authenticate and check the role
+    Admin -> Ctrl : request with bearer token
+    activate Ctrl
+    Ctrl -> Guard : authenticate_and_require_admin(login_service, token)
+    activate Guard
+    Guard -> Login : authenticate_token(token)
+    activate Login
+    Login -> DB : Read the active session, user and role
+    DB --> Login : Session record / none
+    Login --> Guard : User / none
+    deactivate Login
+    alt No active session or not an Administrator
+        Guard --> Ctrl : AuthorizationError
+        Ctrl --> Admin : 401 not signed in / 403 not permitted
+    else Administrator
+        Guard --> Ctrl : acting User
+    end
+    deactivate Guard
+    deactivate Ctrl
+end
 
-Admin -> AdminCtrl : assignRole(userId, role)
-activate AdminCtrl
-AdminCtrl -> U : setRole(role: UserRole)
-activate U
-U --> AdminCtrl : User
-deactivate U
-AdminCtrl --> Admin : User
-deactivate AdminCtrl
+== FR-20 - View accounts ==
+Admin -> Ctrl : view_users(token, limit, offset)
+activate Ctrl
+Ctrl -> Users : view_users(acting_user, limit, offset)
+activate Users
+Users -> DB : SELECT users with roles, LIMIT and OFFSET
+DB --> Users : User records
+Users --> Ctrl : Accounts without password hashes
+deactivate Users
+Ctrl --> Admin : Account list
+deactivate Ctrl
+
+== FR-03 - Assign a role ==
+Admin -> Ctrl : assign_role(token, user_id, role)
+activate Ctrl
+Ctrl -> Users : assign_role(acting_user, user_id, role)
+activate Users
+Users -> Users : Validate user ID and role name
+alt Invalid input or account not found
+    Users --> Ctrl : Validation error / UserNotFound
+    Ctrl --> Admin : 400 / 404
+else Valid
+    Users -> DB : Read role and account, then UPDATE users.role_id
+    Users -> DB : commit()
+    Users --> Ctrl : Updated account
+    Ctrl --> Admin : Updated account
+end
+deactivate Users
+deactivate Ctrl
+
+== FR-20 - Edit an account ==
+Admin -> Ctrl : update_user(token, user_id, changes)
+activate Ctrl
+Ctrl -> Users : update_user(acting_user, user_id, changes)
+activate Users
+Users -> DB : Read account and check the new email is unused
+alt Invalid input, account not found or email in use
+    Users --> Ctrl : Validation error / UserNotFound / EmailAlreadyInUse
+    Ctrl --> Admin : 400 / 404 / 409
+else Valid
+    Users -> DB : UPDATE full_name and email, then commit()
+    Users --> Ctrl : Updated account
+    Ctrl --> Admin : Updated account
+end
+deactivate Users
+deactivate Ctrl
+
+== FR-20 / NFR-15 - Delete an account ==
+Admin -> Ctrl : delete_user(token, user_id)
+activate Ctrl
+Ctrl -> Users : delete_user(acting_user, user_id)
+activate Users
+alt Own account or account not found
+    Users --> Ctrl : Validation error / UserNotFound
+    Ctrl --> Admin : 400 / 404
+else Another account
+    Users -> DB : DELETE user (its sessions are deleted with it)
+    alt Account owns events or participation records
+        DB --> Users : Foreign key error
+        Users -> DB : rollback()
+        Users --> Ctrl : AccountInUse
+        Ctrl --> Admin : 409 account kept
+    else No linked records
+        Users -> DB : commit()
+        Users --> Ctrl : Deleted
+        Ctrl --> Admin : Account deleted
+    end
+end
+deactivate Users
+deactivate Ctrl
 @enduml

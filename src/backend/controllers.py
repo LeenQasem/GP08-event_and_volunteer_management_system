@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from decimal import Decimal
 
 try:
-    from .login_service import LoginService
+    from .login_service import InvalidCredentials, LoginService
     from .rbac import AuthorizationError, UserRole, authenticate_and_require_admin, authenticate_and_require_role
     from .registration_service import RegistrationService
     from .user_management_service import UserManagementService
 except ImportError:  # unittest discovery with src/backend on sys.path
-    from login_service import LoginService
+    from login_service import InvalidCredentials, LoginService
     from rbac import AuthorizationError, UserRole, authenticate_and_require_admin, authenticate_and_require_role
     from registration_service import RegistrationService
     from user_management_service import UserManagementService
+
+
+# NFR-14: IDs and outcomes only. Never log names, emails, passwords or tokens.
+_audit = logging.getLogger("evms.audit")
 
 
 def _safe(value):
@@ -37,10 +42,17 @@ class AuthController:
         self.connection = connection or getattr(registration_service, "_connection", None)
 
     def register(self, name: str, email: str, password: str) -> dict:
-        return _safe(self.registration_service.register(full_name=name, email=email, password=password))
+        result = _safe(self.registration_service.register(full_name=name, email=email, password=password))
+        _audit.info("account_registered user_id=%s", result.get("user_id"))
+        return result
 
     def login(self, email: str, password: str) -> dict:
-        result = self.login_service.login(email=email, password=password)
+        try:
+            result = self.login_service.login(email=email, password=password)
+        except InvalidCredentials:
+            _audit.warning("login_failed")
+            raise
+        _audit.info("login_succeeded user_id=%s", result["user"].get("user_id"))
         return _safe({"user": result["user"], "access_token": result["access_token"], "expires_at": result["expires_at"]})
 
     def logout(self, token: str) -> None:
@@ -84,11 +96,26 @@ class AdminUserController:
     def _admin(self, token: str):
         return authenticate_and_require_admin(self.login_service, token)
 
-    def view_users(self, token: str) -> list[dict]:
-        return _safe(self.user_management_service.view_users(self._admin(token)))
+    def view_users(self, token: str, **page: int) -> list[dict]:
+        """Accept optional ``limit`` and ``offset`` paging values."""
+        return _safe(self.user_management_service.view_users(self._admin(token), **page))
 
     def assign_role(self, token: str, user_id: int, role: str) -> dict:
-        return _safe(self.user_management_service.assign_role(self._admin(token), user_id, role))
+        admin = self._admin(token)
+        result = _safe(self.user_management_service.assign_role(admin, user_id, role))
+        _audit.info("role_changed admin_id=%s user_id=%s role=%s", admin.user_id, user_id, role)
+        return result
+
+    def update_user(self, token: str, user_id: int, changes: dict) -> dict:
+        admin = self._admin(token)
+        result = _safe(self.user_management_service.update_user(admin, user_id, changes))
+        _audit.info("account_updated admin_id=%s user_id=%s", admin.user_id, user_id)
+        return result
+
+    def delete_user(self, token: str, user_id: int) -> None:
+        admin = self._admin(token)
+        self.user_management_service.delete_user(admin, user_id)
+        _audit.info("account_deleted admin_id=%s user_id=%s", admin.user_id, user_id)
 
 
 class EventController:
@@ -173,6 +200,10 @@ class TaskController:
             raise ValueError("expected volunteer_user_id, task_name and task_description")
         return self.task_service.assign_task(organizer, event_id, **payload)
 
+    def view_event_tasks(self, token, event_id):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        return {"tasks": self.task_service.view_event_tasks(organizer, event_id)}
+
     def view_assigned_tasks(self, token):
         volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)
         return {"tasks": self.task_service.view_assigned_tasks(volunteer)}
@@ -200,6 +231,10 @@ class AttendanceController:
         if not isinstance(hours, Decimal):
             raise ValueError("hours must be a decimal number")
         return self.attendance_service.record_volunteer_hours(organizer, event_id, volunteer_id, hours)
+
+    def view_event_attendance(self, token, event_id):
+        organizer = authenticate_and_require_role(self.login_service, token, UserRole.EVENT_ORGANIZER)
+        return {"attendance_records": self.attendance_service.view_event_attendance(organizer, event_id)}
 
     def view_attendance_and_hours(self, token):
         volunteer = authenticate_and_require_role(self.login_service, token, UserRole.VOLUNTEER)

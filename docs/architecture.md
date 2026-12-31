@@ -22,11 +22,26 @@ Public registration accepts a name, email, and password. The backend validates a
 
 Public signup cannot grant Administrator or Event Organizer privileges. Create the first administrator with the [setup command](installation.md#create-the-first-administrator). An authenticated Administrator can assign the Event Organizer role to a registered user through the existing role-management API. The backend checks the role against `UserRole` and enforces access through `User.has_role()`.
 
+### Account administration API
+
+These routes need an Administrator's bearer token. The [admin page](../src/frontend/index.html) uses them.
+
+| FR | Method and path | Request | Success |
+|---|---|---|---|
+| FR-20 | `GET /api/admin/users` | Optional `limit` and `offset` | 200 list of accounts, 100 by default |
+| FR-20 | `PATCH /api/admin/users/{user_id}` | `full_name`, `email` or both | 200 updated account |
+| FR-20 | `DELETE /api/admin/users/{user_id}` | No body | Account and its sessions deleted |
+| FR-03 | `PATCH /api/admin/users/{user_id}/role` | `role` | 200 updated account |
+
+An email that is already in use returns 409. Administrators cannot delete their own account. An account that has events, applications, tasks or attendance also returns 409 and is kept, because deleting it would remove participation records.
+
 ## Persistence and security
 
-The backend uses parameterized MySQL statements. Deployment still requires verified transport security, appropriate storage access controls and protection of database credentials (NFR-11).
+The backend uses parameterized MySQL statements. The hosted site uses HTTPS. Encryption of stored data and storage access controls depend on the database provider and have not been checked (NFR-11).
 
-Automated tests exercise input validation, safe database errors, access control, concurrency, and Increment 4 report aggregation and access. See [verification scope](testing.md#increment-4-backend-verification). Performance, audit and operational logging, browser accessibility, and recovery processes require separate operational evidence.
+Automated tests exercise input validation, safe database errors, access control, concurrency, and Increment 4 report aggregation and access. See [verification scope](testing.md#increment-4-backend-verification). Performance, browser accessibility and recovery need separate evidence.
+
+**Security log (NFR-14).** The `evms.audit` logger records successful and failed logins, registrations, denied access, role changes, and account edits and deletions. Entries contain user IDs and outcomes, not names, emails, passwords or tokens. They go to the server's log output. The application does not store them separately or set a retention period.
 
 **External email notifications: Not Implemented in v1.0.1.** Registration and application status changes do not send email; no external provider is integrated.
 
@@ -113,7 +128,7 @@ This section records the Increment 2 design and implementation history. The curr
 - [CD Increment 2 class diagram source](../uml/class%20diagrams/CD%20Increment%202.puml) ([rendered PNG](../uml/class%20diagrams/rendered/CD%20Increment%202.png))
 - [ERD Increment 2 source](../uml/entity%20relationship%20diagrams/ERD%20Increment%202.puml) ([rendered PNG](../uml/entity%20relationship%20diagrams/rendered/ERD%20Increment%202.png))
 - [UCD Increment 2 source](../uml/use%20case%20diagrams/UCD%20Increment%202.puml) ([rendered PNG](../uml/use%20case%20diagrams/rendered/UCD%20Increment%202.png))
-- [UCD Overall Increment 2 source](../uml/use%20case%20diagrams/UCD%20Overall%20Increment%202.puml) (no rendered PNG is present in the repository)
+- [UCD Overall Increment 2 source](../uml/use%20case%20diagrams/UCD%20Overall%20Increment%202.puml) ([rendered PNG](../uml/use%20case%20diagrams/rendered/UCD%20Overall%20Increment%202.png))
 - [AD Increment 2 — Event Application source](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Application%29.puml) ([rendered PNG](../uml/activity%20diagrams/rendered/AD%20Increment%202%20%28Event%20Application%29.png))
 - [AD Increment 2 — Event Browsing source](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Browsing%29.puml) ([rendered PNG](../uml/activity%20diagrams/rendered/AD%20Increment%202%20%28Event%20Browsing%29.png))
 - [AD Increment 2 — Event Creation source](../uml/activity%20diagrams/AD%20Increment%202%20%28Event%20Creation%29.puml) ([rendered PNG](../uml/activity%20diagrams/rendered/AD%20Increment%202%20%28Event%20Creation%29.png))
@@ -138,7 +153,7 @@ The [WSGI routes](../src/backend/app.py) delegate to [controllers](../src/backen
 | UC06 Participation Management | `TaskController` and [TaskService](../src/backend/task_service.py) | Assign tasks and list personal assignments. |
 | UC06 Participation Management | `AttendanceController` and [AttendanceService](../src/backend/attendance_service.py) | Record attendance, replace hours and return a personal `VolunteerParticipationSummary`. |
 
-The [browser event page](../src/frontend/events.html) and its [JavaScript controller](../src/frontend/events.js) request `GET /api/organizer/events` when an Organizer loads the page or changes the active session. They render the returned events in **Manage your events** and in the **Volunteer coordination** selector; create, edit and cancel responses keep the displayed list synchronized. The same page renders the Increment 3 Volunteer Workspace from the three `/api/me/*` reads and the Organizer Volunteer Coordination workflows for application decisions, task assignment, attendance and hours.
+The [browser event page](../src/frontend/events.html) and its [JavaScript controller](../src/frontend/events.js) request `GET /api/organizer/events` when an Organizer loads the page or changes the active session. They render the returned events in **Manage your events** and in the **Volunteer coordination** selector; create, edit and cancel responses keep the displayed list synchronized. The same page renders the Increment 3 Volunteer Workspace from the three `/api/me/*` reads and the Organizer Volunteer Coordination workflows for application decisions, task assignment, attendance and hours. Selecting an event loads its saved tasks and attendance.
 
 Send `Authorization: Bearer <access_token>` on every request. Organizer routes require the Event Organizer role; event-specific operations also verify ownership. Only Volunteers can use `/api/me/*`. The session supplies the caller ID. A volunteer ID on an organizer request identifies the participant. IDs are positive unsigned 64-bit integers. These routes reject query parameters, nonempty GET bodies and extra write fields. Send writes as JSON objects.
 
@@ -149,8 +164,10 @@ Send `Authorization: Bearer <access_token>` on every request. Organizer routes r
 | FR-12 | `PATCH /api/applications/{application_id}/decision` | Organizer | `{"decision":"Approved"}` or `{"decision":"Rejected"}` | 200 application |
 | FR-13 | `GET /api/me/applications` | Volunteer | None | 200 `{"applications":[…]}` with `application_id`, `event_id`, `title`, `event_date`, `status`, `submitted_at`, newest first |
 | FR-14 | `POST /api/events/{event_id}/tasks` | Organizer | `{"volunteer_user_id":8,"task_name":"Setup","task_description":"Arrange chairs"}` | 201 task |
+| FR-14 | `GET /api/events/{event_id}/tasks` | Organizer | None | 200 `{"tasks":[…]}` with task fields plus `full_name` |
 | FR-15 | `GET /api/me/tasks` | Volunteer | None | 200 `{"tasks":[…]}` with task fields except `volunteer_user_id` |
 | FR-16 | `PUT /api/events/{event_id}/attendance/{volunteer_id}` | Organizer | `{"attendance_status":"Present"}` or `{"attendance_status":"Absent"}` | 200 attendance on create, update or repeat |
+| FR-16/FR-17 | `GET /api/events/{event_id}/attendance` | Organizer | None | 200 `{"attendance_records":[…]}` with attendance fields plus `full_name` |
 | FR-17 | `PATCH /api/events/{event_id}/attendance/{volunteer_id}/hours` | Organizer | `{"hours":"2.75"}` or `{"hours":2.75}` | 200 attendance plus `total_hours` |
 | FR-18 | `GET /api/me/attendance` | Volunteer | None | 200 `{"attendance_records":[…],"total_hours":"2.75"}` with attendance fields except `volunteer_user_id` |
 

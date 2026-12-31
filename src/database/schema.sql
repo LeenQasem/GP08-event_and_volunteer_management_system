@@ -121,6 +121,9 @@ CREATE TABLE IF NOT EXISTS attendance (
     PRIMARY KEY (attendance_id),
     CONSTRAINT uq_attendance_event_volunteer UNIQUE (event_id, volunteer_user_id),
     CONSTRAINT chk_attendance_hours CHECK (hours >= 0),
+    CONSTRAINT chk_attendance_status CHECK (
+        CAST(attendance_status AS BINARY) IN ('Present', 'Absent')
+    ),
     KEY ix_attendance_volunteer (volunteer_user_id),
     CONSTRAINT fk_attendance_event
         FOREIGN KEY (event_id) REFERENCES events (event_id)

@@ -16,7 +16,7 @@
  actor Administrator as Admin
  actor "Event Organizer" as Organizer
  actor Volunteer
- actor "Email Service" as Email
+ actor "Email Service\n(planned, not implemented)" as Email
  Admin --|> User
  Organizer --|> User
  Volunteer --|> User

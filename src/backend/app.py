@@ -18,7 +18,7 @@ try:
     from .registration_service import (DefaultRoleMissing, EmailAlreadyRegistered,
         InvalidRegistrationData, RegistrationDatabaseError, RegistrationError)
     from .rbac import AuthorizationError
-    from .user_management_service import (InvalidUserManagementData, UnauthorizedUserManagement,
+    from .user_management_service import (AccountInUse, EmailAlreadyInUse, InvalidUserManagementData, UnauthorizedUserManagement,
         UserManagementDatabaseError, UserManagementError, UserNotFound)
 except ImportError:  # pragma: no cover
     from event_exploration_service import EventExplorationService
@@ -27,8 +27,15 @@ except ImportError:  # pragma: no cover
     from registration_service import (DefaultRoleMissing, EmailAlreadyRegistered,
         InvalidRegistrationData, RegistrationDatabaseError, RegistrationError)
     from rbac import AuthorizationError
-    from user_management_service import (InvalidUserManagementData, UnauthorizedUserManagement,
+    from user_management_service import (AccountInUse, EmailAlreadyInUse, InvalidUserManagementData, UnauthorizedUserManagement,
         UserManagementDatabaseError, UserManagementError, UserNotFound)
+
+
+STATIC_ASSETS = {
+    "/events.html": ("events.html", "text/html; charset=utf-8"),
+    "/events.css": ("events.css", "text/css; charset=utf-8"),
+    "/events.js": ("events.js", "text/javascript; charset=utf-8"),
+}
 
 
 def _json_default(value):
@@ -66,13 +73,8 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
             if method == "GET" and path == "/":
                 body, content_type = page.read_bytes(), "text/html; charset=utf-8"
                 return _respond(start_response, HTTPStatus.OK, body, content_type)
-            static_assets = {
-                "/events.html": ("events.html", "text/html; charset=utf-8"),
-                "/events.css": ("events.css", "text/css; charset=utf-8"),
-                "/events.js": ("events.js", "text/javascript; charset=utf-8"),
-            }
-            if method == "GET" and path in static_assets:
-                filename, content_type = static_assets[path]
+            if method == "GET" and path in STATIC_ASSETS:
+                filename, content_type = STATIC_ASSETS[path]
                 body = (page.parent / filename).read_bytes()
                 return _respond(start_response, HTTPStatus.OK, body, content_type)
             hours_route = method == "PATCH" and path.endswith("/hours")
@@ -89,7 +91,19 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                 auth_controller.logout(token)
                 return _respond(start_response, HTTPStatus.OK, {"message": "Logged out"})
             if method == "GET" and path == "/api/admin/users":
-                return _respond(start_response, HTTPStatus.OK, {"users": admin_controller.view_users(token)})
+                params = _event_params(environ, {"limit", "offset"})
+                if not all(re.fullmatch(r"[0-9]{1,9}", value) for value in params.values()):
+                    raise ValueError("limit and offset must be whole numbers")
+                page_args = {key: int(value) for key, value in params.items()}
+                return _respond(start_response, HTTPStatus.OK,
+                                {"users": admin_controller.view_users(token, **page_args)})
+            account = re.fullmatch(r"/api/admin/users/([0-9]{1,20})", path)
+            if method == "PATCH" and account:
+                result = admin_controller.update_user(token, int(account[1]), payload)
+                return _respond(start_response, HTTPStatus.OK, result)
+            if method == "DELETE" and account:
+                admin_controller.delete_user(token, int(account[1]))
+                return _respond(start_response, HTTPStatus.OK, {"message": "Account deleted"})
             if method == "GET" and path == "/api/admin/statistics" and analytics_controller is not None:
                 if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
                     raise ValueError("statistics requests take no body")
@@ -134,6 +148,13 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
                               else attendance_controller.record_attendance)
                     result = action(token, int(attendance[1]), int(attendance[2]), payload)
                     return _respond(start_response, HTTPStatus.OK, result)
+            event_records = re.fullmatch(r"/api/events/([0-9]{1,20})/(tasks|attendance)", path)
+            if method == "GET" and event_records:
+                _event_params(environ, set())
+                view = {"tasks": getattr(task_controller, "view_event_tasks", None),
+                        "attendance": getattr(attendance_controller, "view_event_attendance", None)}[event_records[2]]
+                if view is not None:
+                    return _respond(start_response, HTTPStatus.OK, view(token, int(event_records[1])))
             if method == "GET" and path == "/api/me/attendance" and attendance_controller is not None:
                 _event_params(environ, set())
                 if environ.get("CONTENT_LENGTH") not in (None, "", "0"):
@@ -209,12 +230,13 @@ def create_app(auth_controller, admin_controller, frontend_path=None, event_cont
         except (ValueError, TypeError, InvalidLoginData, InvalidRegistrationData, InvalidUserManagementData) as error:
             return _respond(start_response, HTTPStatus.BAD_REQUEST, {"error": str(error)})
         except (InvalidCredentials, AuthorizationError, UnauthorizedUserManagement) as error:
+            logging.getLogger("evms.audit").warning("access_denied method=%s path=%r", method, path)
             unauthorized = isinstance(error, InvalidCredentials) or "authentication is required" in str(error).lower()
             return _respond(start_response, HTTPStatus.UNAUTHORIZED if unauthorized else HTTPStatus.FORBIDDEN,
                             {"error": str(error)})
         except (UserNotFound, EventNotFound) as error:
             return _respond(start_response, HTTPStatus.NOT_FOUND, {"error": str(error)})
-        except (EmailAlreadyRegistered, EventConflict) as error:
+        except (EmailAlreadyRegistered, EmailAlreadyInUse, AccountInUse, EventConflict) as error:
             return _respond(start_response, HTTPStatus.CONFLICT, {"error": str(error)})
         except (RegistrationError, LoginError, UserManagementError, RuntimeError) as error:
             return _respond(start_response, HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(error)})

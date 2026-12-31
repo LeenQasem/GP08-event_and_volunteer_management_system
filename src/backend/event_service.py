@@ -71,6 +71,19 @@ def _params(event):
     return tuple(getattr(event, key) for key in _FIELDS)
 
 
+def require_event_owner(cursor, owner_id, event_id):
+    """Check event ownership before a read-only organizer listing."""
+    if type(event_id) is not int or not 0 < event_id < 2**64:
+        raise InvalidEventData("invalid event_id")
+    cursor.execute("SELECT organizer_user_id FROM events WHERE event_id = ?", (event_id,))
+    event = cursor.fetchone()
+    if event is None:
+        raise EventNotFound("event not found")
+    owner = event["organizer_user_id"] if isinstance(event, dict) else event[0]
+    if owner != owner_id:
+        raise AuthorizationError("event belongs to another organizer")
+
+
 class EventService:
     def __init__(self, connection):
         self._connection = connection
