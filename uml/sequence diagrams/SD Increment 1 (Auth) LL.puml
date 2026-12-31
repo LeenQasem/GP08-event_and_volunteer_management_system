@@ -1,30 +1,93 @@
-﻿@startuml SD03_Low_Level_UC01_Auth
+@startuml SD03_Low_Level_UC01_Auth
 title SD03 - Low-Level Sequence Diagram: UC01 User Account & Authentication
 autonumber
+hide footbox
+skinparam sequenceMessageAlign center
 actor User
 participant ":AuthController" as Auth
-participant ":User" as U
+participant ":RegistrationService" as Reg
+participant ":LoginService" as Login
+database "MySQL persistence" as DB
 
+== FR-01 - Registration ==
 User -> Auth : register(name, email, password)
 activate Auth
-Auth -> U ** : <<create>> User(name, email, passwordHash, UserRole.VOLUNTEER)
-activate U
-U --> Auth : User
-deactivate U
-Auth --> User : User
+Auth -> Reg : register(full_name=name,\nemail=email, password=password)
+activate Reg
+Reg -> Reg : Validate inputs and normalize email
+alt Invalid input
+    Reg --> Auth : Validation error
+    Auth --> User : Invalid registration details
+else Valid input
+    Reg -> DB : Retrieve Volunteer role
+    opt Role available
+        Reg -> DB : Check normalized email for uniqueness
+    end
+    opt Role available and email unused
+        Reg -> Reg : User.create(name, normalized_email,\npassword, role) hashes the password
+        Reg -> DB : Insert user with password hash and role ID
+        Reg -> DB : Read back if a new ID was returned
+    end
+    alt Account saved successfully
+        Reg -> DB : commit()
+        Reg --> Auth : Safe account data
+        Auth --> User : Account created + safe data
+    else Duplicate email, role or DB error
+        Reg -> DB : rollback()
+        Reg --> Auth : Duplicate email or registration failure
+        Auth --> User : Registration error
+    end
+end
+deactivate Reg
 deactivate Auth
 
+== FR-02 - Login ==
 User -> Auth : login(email, password)
 activate Auth
-Auth -> U : verifyPassword(password)
-activate U
-U --> Auth : Boolean (true)
-deactivate U
-Auth --> User : Boolean (true)
+Auth -> Login : login(email=email, password=password)
+activate Login
+Login -> Login : Validate inputs and normalize email
+alt Invalid input
+    Login --> Auth : Validation error
+    Auth --> User : Invalid login details
+else Valid input
+    Login -> DB : Retrieve user and role by email
+    opt User found
+        Login -> Login : user.verify_password(password)
+    end
+    opt Credentials verified
+        Login -> Login : Generate token and set expiry (default 12 h)\nUserSession.create(user.user_id, token, expires_at)
+        Login -> DB : Store user ID, token digest and expiry
+    end
+    alt Session saved successfully
+        Login -> DB : commit()
+        Login --> Auth : {user, access_token, expires_at}
+        Auth --> User : Authentication result
+    else Invalid credentials or DB error
+        Login -> DB : rollback()
+        Login --> Auth : Invalid credentials or login failure
+        Auth --> User : Login error
+    end
+end
+deactivate Login
 deactivate Auth
 
-User -> Auth : logout()
-activate Auth
-Auth --> User : void
-deactivate Auth
+== FR-02 - Logout ==
+alt Missing bearer token
+    User -> Auth : Logout request (rejected at routing)
+    Auth --> User : Authentication required
+else Bearer token supplied
+    User -> Auth : logout(token)
+    activate Auth
+    Auth -> Auth : UserSession.digest_token(token)
+    Auth -> DB : Set revoked_at for matching unrevoked sessions
+    alt Update and commit succeed
+        Auth -> DB : commit()
+        Auth --> User : Logged out
+    else Update or commit fails
+        Auth -> DB : rollback()
+        Auth --> User : Logout failed
+    end
+    deactivate Auth
+end
 @enduml
