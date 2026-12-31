@@ -4,7 +4,7 @@ top to bottom direction
 skinparam backgroundColor #FFFFFF
 skinparam shadowing false
 skinparam defaultFontName Arial
-skinparam dpi 200
+skinparam dpi 150
 skinparam ArrowColor #496579
 skinparam ArrowThickness 1.2
 skinparam linetype ortho

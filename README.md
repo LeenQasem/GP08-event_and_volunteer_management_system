@@ -18,12 +18,12 @@ Name: Layan Abusalah             StudentId: 20241108
 ## 10.2 Project Overview
 * **System Purpose:** Centralizes event organization and volunteer coordination into one web platform, replacing fragmented tools like spreadsheets, online forms, and messaging apps.
 * **Expected Final Outcome:** A functional web application supporting Administrators, Event Organizers, and Volunteers from event creation and registration through task assignment, attendance tracking, and volunteer hour reporting.
-* **Main Technologies & Tools:** HTML, CSS, JavaScript, Python, MySQL, Git & GitHub, PlantUML (React migration planned).
+* **Main Technologies & Tools:** HTML, CSS, JavaScript, Python, MySQL, Git & GitHub, PlantUML. The frontend uses vanilla HTML, CSS and JavaScript, not React.
 
 ---
 
 ## 10.3 Architecture and Diagrams
-* **System Architecture Diagrams:** [C1 System Context](uml/C4%20diagrams/C1%20Increment%201.puml), [C2 Container](uml/C4%20diagrams/C2%20Increment%201.puml), [C3 Component Increment 1](uml/C4%20diagrams/C3%20Increment%201.puml), [C3 Component Increment 2](uml/C4%20diagrams/C3%20Increment%202.puml), [C3 Component Increment 3](uml/C4%20diagrams/C3%20Increment%203.puml), and [C3 Component Increment 4](uml/C4%20diagrams/C3%20Increment%204.puml) document the system context, container design, and backend component evolution through UC07.
+* **System Architecture Diagrams:** [C1 System Context (Final)](uml/C4%20diagrams/C1%20Final.puml) ([PNG](uml/C4%20diagrams/rendered/C1%20Final.png)), [C2 Container (Final)](uml/C4%20diagrams/C2%20Final.puml) ([PNG](uml/C4%20diagrams/rendered/C2%20Final.png)), [C3 Component Increment 1](uml/C4%20diagrams/C3%20Increment%201.puml), [C3 Component Increment 2](uml/C4%20diagrams/C3%20Increment%202.puml), [C3 Component Increment 3](uml/C4%20diagrams/C3%20Increment%203.puml), and [C3 Component Increment 4](uml/C4%20diagrams/C3%20Increment%204.puml) document the system context, container design, and backend component evolution through UC07.
 * **Use Case Diagrams:** [UCD Increment 1](uml/use%20case%20diagrams/UCD%20Increment%201.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%201.png)), [UCD Increment 2](uml/use%20case%20diagrams/UCD%20Increment%202.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%202.png)), [UCD Increment 3](uml/use%20case%20diagrams/UCD%20Increment%203.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%203.png)), [UCD Increment 4](uml/use%20case%20diagrams/UCD%20Increment%204.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Increment%204.png)), and [UCD Overall Increment 4](uml/use%20case%20diagrams/UCD%20Overall%20Increment%204.puml) ([PNG](uml/use%20case%20diagrams/rendered/UCD%20Overall%20Increment%204.png)) map the system's role interactions through Increment 4.
 * **Class Diagrams:** CD Increment 1-4 document the evolving account, event, participation and report model; see [CD Increment 4](uml/class%20diagrams/CD%20Increment%204.puml).
 * **Sequence Diagrams:** [`uml/sequence diagrams/`](uml/sequence%20diagrams/) contains high- and low-level workflows through Increment 4 statistics.
@@ -130,4 +130,4 @@ Commit counts are repository-wide non-merge commits. Git author-name variants we
 
 ---
 
-See the [architecture](docs/architecture.md), [AI development log](docs/ai_development_log.md) and [logical deployment diagram](uml/deployment%20diagram/deployment.puml). Hosting, notification and backup integrations remain outside the verified backend scope.
+See the [architecture](docs/architecture.md), [AI development log](docs/ai_development_log.md) and [final deployment diagram](uml/deployment%20diagram/deployment%20Final.puml) ([PNG](uml/deployment%20diagram/rendered/deployment%20Final.png)). The application is hosted on Render; external email notifications and automated backups are not implemented.
